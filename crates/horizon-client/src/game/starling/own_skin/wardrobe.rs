@@ -1,5 +1,5 @@
 //! Android's in-game character customizer.
-use super::{Game, Page, Worn};
+use super::{Game, Worn};
 use crate::ha_launcher::{
     account::{Provider, session},
     documents,
@@ -10,7 +10,7 @@ use crate::ha_launcher::{
 };
 use horizon_client::{
     hud::HudBatch,
-    options_ui::AccountCape,
+    options_ui::{AccountCape, Page},
     own_skin::{CapeChoice, Cloud, SkinChoice, Upload},
 };
 use std::path::PathBuf;

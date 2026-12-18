@@ -1297,10 +1297,6 @@ impl Game<'_> {
         {
             return true;
         }
-        // The title screen's player turns under the finger whichever way it moves.
-        if self.on_title_player((x, y)) {
-            return true;
-        }
         if self.screen == Screen::Creative {
             let (ox, oy) = Self::creative_origin(&batch);
             return self.creative_screen.inside_scrollbar(x - ox, y - oy);

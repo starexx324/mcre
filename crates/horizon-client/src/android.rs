@@ -1550,14 +1550,9 @@ pub fn main(
     let _ = std::fs::create_dir_all(&private);
     let mut notes = Vec::new();
     let folder = game_folder(&private, &mut notes);
-    // Horizon Android's launcher, or the game in the instance it chose: one of them a process.
-    let chosen = crate::ha_launcher::start(&private, &folder);
-    let home = match &chosen {
-        crate::ha_launcher::Start::Game(instance) => instance.clone(),
-        crate::ha_launcher::Start::Launcher => folder.clone(),
-    };
-    let in_game = matches!(chosen, crate::ha_launcher::Start::Game(_));
-    IN_GAME.store(in_game, std::sync::atomic::Ordering::Relaxed);
+    // Open directly into the selected game instance (loading screen -> title screen).
+    let crate::ha_launcher::Start::Game(home) = crate::ha_launcher::start(&private, &folder);
+    IN_GAME.store(true, std::sync::atomic::Ordering::Relaxed);
     // A profile made since `game_folder` looked (the launcher makes its folder): its own folders
     // stay out of the gallery from this start.
     if home != folder
@@ -1613,21 +1608,6 @@ pub fn main(
     horizon_protocol::set_name_servers(dns_servers);
     let _ = ARGS.set(args.clone());
     let _ = APP.set(app);
-    if !in_game {
-        // The launcher's log is its own, so the game's last one stays for the diagnostics.
-        logging::init(&private.join("launcher"), "Launcher");
-        log::info!(
-            "Starling's launcher: game folder {}, private files {}",
-            folder.display(),
-            private.display()
-        );
-        for note in notes {
-            log::info!("{note}");
-        }
-        winit::platform::android::set_input_hook(input::hook);
-        crate::ha_launcher::run(android_app(), folder);
-        finish_and_exit()
-    }
     crate::ha_launcher::game_started(&folder, &home);
     if let Err(error) =
         crate::diagnostics::initialize(&private, serde_json::json!({"abi":std::env::consts::ARCH}))
@@ -1673,15 +1653,7 @@ pub fn main(
 pub fn finish_and_exit() -> ! {
     crate::performance::stop();
     crate::diagnostics::finish();
-    // The Launcher button: the app starts again into the launcher once this process is gone.
-    if crate::ha_launcher::launcher_next() {
-        let _ = call_restart(&horizon_client::lang::get_or(
-            "starling.restart.launcher",
-            "Opening the launcher…",
-        ));
-    } else {
-        with_activity(|env, activity| env.call_method(activity, "finish", "()V", &[]).map(drop));
-    }
+    with_activity(|env, activity| env.call_method(activity, "finish", "()V", &[]).map(drop));
     std::thread::sleep(std::time::Duration::from_secs(3));
     // Else, or once the activity is gone: Android may keep the process and start a new activity
     // in it, but winit's event loop cannot be made twice in one process, so end it and the next

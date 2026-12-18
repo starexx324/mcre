@@ -7,14 +7,9 @@
 //! wardrobe.
 use super::Game;
 use horizon_client::{
-    hud::HudBatch,
     mobs::{Mob, MobData, MobType},
     offline_name,
-    options_ui::Page,
     own_skin::{self, SkinChoice},
-    text::Text,
-    title::Mode,
-    ui,
 };
 use horizon_core::geometry::Vec3;
 use std::path::{Path, PathBuf};
@@ -31,11 +26,6 @@ mod wardrobe;
 /// The own skin's name in the atlas: one skin slot, written again when the skin changes.
 const LOCATION: &str = "horizon/own_skin";
 
-/// How far the title screen's player is turned toward the menu, in degrees, as Bedrock's stands.
-const TITLE_TURN: f32 = 25.0;
-/// Degrees the title screen's player turns per GUI pixel dragged.
-const TITLE_TURN_PER_PIXEL: f32 = 2.0;
-
 /// The chosen skin and its image, read on first use.
 #[derive(Default)]
 pub(in crate::game) struct OwnSkin {
@@ -47,19 +37,12 @@ pub(in crate::game) struct OwnSkin {
     image: Option<Vec<u8>>,
     /// Whether the slot holds `image` as it is now.
     uploaded: bool,
-    /// The title screen's player, its skin and name looked at every frame.
+    /// The player's offline mob preview model (used by Options > Skin Customization).
     title: Option<TitlePlayer>,
     /// Before the world's resources: the player's type read on a thread of its own, and the mob
     /// data its model is drawn with.
     title_model: Option<Receiver<Option<Arc<MobType>>>>,
     title_data: Option<MobData>,
-    /// When the title screen first had its player to show (a skin to come is waited for a while),
-    /// and whether it shows now (its drag and button answer only then).
-    title_since: Option<Instant>,
-    title_visible: bool,
-    /// How far a drag turned it, and the drag going on: where it began and the turn then.
-    title_turn: f32,
-    title_drag: Option<(f32, f32)>,
     /// Ely.by's skins by name, kept in `assets/skins/elyby.json` once read, and whether Skin
     /// Customization has them on (read on first use).
     elyby: horizon_client::elyby::Lookup,
@@ -72,10 +55,9 @@ pub(in crate::game) struct OwnSkin {
     profile: Option<String>,
 }
 
-/// The title screen's player: the model wearing the own skin, and the name worlds open with.
+/// The player preview model wearing the own skin (Options > Skin Customization).
 pub(in crate::game) struct TitlePlayer {
     mob: Mob,
-    name: String,
 }
 
 /// What the player wears where no server gives a skin (`worn`).
@@ -84,47 +66,6 @@ enum Worn {
     Default,
     /// Ely.by's answer or its skin's download, still to come.
     Waiting,
-}
-
-/// How long the title screen waits for a skin to come before it shows the default one.
-const SKIN_WAIT: Duration = Duration::from_secs(3);
-
-/// Where the title screen's player stands (GUI pixels).
-struct TitleLayout {
-    /// The model's box: the feet at its bottom, the hat inside it however it is turned.
-    model: [f32; 4],
-    /// GUI pixels a block.
-    size: f32,
-    /// Its Customize... button: x, y, width.
-    button: [f32; 3],
-}
-
-const BUTTON_WIDTH: f32 = 90.0;
-
-/// The title screen's player right of the menu's buttons (title.rs, Mode::Main: 200 wide in the
-/// middle), a third of the screen tall and standing about where the scene's ground is, as
-/// Bedrock's; its button under the feet. None where the screen leaves it too little room.
-fn title_layout_in(w: f32, h: f32) -> Option<TitleLayout> {
-    let (w, h) = (w.ceil(), h.ceil());
-    let left = (w / 2.0).floor() + 100.0;
-    let room = w - left;
-    if room < BUTTON_WIDTH + 8.0 {
-        return None;
-    }
-    let size = (h * 0.19).min(room / 1.6).min(72.0).floor();
-    let mid = ((left + w) / 2.0).floor();
-    let feet = (h * 0.74).floor();
-    Some(TitleLayout {
-        // `mob_preview` stands the feet 0.96 blocks under the box's middle.
-        model: [
-            mid - 0.7 * size,
-            feet - 2.0 * size,
-            mid + 0.7 * size,
-            feet + 0.1 * size,
-        ],
-        size,
-        button: [mid - BUTTON_WIDTH / 2.0, feet + 6.0, BUTTON_WIDTH],
-    })
 }
 
 impl Game<'_> {
@@ -476,146 +417,7 @@ impl Game<'_> {
     }
 
     /// Whether the title screen is on its main page, where its player stands.
-    fn title_main(&self) -> bool {
-        self.title
-            .as_ref()
-            .is_some_and(|t| matches!(t.mode, Mode::Main))
-    }
-
-    /// Where the title screen shows its player in a GUI `w` by `h`, once it is drawn there; None
-    /// before, and on the title's other pages.
-    fn title_layout(&self, w: f32, h: f32) -> Option<TitleLayout> {
-        // The options and the credits opened over the title hide it without drawing it again, so
-        // `title_visible` keeps the last frame's: under them, its place takes no finger or click.
-        let hidden = matches!(self.screen, super::Screen::Options | super::Screen::Win);
-        (self.title_main() && self.own_skin.title_visible && !hidden)
-            .then(|| title_layout_in(w, h))
-            .flatten()
-    }
-
-    /// The title screen's player's layout in the window as it is now.
-    fn title_layout_now(&self) -> Option<TitleLayout> {
-        let r = self.renderer.as_ref()?;
-        let b = self.interface_batch([r.config.width, r.config.height]);
-        self.title_layout(b.width, b.height)
-    }
-
-    /// Whether `(x, y)` (GUI pixels) is on the title screen's player, which a drag turns.
-    pub(in crate::game) fn on_title_player(&self, (x, y): (f32, f32)) -> bool {
-        self.title_layout_now().is_some_and(|l| {
-            let [x0, y0, x1, y1] = l.model;
-            x >= x0 && x < x1 && y >= y0 && y < y1
-        })
-    }
-
-    /// Whether `cursor` is on the title screen's player or its Customize... button.
-    pub(in crate::game) fn title_player_at(&self, cursor: (f32, f32)) -> bool {
-        self.on_title_player(cursor)
-            || self.title_layout_now().is_some_and(|l| {
-                let [x, y, w] = l.button;
-                ui::hovered(cursor, x, y, w, 20.0)
-            })
-    }
-
-    /// A press on the title screen's player: Customize... opens Skin Customization, the player
-    /// itself only turns while dragged (a tap there does nothing, so a drag never opens it).
-    pub(in crate::game) fn press_title_player(&mut self) {
-        if self.on_title_player(self.cursor) {
-            self.own_skin.title_drag = Some((self.cursor.0, self.own_skin.title_turn));
-        } else if self.title_player_at(self.cursor) {
-            self.audio.play_button_click();
-            self.open_options_at(true, Page::Skin);
-        }
-    }
-
-    /// The pointer moved: a drag on the title screen's player turns it, rightward to its left.
-    pub(in crate::game) fn drag_title_player(&mut self) {
-        if let Some((x, turn)) = self.own_skin.title_drag {
-            self.own_skin.title_turn = turn - (self.cursor.0 - x) * TITLE_TURN_PER_PIXEL;
-        }
-    }
-
-    /// The pointer let go: the drag ends where it turned the player.
-    pub(in crate::game) fn release_title_player(&mut self) {
-        self.own_skin.title_drag = None;
-    }
-
-    /// The title screen's player beside the menu, as Bedrock's: turned toward it and turning
-    /// under a drag, the arms swaying as a still player's do, the name worlds open with over
-    /// the head, and the button that changes skin and name under the feet.
-    pub(in crate::game) fn draw_title_player(&mut self, batch: &mut HudBatch) {
-        self.own_skin.title_visible = false;
-        if !self.title_main() {
-            return;
-        }
-        if self.own_skin.title.is_none() {
-            self.read_title_player();
-        }
-        if self.own_skin.title.is_none() {
-            return;
-        }
-        // The skin and the name every frame (both kept, cheap to ask): a skin waiting for its
-        // atlas slot or its download shows the first frame it has one, and the default one only
-        // when it takes long (the first time a name is asked of Ely.by).
-        let worn = self.own_worn();
-        let since = *self.own_skin.title_since.get_or_insert_with(Instant::now);
-        if matches!(worn, Worn::Waiting) && since.elapsed() < SKIN_WAIT {
-            return;
-        }
-        let name = self.worlds_name();
-        let Some(player) = self.own_skin.title.as_mut() else {
-            return;
-        };
-        (player.mob.skin, player.mob.slim) = match worn {
-            Worn::Skin(skin, slim) => (Some(skin), slim),
-            Worn::Default | Worn::Waiting => (None, false),
-        };
-        player.name = name;
-        self.own_skin.title_visible = true;
-        let Some(layout) = self.title_layout(batch.width, batch.height) else {
-            return;
-        };
-        let Some(player) = &self.own_skin.title else {
-            return;
-        };
-        let mut mob = player.mob.clone();
-        #[cfg(target_os = "android")]
-        self.dress_wardrobe_preview(&mut mob);
-        // The world's mob data once it loaded, else the title's own (only the model is drawn).
-        let data = if self.res.rest_ready() {
-            self.res.mob_data()
-        } else if let Some(data) = &self.own_skin.title_data {
-            data
-        } else {
-            return;
-        };
-        let Some(player) = &self.own_skin.title else {
-            return;
-        };
-        let [x0, y0, x1, _] = layout.model;
-        let mid = (x0 + x1) / 2.0;
-        // AnimationUtils.bobModelPart reads the age; the head looks a little around, slowly.
-        let seconds = self.started.elapsed().as_secs_f32();
-        mob.age = (seconds * 20.0) as u32;
-        let centre = (
-            mid - 8.0 * (seconds * 0.45).sin(),
-            (y0 + layout.model[3]) / 2.0,
-        );
-        let turn = TITLE_TURN + self.own_skin.title_turn;
-        let (rect, size) = (layout.model, layout.size);
-        self.mob_preview(&mob, data, batch, rect, size, 0.0625, centre, turn, false);
-        let atlas = &self.gui.atlas;
-        let name_x = (mid - HudBatch::text_width(atlas, &player.name) / 2.0).floor();
-        batch.text(atlas, &player.name, name_x, y0 - 8.0, u32::MAX, true);
-        let [bx, by, bw] = layout.button;
-        let hover = ui::hovered(self.cursor, bx, by, bw, 20.0);
-        let label = Text::literal("Customize...");
-        ui::button(batch, atlas, bx, by, bw, 20.0, &label, true, hover);
-    }
-
-    /// The title screen's player's model (its skin and name come every frame): the world's
-    /// player type once its resources loaded, else one read beside the menu, on a thread of its
-    /// own (the entity models' file is large), with mob data of the blocks alone to draw it.
+    /// The player's offline mob preview model (used by Options > Skin Customization).
     fn read_title_player(&mut self) {
         let kind = if self.res.rest_ready() {
             self.res.player_type().clone()
@@ -644,7 +446,6 @@ impl Game<'_> {
         self.own_skin.title_model = None;
         self.own_skin.title = Some(TitlePlayer {
             mob: Mob::new(0, kind, Vec3::ZERO, 0.0),
-            name: String::new(),
         });
     }
 }

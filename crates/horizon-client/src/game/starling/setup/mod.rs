@@ -2,15 +2,14 @@
 //! load), in place of the loading failure. Sign in with the Microsoft account that owns the game
 //! (accounts.rs) or play offline, the official files fetched, then prepared on the phone
 //! (preparer.rs); or the resources prepared on a computer, picked as before. Drawn with the
-//! embedded Horizon font: the game's own is part of what is missing. While it waits, water to fish in (fishing.rs), and the
-//! game's settings, drawn in the low-budget skin the app carries (packaging/lowbudget).
+//! embedded Horizon font while setup UI shows, and with the Mojang-style progress screen while
+//! game files download, extract, and prepare.
 mod account_form;
-pub(super) mod fishing;
 #[cfg(target_os = "android")]
 mod onboarding;
 use account_form::{Form, Kind};
 
-use super::{Audio, Loading, UiResources};
+use super::Loading;
 use horizon_client::{
     accounts::{self, Files, State},
     hud::HudBatch,
@@ -18,7 +17,6 @@ use horizon_client::{
     ui_theme::{Face, Ui, color},
 };
 use std::cell::Cell;
-use std::time::Instant;
 use winit::event::{Touch, TouchPhase};
 
 /// What the screen offers now.
@@ -53,12 +51,6 @@ enum Step {
     Unpacking,
     /// horizon-prepare's last line.
     Preparing(String),
-    /// First setup completed: choose what the app opens on subsequent starts.
-    #[cfg(target_os = "android")]
-    StartupScreen {
-        directly: bool,
-        error: Option<String>,
-    },
     /// Prepared: the game loads.
     Done,
     /// The last attempt failed, and why.
@@ -101,13 +93,7 @@ enum Action {
     Pick,
     /// After a failure: the step that failed, again.
     Retry,
-    /// While it waits: to the water, back from it, or to the game's settings.
-    Fish,
-    Back,
-    Settings,
     Diagnostics,
-    #[cfg(target_os = "android")]
-    FinishOnboarding(bool),
 }
 
 #[derive(Default)]
@@ -144,20 +130,9 @@ pub(super) struct Setup {
     onboarding: Option<onboarding::Onboarding>,
     /// The buttons as last drawn (dp): rectangle and what it does.
     buttons: Cell<[Option<([f32; 4], Action)>; 5]>,
-    fishing: fishing::Fishing,
-    /// The water as last drawn (dp), while there is a wait to pass.
-    pond: Cell<Option<[f32; 4]>>,
-    /// Out fishing (the water over the screen), not on the card.
-    fishing_open: bool,
-    /// The low-budget skin put on the menus, once.
-    skinned: bool,
-    /// The skin loading off the window's thread: its atlas waits for the renderer's word on the
-    /// GPU's largest texture (`hud::atlas_limit`), and the renderer is built on this thread.
-    skin: Option<std::thread::JoinHandle<Option<SkinLoad>>>,
+    /// Keeps Android `WorkService` alive seamlessly between download completion and preparation start.
+    work_hold: Option<horizon_client::platform::KeepWorking>,
 }
-
-/// The unpacked skin's folder and its menus, or why they did not load.
-type SkinLoad = (std::path::PathBuf, Result<UiResources, String>);
 
 fn setup_density(width: u32, height: u32) -> f32 {
     (width as f32 / 1040.0)
@@ -187,14 +162,20 @@ impl Setup {
         false
     }
 
-    /// How soon the screen draws again: often while the water or the settings show.
+    /// How soon the screen draws again: faster while interactive settings or active setup progress show.
     pub(super) fn frame(&self, settings_open: bool) -> std::time::Duration {
-        let lively = self.pond.get().is_some() || settings_open;
-        std::time::Duration::from_millis(if lively { 33 } else { 400 })
+        let ms = if settings_open {
+            33
+        } else if self.work_hold.is_some() || self.starting {
+            100
+        } else {
+            400
+        };
+        std::time::Duration::from_millis(ms)
     }
 }
 
-/// Whether the step is a wait worth passing (the water shows).
+/// Whether the step shows the plain setup progress screen.
 fn waiting(step: &Step) -> bool {
     matches!(
         step,
@@ -207,13 +188,6 @@ fn waiting(step: &Step) -> bool {
 }
 
 fn step(setup: &Setup, failure: &str) -> Step {
-    #[cfg(target_os = "android")]
-    if let Some(onboarding) = setup.onboarding.as_ref().filter(|setup| setup.visible) {
-        return Step::StartupScreen {
-            directly: onboarding.directly,
-            error: onboarding.error.clone(),
-        };
-    }
     if setup.starting {
         return Step::Done;
     }
@@ -457,30 +431,12 @@ fn texts(step: &Step) -> (&'static str, String, Option<String>) {
             "This takes a few minutes. Keep Starling open.".into(),
             Some(line.clone()),
         ),
-        #[cfg(target_os = "android")]
-        Step::StartupScreen { error, .. } => (
-            "Starling is ready",
-            "Open the launcher or go straight to the game. Starling remembers your choice. Change it anytime in Settings > Launcher."
-                .into(),
-            error.clone(),
-        ),
         Step::Done => (
             "Starting Starling",
             "The game files are ready.".into(),
             None,
         ),
         Step::Failed(e) | Step::SignInFailed(e) => ("Something went wrong", e.clone(), None),
-    }
-}
-
-/// The fraction done, for the bar.
-fn fraction(step: &Step) -> Option<f32> {
-    match step {
-        Step::Download(progress) if progress.bytes_total > 0 => {
-            Some((progress.bytes as f64 / progress.bytes_total as f64) as f32)
-        }
-        Step::Java(bytes, total, _) if *total > 0 => Some((*bytes as f64 / *total as f64) as f32),
-        _ => None,
     }
 }
 
@@ -506,11 +462,6 @@ fn buttons(step: &Step) -> Vec<(String, Action)> {
             literal("Next", Action::HorizonDone),
             literal("Pick the folder again", Action::Horizon),
         ],
-        #[cfg(target_os = "android")]
-        Step::StartupScreen { .. } => vec![
-            literal("Game", Action::FinishOnboarding(true)),
-            literal("Launcher", Action::FinishOnboarding(false)),
-        ],
         Step::Start => vec![
             (tr("setup.microsoft"), Action::SignIn),
             (tr("setup.ely_title"), Action::Ely),
@@ -535,10 +486,6 @@ fn buttons(step: &Step) -> Vec<(String, Action)> {
             literal("Try again", Action::Retry),
             (tr("back"), Action::AccountBack),
             (tr("setup.offline_title"), Action::Offline),
-        ],
-        step if waiting(step) => vec![
-            literal("Go fishing", Action::Fish),
-            literal("Settings", Action::Settings),
         ],
         _ => Vec::new(),
     }
@@ -586,7 +533,6 @@ impl Loading {
     /// Every frame on the setup: a saved sign-in renewed, the download after a sign-in, the
     /// preparing once the files are there, and the game loaded once they are prepared.
     pub(super) fn poll_setup(&mut self) {
-        self.setup.fishing.update(Instant::now());
         if self.setup.form.as_mut().is_some_and(Form::poll) {
             self.setup_action(Action::SubmitForm);
         }
@@ -594,62 +540,33 @@ impl Loading {
             self.setup.offline_saved = false;
             accounts::download_files();
         }
-        // The fishing's sounds, on an output of its own: the game's sounds are not there yet.
-        if self.audio.is_none() && self.setup.pond.get().is_some() {
-            let mut audio = Audio::with_registry(
-                &horizon_assets::resource_source::ResourceSource::directory(
-                    self.vanilla_root.clone(),
-                ),
-                Default::default(),
-            );
-            audio.master = self.settings.master_volume;
-            self.audio = Some(audio);
-        }
-        for sound in self.setup.fishing.take_sounds() {
-            if let Some(audio) = &mut self.audio {
-                audio.play_samples(sound.samples(), fishing::RATE, 0.3);
-            }
-        }
         if !self.setup.resumed {
             self.setup.resumed = true;
             accounts::resume();
         }
-        // The menus in the skin the app carries: their own resources are what is missing.
-        if !self.setup.skinned {
-            self.setup.skinned = true;
-            self.setup.skin = std::thread::Builder::new()
-                .name("setup-skin".into())
-                .spawn(|| {
-                    let root = preparer::skin()?;
-                    let source =
-                        horizon_assets::resource_source::ResourceSource::directory(root.clone());
-                    Some((root, UiResources::load(&source).map_err(|e| e.to_string())))
-                })
-                .inspect_err(|e| log::warn!("Horizon: the setup's skin did not start: {e}"))
-                .ok();
-        }
-        if self.setup.skin.as_ref().is_some_and(|h| h.is_finished())
-            && let Some(handle) = self.setup.skin.take()
-        {
-            match handle.join() {
-                Ok(Some((root, Ok(gui)))) => self.set_ui(gui, root),
-                Ok(Some((_, Err(e)))) => log::warn!("Horizon: the setup's skin did not load: {e}"),
-                Ok(None) => {}
-                Err(_) => log::warn!("Horizon: the setup's skin load panicked"),
-            }
-        }
         if preparer::stage() == Stage::Done {
+            self.setup.work_hold = None;
             self.setup.prepared = true;
             preparer::clear();
-            // The game opens its sound output with the sounds just prepared.
-            self.audio = None;
             match self.retry() {
                 Ok(()) => self.setup.starting = true,
                 Err(e) => self.failure = Some(e.to_string()),
             }
             return;
         }
+        let update_hold = |setup: &mut Setup| {
+            let active = waiting(&step(setup, ""));
+            if active && setup.work_hold.is_none() {
+                setup.work_hold = Some(horizon_client::platform::KeepWorking::new(
+                    "setup",
+                    "Setting up game files",
+                ));
+            } else if !active {
+                setup.work_hold = None;
+            }
+        };
         if preparer::running() {
+            update_hold(&mut self.setup);
             return;
         }
         match (accounts::files(), accounts::state()) {
@@ -663,20 +580,30 @@ impl Loading {
             }
             _ => {}
         }
+        update_hold(&mut self.setup);
+    }
+
+    fn setup_loading_display(&self, step: &Step) -> (String, f32) {
+        stage_display(
+            step,
+            preparer::progress(),
+            &self.progress.line(),
+            self.progress.fraction(),
+            self.setup.starting,
+        )
     }
 
     pub(super) fn draw_setup(&self, batch: &mut HudBatch, failure: &str) {
-        let atlas = match &self.gui {
-            Some(gui) => &gui.atlas,
-            None if self.setup.onboarding_pending() => &self.boot,
-            None => {
-                // The boot screen holds the window while the setup skin loads.
-                let logs = horizon_client::logging::recent_lines();
-                horizon_client::ui_theme::draw_boot(&self.boot, batch, &logs);
-                return;
-            }
-        };
         let step = step(&self.setup, failure);
+        let dark = self.settings.file.bool("darkMojangStudiosBackground");
+        let atlas = self.gui.as_ref().map_or(&self.boot, |gui| &gui.atlas);
+        if waiting(&step) || matches!(step, Step::Done) {
+            let (line, frac) = self.setup_loading_display(&step);
+            horizon_client::ui_theme::draw_mojang_loading(atlas, batch, &line, frac, dark);
+            self.setup.buttons.set([None; 5]);
+            self.imports.draw(atlas, batch);
+            return;
+        }
         let (title, body, note) = texts(&step);
         let mut ui = Ui::new(atlas, batch, (-1.0, -1.0));
         let (w, h) = (ui.w, ui.h);
@@ -702,22 +629,10 @@ impl Loading {
             drawn[4] = Some((rect, Action::Diagnostics));
             ui.finish();
             self.setup.buttons.set(drawn);
-            self.setup.pond.set(None);
             return;
         }
-        let now = Instant::now();
-        let pond = (waiting(&step) && self.setup.fishing_open).then_some([0.0, 0.0, w, h]);
-        if pond.is_some() {
-            self.setup.fishing.draw_water(&mut ui, w, h, now);
-        } else {
-            ui.fill(0.0, 0.0, w, h, color::bg());
-        }
-        // Out fishing, the card only says how far it is; Back is in the corner.
-        let actions = if pond.is_some() {
-            Vec::new()
-        } else {
-            buttons(&step)
-        };
+        ui.fill(0.0, 0.0, w, h, color::bg());
+        let actions = buttons(&step);
         // Wider for three buttons, so "Sign in with Microsoft" fits in a third.
         let three = actions.len() >= 3;
         let card_w = (w - 48.0).min(if three { 660.0 } else { 520.0 });
@@ -733,14 +648,10 @@ impl Loading {
             Step::Code { code, .. } => Some(code.clone()),
             _ => None,
         };
-        let bar = fraction(&step);
         let button_h = 40.0;
         let mut card_h = pad + 26.0 + 12.0 + lines.len() as f32 * 21.0;
         if code.is_some() {
             card_h += 52.0;
-        }
-        if bar.is_some() {
-            card_h += 22.0;
         }
         if let Some(note) = &note {
             card_h += 8.0 + note.len() as f32 * 18.0;
@@ -752,17 +663,8 @@ impl Loading {
             }
         }
         card_h += pad;
-        // With a wait to pass, the card goes up, over the water.
-        let (x, y) = if pond.is_some() {
-            ((w - card_w) / 2.0, 16.0)
-        } else {
-            ((w - card_w) / 2.0, ((h - card_h) / 2.0).max(8.0))
-        };
-        let card = if pond.is_some() {
-            color::with_alpha(color::bg(), 0.88)
-        } else {
-            color::bg()
-        };
+        let (x, y) = ((w - card_w) / 2.0, ((h - card_h) / 2.0).max(8.0));
+        let card = color::bg();
         ui.rounded(x, y, card_w, card_h, 14.0, card);
         ui.border(x, y, card_w, card_h, 14.0, color::border());
         ui.text(Face::Semibold, 18.0, x + pad, y + pad, color::text(), title);
@@ -781,19 +683,6 @@ impl Loading {
                 code,
             );
             ty += 52.0;
-        }
-        if let Some(done) = bar {
-            ty += 6.0;
-            ui.rounded(x + pad, ty, inner, 8.0, 4.0, color::raised());
-            ui.rounded(
-                x + pad,
-                ty,
-                inner * done.clamp(0.0, 1.0),
-                8.0,
-                4.0,
-                color::ACCENT,
-            );
-            ty += 16.0;
         }
         if let Some(note) = &note {
             ty += 8.0;
@@ -818,13 +707,7 @@ impl Loading {
                     bw,
                     button_h,
                 ];
-                let primary = match (&step, action) {
-                    #[cfg(target_os = "android")]
-                    (Step::StartupScreen { directly, .. }, Action::FinishOnboarding(choice)) => {
-                        directly == choice
-                    }
-                    _ => i == 0,
-                };
+                let primary = i == 0;
                 let (fill, ink) = if primary {
                     (color::ACCENT, color::ON_ACCENT)
                 } else {
@@ -857,27 +740,6 @@ impl Loading {
                 );
             }
         }
-        if pond.is_some() {
-            self.setup.fishing.draw(&mut ui, w, h, h - 58.0, now);
-            let rect = [16.0, 16.0, 92.0, 36.0];
-            ui.rounded(
-                rect[0],
-                rect[1],
-                rect[2],
-                rect[3],
-                18.0,
-                color::with_alpha(color::bg(), 0.88),
-            );
-            ui.text_centered(
-                Face::Semibold,
-                15.0,
-                rect[0] + rect[2] / 2.0,
-                rect[1] + 9.0,
-                color::text(),
-                "Back",
-            );
-            drawn[0] = Some((rect, Action::Back));
-        }
         // Reports must be reachable even before sign-in or resource preparation.
         let rect = [(w - 160.0).max(16.0), 16.0, 144.0, 36.0];
         ui.rounded(rect[0], rect[1], rect[2], rect[3], 10.0, color::raised());
@@ -892,11 +754,6 @@ impl Loading {
         drawn[4] = Some((rect, Action::Diagnostics));
         ui.finish();
         self.setup.buttons.set(drawn);
-        // Fishing under the card: the card itself takes no cast.
-        let below = y + card_h + 8.0;
-        self.setup
-            .pond
-            .set(pond.map(|_| [0.0, below, w, h - below]));
         // The inbox's banner over it all, since the setup polls the inbox too: what its file
         // picker, or Horizon Android's folder, added.
         self.imports.draw(atlas, batch);
@@ -961,15 +818,6 @@ impl Loading {
             .into_iter()
             .flatten()
             .any(|(r, _)| inside(r));
-        // The water: a finger down casts, lifted it reels in.
-        match touch.phase {
-            TouchPhase::Started if !on_button && self.setup.pond.get().is_some_and(inside) => {
-                self.setup.fishing.press(Instant::now(), p);
-                return;
-            }
-            TouchPhase::Ended | TouchPhase::Cancelled => self.setup.fishing.release(Instant::now()),
-            _ => {}
-        }
         if touch.phase != TouchPhase::Ended {
             return;
         }
@@ -1005,8 +853,6 @@ impl Loading {
     }
     fn setup_action(&mut self, action: Action) {
         match action {
-            #[cfg(target_os = "android")]
-            Action::FinishOnboarding(directly) => self.finish_onboarding(directly),
             Action::Ely => {
                 self.setup.provider = Some(Kind::Ely);
                 self.setup.dismiss_signin_error = true;
@@ -1109,12 +955,6 @@ impl Loading {
                     log::warn!("Horizon: no file picker to import resources with");
                 }
             }
-            Action::Fish => self.setup.fishing_open = true,
-            Action::Back => {
-                self.setup.fishing.release(Instant::now());
-                self.setup.fishing_open = false;
-            }
-            Action::Settings => self.open_menu_options(horizon_client::options_ui::Page::Main),
             Action::Diagnostics => {
                 if let Some(form) = &mut self.setup.form {
                     form.hide();
@@ -1142,6 +982,7 @@ impl Loading {
 #[cfg(test)]
 mod account_tests {
     use super::*;
+    use std::time::Instant;
     #[test]
     fn first_start_offers_both_providers_offline_and_import_without_losing_diagnostics_slot() {
         let actions: Vec<_> = buttons(&Step::Start).into_iter().map(|(_, a)| a).collect();
@@ -1192,5 +1033,122 @@ mod account_tests {
             account_step(&Setup::default(), State::Progress(stage)),
             Step::Talking(horizon_client::lang::get(stage.key()))
         );
+    }
+
+    #[test]
+    fn setup_loading_display_reports_real_download_extract_and_prepare_progress() {
+        let dl = accounts::Progress {
+            files: 20,
+            files_total: 40,
+            bytes: 50_000_000,
+            bytes_total: 100_000_000,
+            downloaded_bytes: 50_000_000,
+            transfer_started: Some(Instant::now()),
+            last_transfer: None,
+        };
+        let (label, frac) = stage_display(&Step::Download(dl), 0.0, "Loading menu", 0.0, false);
+        assert!(label.starts_with("Downloading game files"));
+        assert!((frac - 0.5).abs() < 1e-4);
+
+        let (label, frac) = stage_display(
+            &Step::Java(19_000_000, 38_000_000, None),
+            0.0,
+            "",
+            0.0,
+            false,
+        );
+        assert!(label.starts_with("Downloading Java runtime"));
+        assert!((frac - 0.5).abs() < 1e-4);
+
+        let (label, frac) = stage_display(&Step::Unpacking, 0.0, "", 0.0, false);
+        assert_eq!(label, "Extracting Java runtime...");
+        assert_eq!(frac, 0.0);
+
+        let (label, frac) = stage_display(
+            &Step::Preparing("Exporting blocks".into()),
+            0.72,
+            "",
+            0.0,
+            false,
+        );
+        assert_eq!(label, "Preparing: Exporting blocks (72%)");
+        assert!((frac - 0.72).abs() < 1e-4);
+
+        let (label, frac) = stage_display(&Step::Done, 1.0, "Loading assets", 0.35, true);
+        assert_eq!(label, "Loading assets");
+        assert!((frac - 0.35).abs() < 1e-4);
+    }
+}
+
+fn stage_display(
+    step: &Step,
+    prepare_frac: f32,
+    boot_line: &str,
+    boot_frac: f32,
+    starting: bool,
+) -> (String, f32) {
+    if starting || matches!(step, Step::Done) {
+        return (boot_line.to_owned(), boot_frac);
+    }
+    match step {
+        Step::CheckingFiles => ("Downloading: Checking game files...".into(), 0.0),
+        Step::Download(progress) => {
+            if progress.transfer_started.is_some() && progress.bytes_total > 0 {
+                let frac =
+                    (progress.bytes as f64 / progress.bytes_total as f64).clamp(0.0, 1.0) as f32;
+                (
+                    format!(
+                        "Downloading game files ({} / {} MB) · {}%",
+                        mb(progress.bytes),
+                        mb(progress.bytes_total),
+                        (frac * 100.0).round() as u32
+                    ),
+                    frac,
+                )
+            } else {
+                let frac = if progress.files_total > 0 {
+                    (progress.files as f32 / progress.files_total as f32).clamp(0.0, 1.0)
+                } else {
+                    0.0
+                };
+                (
+                    format!(
+                        "Downloading: Checking files ({} / {})",
+                        progress.files, progress.files_total
+                    ),
+                    frac,
+                )
+            }
+        }
+        Step::Java(done, total, _) => {
+            let frac = if *total > 0 {
+                (*done as f64 / *total as f64).clamp(0.0, 1.0) as f32
+            } else {
+                0.0
+            };
+            let label = if *total > 0 {
+                format!(
+                    "Downloading Java runtime ({} / {} MB) · {}%",
+                    mb(*done),
+                    mb(*total),
+                    (frac * 100.0).round() as u32
+                )
+            } else {
+                "Downloading Java runtime...".into()
+            };
+            (label, frac)
+        }
+        Step::Unpacking => ("Extracting Java runtime...".into(), 0.0),
+        Step::Preparing(line) => {
+            let frac = prepare_frac.clamp(0.0, 1.0);
+            let pct = (frac * 100.0).round() as u32;
+            let label = if line.is_empty() {
+                format!("Preparing game files... {pct}%")
+            } else {
+                format!("Preparing: {line} ({pct}%)")
+            };
+            (label, frac)
+        }
+        _ => (boot_line.to_owned(), boot_frac),
     }
 }

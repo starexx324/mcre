@@ -1744,6 +1744,8 @@ fn the_account_screen_offers_signing_in_and_goes_back() {
         (Action::None, true)
     );
     assert!(matches!(f.title.mode, Mode::Main));
+    f.title.open_accounts();
+    assert!(matches!(f.title.mode, Mode::Account(_)));
 }
 
 #[test]

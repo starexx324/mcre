@@ -2072,6 +2072,7 @@ pub(crate) enum Act {
     DiagnosticsOpen,
     DiagnosticsRecord,
     DiagnosticsGpu,
+    OpenAccounts,
     PerfLab(u8),
     Calibrate(u8),
     None,
@@ -2303,6 +2304,7 @@ pub enum Event {
     DiagnosticsOpen,
     DiagnosticsRecord,
     DiagnosticsGpu,
+    OpenAccounts,
     /// Dropped resource packs accepted on the confirmation screen.
     ImportPacks(Vec<std::path::PathBuf>),
     /// One of the performance test's switches (`perf_lab`), by index: the next choice.
@@ -2578,6 +2580,8 @@ pub struct OptionsUi {
     pub wardrobe_enabled: bool,
     /// A profile selected by the host: names are managed in Accounts, not the legacy alias box.
     pub profile_name: Option<String>,
+    /// Whether in-game profile management (Accounts) can be opened from title Options.
+    pub accounts_available: bool,
     /// That profile's key (`accounts::player_key`), under which its own skin is kept
     /// (`own_skin::SkinChoice::for_profile`).
     pub profile_key: Option<String>,
@@ -2748,6 +2752,7 @@ impl Default for OptionsUi {
             profile_key: None,
             skin_cloud: Default::default(),
             catalog_buttons: false,
+            accounts_available: false,
             skin: SkinPage::default(),
             wide_extras: Vec::new(),
             rev: 0,
@@ -4352,6 +4357,11 @@ impl OptionsUi {
                     ),
                 ];
                 rows.extend(self.diagnostics_status.iter().cloned().map(Row::Paragraph));
+                let logs = crate::logging::recent_lines();
+                if !logs.is_empty() {
+                    rows.push(Row::Header("starling.diagnostics.logs"));
+                    rows.extend(logs.into_iter().map(Row::Paragraph));
+                }
                 if !self.perf_lab.is_empty() {
                     rows.push(Row::Paragraph(lang::get("starling.perf.title")));
                     rows.push(Row::Paragraph(lang::get("starling.perf.about")));
@@ -4505,8 +4515,23 @@ impl OptionsUi {
                 opts.push(Opt::SkinLayers3d);
                 opts.push(Opt::MainHand);
                 let layers = pairs(&opts);
+                let accounts_row = (!self.in_world && self.accounts_available).then(|| {
+                    Row::Buttons(
+                        button(
+                            0.0,
+                            0.0,
+                            150.0,
+                            tr("starling.account.title"),
+                            Act::OpenAccounts,
+                        ),
+                        None,
+                    )
+                });
                 if !self.skin_page {
-                    return layers;
+                    let mut rows = Vec::new();
+                    rows.extend(accounts_row);
+                    rows.extend(layers);
+                    return rows;
                 }
                 let page = &self.skin;
                 let mut rows = if let Some(name) = &self.profile_name {
@@ -4522,6 +4547,7 @@ impl OptionsUi {
                 } else {
                     vec![Row::Field]
                 };
+                rows.extend(accounts_row);
                 if self.profile_name.is_none() || page.warning.is_some() {
                     rows.push(match (&page.warning, &page.account) {
                         (Some(warning), _) => Row::Warning(warning.clone()),
@@ -4740,7 +4766,21 @@ impl OptionsUi {
             }
             Page::Online => {
                 // OnlineOptionsScreen without the Xbox and friends-list parts.
-                let mut rows = vec![Row::Header("options.online.friends.header")];
+                let mut rows = Vec::new();
+                if !self.in_world && self.accounts_available {
+                    rows.push(Row::Header("starling.account.title"));
+                    rows.push(Row::Buttons(
+                        button(
+                            0.0,
+                            0.0,
+                            150.0,
+                            tr("starling.account.title"),
+                            Act::OpenAccounts,
+                        ),
+                        None,
+                    ));
+                }
+                rows.push(Row::Header("options.online.friends.header"));
                 rows.extend(pairs(&[Opt::InGameNotification, Opt::SharePresence]));
                 rows.push(Row::Header("options.online.servers.header"));
                 rows.push(Row::Big(Opt::AllowServerListing));
@@ -5840,6 +5880,7 @@ impl OptionsUi {
                         Act::DiagnosticsOpen => events.push(Event::DiagnosticsOpen),
                         Act::DiagnosticsRecord => events.push(Event::DiagnosticsRecord),
                         Act::DiagnosticsGpu => events.push(Event::DiagnosticsGpu),
+                        Act::OpenAccounts => events.push(Event::OpenAccounts),
                         Act::PerfLab(i) => events.push(Event::PerfLab(*i)),
                         Act::Calibrate(i) => events.push(Event::Calibrate(*i)),
                         Act::PickGpuDriver(id) => pick_gpu_driver(id),
@@ -7120,6 +7161,7 @@ impl OptionsUi {
                         Act::DiagnosticsOpen => events.push(Event::DiagnosticsOpen),
                         Act::DiagnosticsRecord => events.push(Event::DiagnosticsRecord),
                         Act::DiagnosticsGpu => events.push(Event::DiagnosticsGpu),
+                        Act::OpenAccounts => events.push(Event::OpenAccounts),
                         Act::PerfLab(i) => events.push(Event::PerfLab(i)),
                         Act::Calibrate(i) => events.push(Event::Calibrate(i)),
                         Act::PickGpuDriver(id) => pick_gpu_driver(&id),
@@ -12053,6 +12095,61 @@ mod tests {
         ui.update_pack_infos(vec![pack_info("file/new")]);
         assert_eq!(ui.pack_infos.len(), listed);
         assert!(!ui.pack_infos.iter().any(|p| p.id == "file/new"));
+    }
+
+    #[test]
+    fn accounts_button_is_reachable_in_title_options_when_available() {
+        let atlas = atlas();
+        let mut s = Settings::default();
+        for size in [(480.0, 320.0), (427.0, 240.0)] {
+            let mut ui = OptionsUi {
+                accounts_available: true,
+                skin_page: true,
+                ..OptionsUi::default()
+            };
+            for page in [Page::Main, Page::Skin, Page::Online] {
+                ui.open_at(false, page);
+                let (widgets, ..) = ui.layout(&s, size.0, size.1);
+                let accounts = widgets
+                    .iter()
+                    .find(|w| {
+                        matches!(
+                            &w.kind,
+                            WKind::Button {
+                                act: Act::OpenAccounts,
+                                active: true,
+                                ..
+                            }
+                        )
+                    })
+                    .unwrap_or_else(|| panic!("expected Accounts button on {page:?} at {size:?}"));
+                let events = ui.click(
+                    &mut s,
+                    &atlas,
+                    accounts.x + accounts.w * 0.5,
+                    accounts.y + accounts.h * 0.5,
+                    size,
+                    [854, 480],
+                    false,
+                    false,
+                );
+                assert!(
+                    events.contains(&Event::OpenAccounts),
+                    "expected Event::OpenAccounts on {page:?} at {size:?}, got {events:?}"
+                );
+            }
+            ui.open_at(true, Page::Main);
+            let (in_world_widgets, ..) = ui.layout(&s, size.0, size.1);
+            assert!(!in_world_widgets.iter().any(|w| {
+                matches!(
+                    &w.kind,
+                    WKind::Button {
+                        act: Act::OpenAccounts,
+                        ..
+                    }
+                )
+            }));
+        }
     }
 }
 

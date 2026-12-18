@@ -7,11 +7,8 @@
 //! `crate::` is this module, `horizon_client::` is [`client`], the game's library under the names
 //! Horizon Android knew it by.
 //!
-//! A process runs the launcher or the game, never both: winit's event loop is made once a process
-//! (`android::main`). Play keeps the chosen instance in `android-launcher.json` and starts the app
-//! again into the game ([`play`]); the Launcher button of the title screen and the pause menu
-//! starts it again into the launcher ([`back_to_launcher`]). An instance can open directly, which
-//! skips the launcher until the player turns that off there.
+//! Android startup and instance configuration: `android::main` prepares the selected instance
+//! folder in `android-launcher.json` and opens directly into the game.
 #![allow(dead_code, clippy::all)]
 
 pub(crate) mod catalog;
@@ -274,31 +271,18 @@ const OPEN: &str = "launcher-open";
 
 /// What this start of the app runs.
 pub enum Start {
-    /// The launcher, over the game folder.
-    Launcher,
     /// The game, in this instance's folder.
     Game(PathBuf),
 }
 
-/// The start's choice, from the app's private files and the game folder `home`: the launcher
-/// after its button, the game after Play (or a restart the game asked for), else the launcher
-/// unless the chosen instance opens directly.
+/// Always open directly into the game in the chosen instance's folder.
 pub fn start(private: &Path, home: &Path) -> Start {
-    let open = std::fs::remove_file(private.join(OPEN)).is_ok();
-    let play = private.join(PLAY).is_file();
-    if open {
-        acknowledge_play(private);
-    }
+    let _ = std::fs::remove_file(private.join(OPEN));
     let config = catalog::Config::load(home);
     display::migrate_preferences(&config, home);
-    if !open
-        && (play || config.open_directly || config.onboarding == catalog::OnboardingState::Chosen)
-    {
-        let instance = config.profile_home(home);
-        let _ = std::fs::create_dir_all(&instance);
-        return Start::Game(instance);
-    }
-    Start::Launcher
+    let instance = config.profile_home(home);
+    let _ = std::fs::create_dir_all(&instance);
+    Start::Game(instance)
 }
 
 /// Keep the Play request until the game draws, so Android recovery retries the same startup.
@@ -310,51 +294,19 @@ pub fn acknowledge_play(private: &Path) {
     }
 }
 
-/// The game's next start, in the instance the launcher chose: the app starts again
-/// (`StarlingActivity.restart`).
-pub fn play(installed: bool) -> Result<(), String> {
-    let marker = horizon_client::logging::private_home().join(PLAY);
-    std::fs::write(&marker, b"")
-        .map_err(|error| format!("Could not save the launch request. {error}"))?;
-    let message = if installed {
-        horizon_client::lang::get_or("starling.restart.play", "Starting Starling…")
-    } else {
-        horizon_client::lang::get_or("starling.restart.setup", "Opening setup…")
-    };
-    if !crate::android::call_restart(&message) {
-        let _ = std::fs::remove_file(marker);
-        return Err("Android could not start Starling. Try again.".into());
-    }
-    Ok(())
-}
-
-/// Set by the Launcher button: the game ends as Quit ends it (the world saved first), then the app
-/// starts again into the launcher (`android::finish_and_exit`).
-static LAUNCHER_NEXT: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
-
-/// The title screen's and the pause menu's Launcher button, before the game quits.
-pub fn back_to_launcher() {
-    let _ = std::fs::write(horizon_client::logging::private_home().join(OPEN), b"");
-    LAUNCHER_NEXT.store(true, std::sync::atomic::Ordering::Relaxed);
-}
-
-/// Whether the game's end starts the launcher.
-pub fn launcher_next() -> bool {
-    LAUNCHER_NEXT.load(std::sync::atomic::Ordering::Relaxed)
-}
-
 /// A restart the game asks for (a build with other native mods, a file opened with Starling)
 /// comes back to the game.
 pub fn restart_into_game() {
-    if !launcher_next() {
-        let _ = std::fs::write(horizon_client::logging::private_home().join(PLAY), b"");
-    }
+    let _ = std::fs::write(horizon_client::logging::private_home().join(PLAY), b"");
 }
 
 /// The game's process, in the instance `home` of the game folder `folder`: what the launcher's
-/// settings ask of the game's run.
+/// settings and experimental options ask of the game's run.
 pub fn game_started(folder: &Path, home: &Path) {
     let config = catalog::Config::load(folder);
+    configure_input_mode(config.input_host);
+    device_runtime::configure(config.device);
+    config.apply_experimental_to_game(folder);
     if config.record_performance || config.device.gpu_profile {
         if let Err(error) = crate::performance::start(
             &horizon_client::logging::private_home(),
@@ -383,24 +335,4 @@ pub fn document_result(
     uri: jni::objects::JString<'_>,
 ) {
     documents::document_result(env, activity, request, result, uri);
-}
-
-/// The launcher's run, from `android::main` once the process has its folders and platform hooks:
-/// its window until the player leaves or presses Play.
-pub fn run(app: AndroidApp, home: PathBuf) {
-    use winit::event_loop::EventLoop;
-    use winit::platform::android::EventLoopBuilderExtAndroid;
-    backend::initialize(home.clone());
-    APP.with(|slot| *slot.borrow_mut() = Some(app.clone()));
-    let mut launcher = launcher::Launcher::new(home);
-    let result = EventLoop::builder()
-        .with_android_app(app)
-        .build()
-        .map_err(|e| -> Box<dyn std::error::Error> { e.into() })
-        .and_then(|events| events.run_app(&mut launcher).map_err(Into::into));
-    if let Err(error) = result {
-        log::error!("Launcher: {error}");
-    }
-    drop(launcher);
-    APP.with(|slot| *slot.borrow_mut() = None);
 }

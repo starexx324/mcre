@@ -1368,6 +1368,7 @@
   "starling.diagnostics.overhead": "Performance and GPU recording add overhead.",
   "starling.diagnostics.hardware": "GPU: %s (%s)",
   "starling.diagnostics.last_error": "Last error: %s",
+  "starling.diagnostics.logs": "Recent Logs",
   "starling.perf.title": "Performance test (test builds only)",
   "starling.perf.about": "Tap Start and keep playing normally: every 30 seconds Starling switches how the world is drawn, and at the end it tells you what runs fastest on your phone. Menus, pauses and idle time don't count.",
   "starling.perf.draws": "Terrain draws: %s",

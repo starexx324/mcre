@@ -44,20 +44,6 @@ impl std::fmt::Debug for Screen {
             .finish()
     }
 }
-pub(super) fn main_label() -> String {
-    if matches!(
-        accounts::state(),
-        State::Resuming | State::Starting | State::Progress(_) | State::Code { .. }
-    ) {
-        return tr("working");
-    }
-    if matches!(accounts::state(), State::Failed(_)) {
-        return tr("title");
-    }
-    accounts::player_name()
-        .map(|n| with("active", &n))
-        .unwrap_or_else(|| tr("title"))
-}
 fn rows(h: f32) -> usize {
     (((h - 136.0) / 24.0).floor() as usize).clamp(1, 8)
 }

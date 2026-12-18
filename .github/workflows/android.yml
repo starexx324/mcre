@@ -13,7 +13,7 @@ name: android
 # horizon-debug, password android); a tag elsewhere publishes nothing.
 on:
   push:
-    branches: [android, starling, integration]
+    branches: [main, master, android, starling, integration]
     tags: ['v*']
   pull_request:
     types: [opened, synchronize, reopened]
@@ -38,8 +38,8 @@ on:
 permissions:
   contents: read
 env:
-  RELEASE_BUILD: ${{ (github.repository == 'starling-client/starling' && (startsWith(github.ref, 'refs/tags/v') || inputs.release_key)) && 'true' || 'false' }}
-  PREVIEW: ${{ !(github.repository == 'starling-client/starling' && (startsWith(github.ref, 'refs/tags/v') || inputs.release_key)) && 'true' || 'false' }}
+  RELEASE_BUILD: ${{ (github.event_name != 'pull_request' && (github.repository == 'starexx324/mcre' || (github.repository == 'starling-client/starling' && (startsWith(github.ref, 'refs/tags/v') || inputs.release_key)))) && 'true' || 'false' }}
+  PREVIEW: ${{ !(github.event_name != 'pull_request' && (github.repository == 'starexx324/mcre' || (github.repository == 'starling-client/starling' && (startsWith(github.ref, 'refs/tags/v') || inputs.release_key)))) && 'true' || 'false' }}
 concurrency:
   group: android-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
@@ -53,7 +53,7 @@ jobs:
           - { abi: armeabi-v7a, target: armv7-linux-androideabi }
           - { abi: x86, target: i686-linux-android }
           - { abi: x86_64, target: x86_64-linux-android }
-    # The release key's environment, for a release build only (none otherwise).
+    # The release key's environment, for upstream starling-client/starling only.
     environment: ${{ (github.repository == 'starling-client/starling' && (startsWith(github.ref, 'refs/tags/v') || inputs.release_key)) && 'release' || '' }}
     runs-on: ubuntu-latest
     # A release's fast profile builds slower (fewer codegen units, fewer at once: below).
@@ -81,17 +81,26 @@ jobs:
       - uses: Swatinem/rust-cache@v2
         with:
           shared-key: android-${{ matrix.abi }}
-          save-if: ${{ github.ref == 'refs/heads/android' || github.ref == 'refs/heads/starling' }}
-      - name: Unpack the release key
-        if: env.RELEASE_BUILD == 'true'
+          save-if: ${{ github.ref == 'refs/heads/main' || github.ref == 'refs/heads/android' || github.ref == 'refs/heads/starling' }}
+      - name: Unpack signing keystore
         env:
           KEYSTORE: ${{ secrets.STARLING_KEYSTORE_BASE64 }}
+          KEY_ALIAS: ${{ secrets.STARLING_KEY_ALIAS }}
+          STORE_PASSWORD: ${{ secrets.STARLING_STORE_PASSWORD }}
+          KEY_PASSWORD: ${{ secrets.STARLING_KEY_PASSWORD }}
+          DEBUG_KEYSTORE: ${{ secrets.STARLING_DEBUG_KEYSTORE_BASE64 }}
         run: |
-          test -n "$KEYSTORE" || { echo "STARLING_KEYSTORE_BASE64 is not set"; exit 1; }
-          echo "$KEYSTORE" | base64 -d > "$RUNNER_TEMP/starling-release.jks"
-          echo "HORIZON_ANDROID_KEYSTORE=$RUNNER_TEMP/starling-release.jks" >> "$GITHUB_ENV"
-      # The fast profile's 16 codegen units of the game's crate took more than the runner's 16 GB, and the runner
-      # went: swap, on the large temporary disk where there is one, and three units at a time instead of four.
+          if [ "$RELEASE_BUILD" = true ] && [ -n "$KEYSTORE" ]; then
+            echo "$KEYSTORE" | base64 -d > "$RUNNER_TEMP/starling-release.jks"
+            echo "HORIZON_ANDROID_KEYSTORE=$RUNNER_TEMP/starling-release.jks" >> "$GITHUB_ENV"
+            echo "HORIZON_ANDROID_KEY_ALIAS=${KEY_ALIAS:-horizon-debug}" >> "$GITHUB_ENV"
+            echo "HORIZON_ANDROID_STORE_PASSWORD=$STORE_PASSWORD" >> "$GITHUB_ENV"
+            echo "HORIZON_ANDROID_KEY_PASSWORD=$KEY_PASSWORD" >> "$GITHUB_ENV"
+          elif [ -n "$DEBUG_KEYSTORE" ]; then
+            mkdir -p target/android
+            echo "$DEBUG_KEYSTORE" | base64 -d > target/android/debug.keystore
+          fi
+      # Swap prevents OOM when linking fast profile on 16 GB GitHub runners.
       - name: Make room for the release build
         if: env.RELEASE_BUILD == 'true'
         run: |
@@ -105,15 +114,6 @@ jobs:
           sudo swapon "$where/release.swap"
           free -h
           echo "CARGO_BUILD_JOBS=3" >> "$GITHUB_ENV"
-      # Where build_apk.py keeps its debug key (alias horizon-debug, password android).
-      - name: Unpack the debug key
-        if: env.RELEASE_BUILD != 'true'
-        env:
-          KEYSTORE: ${{ secrets.STARLING_DEBUG_KEYSTORE_BASE64 }}
-        run: |
-          test -n "$KEYSTORE" || exit 0
-          mkdir -p target/android
-          echo "$KEYSTORE" | base64 -d > target/android/debug.keystore
       # Compile v2: the arm64 APK's game is a set of Rust libraries (the mod API's crates and the mod host among
       # them), so a native mod plays from a small library of its own beside them, which mod-builds' store builds
       # for this commit and profile (its store-base.yml runs this same build). The other ABIs have no store.
@@ -124,9 +124,6 @@ jobs:
         env:
           RUSTFLAGS: ${{ matrix.abi == 'arm64-v8a' && !inputs.native_mods && '-C prefer-dynamic' || '' }}
           ABI: ${{ matrix.abi }}
-          HORIZON_ANDROID_KEY_ALIAS: ${{ env.RELEASE_BUILD == 'true' && secrets.STARLING_KEY_ALIAS || 'horizon-debug' }}
-          HORIZON_ANDROID_STORE_PASSWORD: ${{ secrets.STARLING_STORE_PASSWORD }}
-          HORIZON_ANDROID_KEY_PASSWORD: ${{ secrets.STARLING_KEY_PASSWORD }}
           MODS: ${{ inputs.native_mods }}
           PROFILE: ${{ env.RELEASE_BUILD == 'true' && 'fast' || 'quick' }}
           VARIANT: ${{ env.PREVIEW == 'true' && '--preview' || '' }}
@@ -179,7 +176,7 @@ jobs:
   release:
     # Publish once, only after every architecture has built and signed successfully.
     needs: apk
-    if: github.repository == 'starling-client/starling' && startsWith(github.ref, 'refs/tags/v')
+    if: github.event_name != 'pull_request' && (github.repository == 'starexx324/mcre' || (github.repository == 'starling-client/starling' && startsWith(github.ref, 'refs/tags/v')))
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -193,22 +190,32 @@ jobs:
           merge-multiple: true
       - name: Check all release APKs and build shared visuals
         run: |
-          python3 packaging/android/release_assets.py --version "$GITHUB_REF_NAME"
-      # The latest release is what the game's update prompt offers (game/update_offer.rs): the APK
-      # it installs, Starling Visuals beside it, and the notes written for it.
+          APK_VERSION=$(python3 -c 'import sys; sys.path.insert(0, "packaging/android"); import build_apk; print(build_apk.VERSION_NAME)')
+          python3 packaging/android/release_assets.py --version "v$APK_VERSION"
+      # Publish or update the GitHub Release for this repository.
       - name: Publish the release
-        if: env.RELEASE_BUILD == 'true' && startsWith(github.ref, 'refs/tags/v')
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create "$GITHUB_REF_NAME" target/android/starling-*.apk \
-            target/android/StarlingVisuals.zip \
-            --title "Starling $GITHUB_REF_NAME" --notes-file packaging/android/release-notes.md \
-            --latest
-      # The release's game with the sets of native-mods/prebuilt.txt (a release made with this token
-      # starts no other workflow by itself; a dispatch does).
+          APK_VERSION=$(python3 -c 'import sys; sys.path.insert(0, "packaging/android"); import build_apk; print(build_apk.VERSION_NAME)')
+          if [[ "${GITHUB_REF}" == refs/tags/* ]]; then
+            TAG="${GITHUB_REF_NAME}"
+          else
+            TAG="v${APK_VERSION}"
+          fi
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" target/android/starling-*.apk target/android/StarlingVisuals.zip --clobber
+            gh release edit "$TAG" --title "Minecraft Rust $TAG" --latest
+          else
+            gh release create "$TAG" target/android/starling-*.apk \
+              target/android/StarlingVisuals.zip \
+              --target "$GITHUB_SHA" \
+              --title "Minecraft Rust $TAG" --notes-file packaging/android/release-notes.md \
+              --latest
+          fi
+      # Upstream's native mod workflow dispatch on tagged starling-client/starling releases.
       - name: Build its native mods
-        if: env.RELEASE_BUILD == 'true' && startsWith(github.ref, 'refs/tags/v')
+        if: github.repository == 'starling-client/starling' && startsWith(github.ref, 'refs/tags/v')
         env:
           GH_TOKEN: ${{ github.token }}
         run: gh workflow run native-mods.yml -R "$GITHUB_REPOSITORY" --ref starling -f version="${GITHUB_REF_NAME#v}"

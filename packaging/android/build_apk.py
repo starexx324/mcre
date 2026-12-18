@@ -35,15 +35,15 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 HERE = Path(__file__).resolve().parent
 
-APPLICATION_ID = "io.github.juanluci.starling"
-LABEL = "Starling"
+APPLICATION_ID = "com.minecraft.rust"
+LABEL = "Minecraft Rust"
 # --dev and --preview: an app of its own, installed beside the release (which a build signed with
 # another key cannot install over), with its own folder (StarlingActivity.sharedFolder: StarlingDev,
 # StarlingPreview) and its own sign-in and game files. Preview is what starling-client/starling's
 # CI builds, signed with that repository's test key: the release key stays out of it.
 DEV_SUFFIX = ".dev"
 VARIANTS = {"dev": (DEV_SUFFIX, " Dev"), "preview": (".preview", " Preview")}
-VERSION_NAME = "0.9.0"
+VERSION_NAME = "1.26.3-0.0.1"
 VERSION_CODE = 14
 MIN_SDK = 26  # AAudio (cpal)
 TARGET_SDK = 35
@@ -298,8 +298,7 @@ def zip_folder(folder, archive):
 
 def assets(out, abi=None):
     """The APK's assets/: prepare-kit.zip (PREPARE_KIT, with the paths horizon-prepare reads),
-    lowbudget.zip, the skin the setup draws the menus with (packaging/lowbudget/pack, made by its
-    make.py), and StarlingVisuals.zip, the shader pack the app puts in shaderpacks/ (also left in
+    and StarlingVisuals.zip, the shader pack the app puts in shaderpacks/ (also left in
     `out` for the release page). The same for every ABI: `abi` is kept for the callers, from when
     the wasm mods' std went in too (Starling runs no wasm mods since 2026-11-20)."""
     run(sys.executable, ROOT / "tools/build_android_exporters.py")
@@ -320,7 +319,6 @@ def assets(out, abi=None):
         manifest = json.loads((bundle / "manifest.json").read_text(encoding="utf-8"))
         for name in ["manifest.json", *sorted(manifest["classes"])]:
             kit.write(bundle / name, "exporters/" + name)
-    zip_folder(HERE.parent / "lowbudget" / "pack", folder / "lowbudget.zip")
     zip_folder(HERE.parent / "shaderpacks" / "starling-visuals", folder / "StarlingVisuals.zip")
     shutil.copyfile(folder / "StarlingVisuals.zip", out / "StarlingVisuals.zip")
     return folder

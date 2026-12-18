@@ -3,21 +3,14 @@ use super::{
     Launcher,
     pages::{Action, button_rounded},
 };
-use crate::ha_launcher::catalog::RendererMode;
-use crate::ha_launcher::client::android_display::DisplayOption;
 use crate::ha_launcher::client::ui_theme::{Face, Ui, color::with_alpha};
 
 pub(super) enum Kind {
-    Display(DisplayOption),
-    DisplayHz,
     CacheBudget,
     WorkerLimit,
-    Renderer,
-    RenderScale,
     Profile,
     InputHost,
     UiScale,
-    ControlProfile,
 }
 pub(super) struct Chooser {
     title: &'static str,
@@ -32,34 +25,10 @@ impl Launcher {
     pub(super) fn open_chooser(&mut self, kind: Kind) {
         crate::ha_launcher::platform::hide();
         self.catalog.editing = None;
-        let device = if matches!(kind, Kind::Renderer) {
-            self.renderer.as_ref().map(|r| {
-                format!(
-                    "GPU: {} / {} {}",
-                    r.info.name, r.info.driver, r.info.driver_info
-                )
-            })
-        } else {
-            None
-        };
+        let device: Option<String> = None;
         let c = &self.catalog.config;
         let mut deletes = Vec::new();
         let (title, help, choices) = match kind {
-            Kind::Display(option) => {
-                let current = option.value(&c.game_settings(&self.home));
-                (
-                    option.name(),
-                    "Saved for the selected game instance.",
-                    (0..=option.max())
-                        .map(|value| (
-                            option.choice_name(value).into(),
-                            String::new(),
-                            Action::ChooseDisplay(option, value),
-                            current == value,
-                        ))
-                        .collect(),
-                )
-            }
             Kind::CacheBudget => (
                 "Reusable RAM cache",
                 "Decoded sounds (80%) and empty mesh buffers (20%). Recreated at the same quality. Smaller budgets can increase CPU work. Not total RAM/VRAM. Applies on next Play.",
@@ -97,56 +66,6 @@ impl Launcher {
                     })
                     .collect(),
             ),
-            Kind::DisplayHz => (
-                "Display refresh rate",
-                "An Android display preference, not a game FPS cap. Unsupported rates may be ignored.",
-                crate::ha_launcher::device_preferences::DISPLAY_RATES
-                    .into_iter()
-                    .map(|hz| {
-                        (
-                            if hz == 0 {
-                                "System default".into()
-                            } else {
-                                format!("{hz} Hz")
-                            },
-                            String::new(),
-                            Action::ChooseDisplayHz(hz),
-                            c.device.display_hz == hz,
-                        )
-                    })
-                    .collect(),
-            ),
-            Kind::RenderScale => {
-                let current = c.game_render_scale(&self.home).percent();
-                let mut choices: Vec<_> = crate::ha_launcher::display::RenderScale::PRESETS
-                    .into_iter()
-                    .map(|percent| {
-                        (
-                            format!("{percent}%"),
-                            if percent == 100 {
-                                "Native resolution".into()
-                            } else if percent > 100 {
-                                "Higher 3D rendering resolution".into()
-                            } else {
-                                "Lower 3D rendering resolution".into()
-                            },
-                            Action::ChooseRenderScale(crate::ha_launcher::display::RenderScale::new(percent)),
-                            current == percent,
-                        )
-                    })
-                    .collect();
-                choices.push((
-                    "Custom percentage...".into(),
-                    "Enter a value from 25 to 200".into(),
-                    Action::Field("render_scale"),
-                    false,
-                ));
-                (
-                    "Client resolution",
-                    "Small screens retain a usable menu size.",
-                    choices,
-                )
-            }
             Kind::InputHost => (
                 "Input mode",
                 "Mouse mode uses a physical keyboard. Touch mode keeps the Android keyboard.",
@@ -161,31 +80,6 @@ impl Launcher {
                         )
                     })
                     .collect(),
-            ),
-            Kind::Renderer => (
-                "Rendering mode",
-                "Uses the system GPU driver. Applies on the next game launch.",
-                vec![
-                    (
-                        "OpenGL ES / experimental".into(),
-                        "For older GPUs. Requires ES 3.0+ and sufficient driver limits.".into(),
-                        Action::ChooseRenderer(RendererMode::OpenGl),
-                        c.renderer == RendererMode::OpenGl,
-                    ),
-                    (
-                        "Vulkan / GPU batching".into(),
-                        "Optimized Vulkan pipeline with per-page draw batching and high-throughput chunk streaming.".into(),
-                        Action::ChooseRenderer(RendererMode::Vulkan),
-                        c.renderer == RendererMode::Vulkan,
-                    ),
-                    (
-                        "Vulkan / compatibility".into(),
-                        "Standard Vulkan rendering path with direct per-section draws."
-                            .into(),
-                        Action::ChooseRenderer(RendererMode::VulkanCompatibility),
-                        c.renderer == RendererMode::VulkanCompatibility,
-                    ),
-                ],
             ),
             Kind::Profile => {
                 let mut ids = vec![0, c.profile];
@@ -270,49 +164,6 @@ impl Launcher {
                 })
                 .collect(),
             ),
-            Kind::ControlProfile => {
-                let game_home = c.game_home(&self.home);
-                let touch = crate::ha_launcher::client::touch::Settings::load_from(
-                    &game_home.join("horizon-touch.json"),
-                );
-                let style = touch.control_style;
-                let presets = crate::ha_launcher::client::touch::Settings::list_presets(&game_home, style);
-                let choices = presets
-                    .into_iter()
-                    .enumerate()
-                    .map(|(idx, meta)| {
-                        let active = touch.preset_id.eq_ignore_ascii_case(&meta.id);
-                        let mut title = meta.name.clone();
-                        if meta.is_default {
-                            title.push_str("  [Protected Default]");
-                        }
-                        let sub = format!(
-                            "{}  •  controls/{}/{}.json",
-                            meta.description,
-                            style.storage_subdir(),
-                            meta.id
-                        );
-                        (title, sub, Action::ChooseControlProfile(idx as u32), active)
-                    })
-                    .collect();
-                (
-                    match style {
-                        crate::ha_launcher::client::touch::ControlStyle::Mcpe => "MCPE Control Presets",
-                        crate::ha_launcher::client::touch::ControlStyle::GoyControl => {
-                            "GoyControl Control Presets"
-                        }
-                    },
-                    match style {
-                        crate::ha_launcher::client::touch::ControlStyle::Mcpe => {
-                            "Independent MCPE presets stored in controls/mcpe/. Default is protected."
-                        }
-                        crate::ha_launcher::client::touch::ControlStyle::GoyControl => {
-                            "Independent GoyControl presets stored in controls/goycontrol/. Default is protected."
-                        }
-                    },
-                    choices,
-                )
-            }
         };
         self.chooser = Some(Chooser {
             title,

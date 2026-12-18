@@ -6,8 +6,22 @@
 #[path = "preparer_install.rs"]
 mod install;
 use std::path::{Path, PathBuf};
-use std::sync::{Mutex, MutexGuard, OnceLock, PoisonError};
+use std::sync::{
+    Mutex, MutexGuard, OnceLock, PoisonError,
+    atomic::{AtomicU32, Ordering},
+};
 use std::time::Instant;
+
+static PREPARE_PROGRESS: AtomicU32 = AtomicU32::new(0);
+
+fn set_progress(fraction: f32) {
+    PREPARE_PROGRESS.store(fraction.clamp(0.0, 1.0).to_bits(), Ordering::Relaxed);
+}
+
+/// Real progress fraction (`0.0..=1.0`) reported by `horizon_prepare::prepare_with_progress`.
+pub fn progress() -> f32 {
+    f32::from_bits(PREPARE_PROGRESS.load(Ordering::Relaxed)).clamp(0.0, 1.0)
+}
 
 /// Where the preparing is.
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -77,9 +91,12 @@ pub fn start(resources: PathBuf) {
         }
         *stage = Stage::Java(0, runtime.size, started);
     }
+    set_progress(0.0);
+    let working = crate::platform::KeepWorking::new("preparer", "Preparing game files");
     let spawned = std::thread::Builder::new()
         .name("preparer".into())
         .spawn(move || {
+            let _working = working;
             let result = run(&resources, started);
             *shared() = match result {
                 Ok(()) => {
@@ -153,7 +170,8 @@ fn run(resources: &Path, started: Instant) -> Result<(), String> {
         log::info!("Horizon: 32-bit preparation Java heap limit: {limit} MiB");
     }
     *shared() = Stage::Preparing("Starting Java".into());
-    let made = horizon_prepare::prepare(
+    set_progress(0.0);
+    let made = horizon_prepare::prepare_with_progress(
         &horizon_prepare::Options {
             root: kit.clone(),
             import: true,
@@ -167,9 +185,13 @@ fn run(resources: &Path, started: Instant) -> Result<(), String> {
             log::info!("Horizon: preparing: {line}");
             *shared() = Stage::Preparing(line.to_owned());
         },
+        &|fraction| {
+            set_progress(fraction * 0.90);
+        },
     )?;
     // The sounds: `prepare` leaves them out (the desktop launcher copies them after it,
     // backend.rs). Without them the game plays, silent.
+    set_progress(0.90);
     copy_sounds(&kit)?;
     let missing = horizon_prepare::check(&kit, &made)?;
     if !missing.is_empty() {
@@ -184,9 +206,11 @@ fn run(resources: &Path, started: Instant) -> Result<(), String> {
     // Preparation replaces the resource directory. Fetch the original control
     // overlay afterwards so the first game, not just a restart, receives it.
     crate::android_control_assets::fetch(resources, |done, total| {
+        set_progress(0.90 + 0.10 * (done as f32 / total.max(1) as f32));
         *shared() = Stage::Preparing(format!("Control textures: {done}/{total}"));
     })
     .map_err(|e| format!("Control textures: {e}"))?;
+    set_progress(1.0);
     // Everything the game reads is in the resources now: the runtime and the work files go.
     for done in [&jre, &kit.join(".local"), &temp] {
         let _ = std::fs::remove_dir_all(done);
@@ -267,29 +291,6 @@ fn add_sounds(resources: &Path) -> Result<(), String> {
 #[cfg(not(unix))]
 fn add_sounds(_: &Path) -> Result<(), String> {
     Err("only a phone's setup prepares on the device".into())
-}
-
-/// The low-budget skin the setup draws the game's menus with while their own resources are not
-/// there (packaging/lowbudget, the APK's `assets/lowbudget.zip`): a resource folder, unpacked
-/// into the app's own folder once for each skin the app carries.
-pub fn skin() -> Option<PathBuf> {
-    let bytes = crate::platform::asset("lowbudget.zip")?;
-    let stamp = format!("{}-{:08x}", bytes.len(), crc32(&bytes));
-    let dir = home().join("lowbudget");
-    let marker = dir.join(".starling-skin");
-    if std::fs::read_to_string(&marker).ok().as_deref() == Some(&stamp) {
-        return Some(dir);
-    }
-    let _ = std::fs::remove_dir_all(&dir);
-    match unpack(&bytes, &dir)
-        .and_then(|()| std::fs::write(&marker, &stamp).map_err(|e| e.to_string()))
-    {
-        Ok(()) => Some(dir),
-        Err(e) => {
-            log::warn!("Horizon: the setup's skin did not unpack: {e}");
-            None
-        }
-    }
 }
 
 /// Starling Visuals, the shader pack the app carries (packaging/shaderpacks/starling-visuals, the

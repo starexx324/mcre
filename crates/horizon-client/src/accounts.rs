@@ -464,21 +464,7 @@ pub fn sign_in_ely(username: String, password: String, otp: String) {
     keep_renewing();
 }
 
-/// The platform keeps the game in the foreground while this lives (Android's WorkService): the
-/// sign-in waits on the browser, a download on the network, and a phone may cut a background
-/// app's internet or end it meanwhile.
-struct KeepWorking(String);
-impl KeepWorking {
-    fn new(reason: &str, line: &str) -> Self {
-        crate::platform::keep_working(reason, line, true);
-        Self(reason.to_owned())
-    }
-}
-impl Drop for KeepWorking {
-    fn drop(&mut self) {
-        crate::platform::keep_working(&self.0, "", false);
-    }
-}
+use crate::platform::KeepWorking;
 
 /// Start signing in: the device code arrives in [`state`] as [`State::Code`]; when the player
 /// is done there, the account is kept and the game plays as it.

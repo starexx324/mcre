@@ -1,5 +1,5 @@
 //! A native Rust installer and version screen, sharing the game's Vulkan renderer.
-use crate::ha_launcher::catalog::{Catalog, Page};
+use crate::ha_launcher::catalog::Catalog;
 use crate::ha_launcher::game::{self, Renderer};
 use crate::ha_launcher::skin_head::AvatarHead as _;
 #[path = "chooser.rs"]
@@ -70,9 +70,7 @@ pub(super) struct Launcher {
 
 impl Launcher {
     pub(super) fn refresh_wardrobe_account(&mut self) {
-        if self.catalog.page == Page::Skins {
-            self.catalog.scroll = 0.0;
-        }
+        self.catalog.scroll = 0.0;
         // The header shows this appearance even when another page is open.
         self.wardrobe.open(
             &self.catalog.config.name,
@@ -370,23 +368,11 @@ impl Launcher {
             self.login.hide();
         } else if self.chooser.take().is_some() {
             // Back dismisses the current dialog, including the exit question.
-        } else if self.catalog.page == Page::Installed
-            && self.catalog.installed_sub_tab
-                == crate::ha_launcher::catalog::InstalledSubTab::FileManager
-            && self.catalog.fm_back(&self.home)
+        } else if self.catalog.settings_category
+            != crate::ha_launcher::catalog::SettingsCategory::Launcher
         {
-            // Back in File Manager pops the directory history stack.
-        } else if self.catalog.page == Page::Settings
-            && self.catalog.settings_category
-                != crate::ha_launcher::catalog::SettingsCategory::Overview
-        {
-            self.catalog.settings_category = if self.catalog.settings_category
-                == crate::ha_launcher::catalog::SettingsCategory::Theme
-            {
-                crate::ha_launcher::catalog::SettingsCategory::Launcher
-            } else {
-                crate::ha_launcher::catalog::SettingsCategory::Overview
-            };
+            self.catalog.settings_category =
+                crate::ha_launcher::catalog::SettingsCategory::Launcher;
             self.catalog.scroll = 0.0;
             self.anim.trigger_page_transition();
         } else if self.catalog.editing.take().is_none() {
@@ -473,7 +459,8 @@ impl Launcher {
             self.controller_edges = Default::default();
             self.controller_repeat = None;
         }
-        crate::ha_launcher::play(installed)?;
+        let _ = installed;
+        crate::ha_launcher::restart_into_game();
         let _ = std::fs::remove_file(self.home.join("android-error.txt"));
         Ok(())
     }
@@ -673,7 +660,6 @@ impl ApplicationHandler for Launcher {
             self.catalog.status = notice.text;
             if notice.changed {
                 self.catalog.refresh(&self.home);
-                self.catalog.show_installed(notice.kind);
             }
         }
         for result in crate::ha_launcher::gallery::poll() {
@@ -704,7 +690,6 @@ impl ApplicationHandler for Launcher {
                 .as_ref()
                 .is_some_and(|m| m.loading)
             || self.anim.is_active()
-            || (self.catalog.page == Page::Skins && self.wardrobe.is_animating())
             || self
                 .feedback
                 .is_some_and(|(_, t)| t.elapsed() < Duration::from_millis(180))
@@ -767,12 +752,8 @@ impl Launcher {
             } else if b == Button::East {
                 crate::ha_launcher::platform::hide();
                 self.catalog.editing = None;
-                if self.chooser.take().is_none() {
-                    if self.login.visible {
-                        self.login.visible = false;
-                    } else {
-                        self.catalog.page = Page::Play;
-                    }
+                if self.chooser.take().is_none() && self.login.visible {
+                    self.login.visible = false;
                 }
                 self.focus = None;
             }

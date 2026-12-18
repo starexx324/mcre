@@ -253,9 +253,7 @@ impl Loading {
             });
         let offscreen = self.options.as_ref().is_some_and(|o| o.offscreen);
         let boot_step = startup::step("renderer.boot");
-        // The menu bundle may have come before the window (Android's setup puts its skin on
-        // while the surface is still on its way; `set_ui` then had no window to build for):
-        // its atlas, not the boot screen's, is the one its screens' text and sprites name.
+        // Use the title artwork atlas once loaded, or the embedded boot atlas before it is ready.
         let (atlas, panorama) = match &self.gui {
             Some(gui) => (&gui.atlas, Some(&gui.panorama)),
             None => (&self.boot, None),
@@ -519,7 +517,9 @@ impl Loading {
             if self.failure.is_some() && horizon_client::platform::registered() {
                 self.poll_setup();
             }
-            if let Some(w) = &self.window {
+            if !self.suspended
+                && let Some(w) = &self.window
+            {
                 w.request_redraw();
             }
             // The import banner moves: every frame while it shows.
@@ -606,7 +606,7 @@ impl Loading {
         if onboarding || (console && self.setup.onboarding_pending()) {
             self.draw_setup(&mut batch, "");
         } else if self.failure.is_some() && self.menu.options_open {
-            // The setup's settings: the menu's own screens, in the skin it put on.
+            // Setup Diagnostics page on desktop test builds (non-Android).
             self.draw_menu(&mut batch);
         } else if let Some(failure) = &self.failure {
             if horizon_client::platform::registered() {
@@ -619,8 +619,13 @@ impl Loading {
             self.draw_setup(&mut batch, "");
         } else if console {
             let atlas = self.gui.as_ref().map_or(&self.boot, |gui| &gui.atlas);
-            let logs = horizon_client::logging::recent_lines();
-            horizon_client::ui_theme::draw_boot(atlas, &mut batch, &logs);
+            horizon_client::ui_theme::draw_mojang_loading(
+                atlas,
+                &mut batch,
+                &self.progress.line(),
+                self.progress.fraction(),
+                self.settings.file.bool("darkMojangStudiosBackground"),
+            );
         } else {
             self.draw_menu(&mut batch);
         }
@@ -1174,11 +1179,6 @@ impl ApplicationHandler for App {
                 return;
             }
             App::Loading(loading) => {
-                #[cfg(target_os = "android")]
-                if crate::ha_launcher::launcher_next() {
-                    event_loop.exit();
-                    return;
-                }
                 loading.about_to_wait(event_loop);
                 if loading.error.is_some() {
                     event_loop.exit();

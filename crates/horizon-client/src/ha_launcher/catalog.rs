@@ -411,41 +411,6 @@ impl Config {
         let _ = touch_cfg.save_to(&touch_path);
     }
 }
-#[derive(Clone, Copy, PartialEq)]
-pub enum Page {
-    Play,
-    Mods,
-    Packs,
-    Shaders,
-    Installed,
-    Settings,
-    Skins,
-}
-impl Page {
-    pub const ALL: [Self; 7] = [
-        Self::Play,
-        Self::Mods,
-        Self::Packs,
-        Self::Shaders,
-        Self::Installed,
-        Self::Settings,
-        Self::Skins,
-    ];
-    pub fn name(self) -> &'static str {
-        match self {
-            Self::Play => "Play",
-            Self::Mods => "Mods",
-            Self::Packs => "Resource Pack",
-            Self::Shaders => "Shaders",
-            Self::Installed => "Installed",
-            Self::Settings => "Settings",
-            Self::Skins => "Skins",
-        }
-    }
-    pub fn is_catalog(self) -> bool {
-        matches!(self, Self::Packs | Self::Mods | Self::Shaders)
-    }
-}
 enum Reply {
     Done(String, crate::ha_launcher::client::content_files::Kind),
 }
@@ -453,26 +418,16 @@ enum Reply {
 #[derive(Clone, Copy, Default, PartialEq, Eq)]
 pub enum SettingsCategory {
     #[default]
-    Overview,
-    Video,
     Launcher,
     Theme,
-    Controls,
     Experimental,
-    Diagnostics,
-    Account,
 }
 impl SettingsCategory {
     pub fn title(self) -> &'static str {
         match self {
-            Self::Overview => "Settings",
-            Self::Video => "Video Settings",
             Self::Launcher => "Launcher Settings",
             Self::Theme => "Theme Customization",
-            Self::Controls => "Controls & HUD Layout",
             Self::Experimental => "Experimental Stuff",
-            Self::Diagnostics => "Diagnostics & Logs",
-            Self::Account => "Account",
         }
     }
 }
@@ -707,7 +662,6 @@ pub struct Catalog {
     paused: Arc<AtomicBool>,
     cancelled: Arc<AtomicBool>,
     failed: Option<(browser::SourceId, String)>,
-    pub page: Page,
     pub query: String,
     pub results: Vec<Project>,
     pub icons: HashMap<String, (u32, u32, Vec<u8>)>,
@@ -725,10 +679,6 @@ pub struct Catalog {
     worker: Option<mpsc::Receiver<Result<Reply, String>>>,
     search_worker: Option<mpsc::Receiver<Result<Vec<Project>, String>>>,
     icon_worker: Option<mpsc::Receiver<IconData>>,
-    searches: crate::ha_launcher::search_queue::Queue<
-        (Page, browser::SourceId, String, usize),
-        Vec<Project>,
-    >,
 }
 #[derive(Clone)]
 pub struct LocalItem {
@@ -800,14 +750,13 @@ impl Catalog {
             paused: Arc::new(AtomicBool::new(false)),
             cancelled: Arc::new(AtomicBool::new(false)),
             failed: None,
-            page: Page::Play,
             query: String::new(),
             results: vec![],
             icons: HashMap::new(),
             enriched_summaries: HashMap::new(),
             project_modal: None,
             modal_worker: None,
-            settings_category: SettingsCategory::Overview,
+            settings_category: SettingsCategory::Launcher,
             transfer: TransferTracker::default(),
             status: String::new(),
             offset: 0,
@@ -818,36 +767,9 @@ impl Catalog {
             worker: None,
             search_worker: None,
             icon_worker: None,
-            searches: crate::ha_launcher::search_queue::Queue::new(),
         };
         result.refresh(home);
         result
-    }
-    pub fn show_installed(
-        &mut self,
-        kind: Option<crate::ha_launcher::client::content_files::Kind>,
-    ) {
-        self.searches.cancel_interest();
-        self.page = Page::Installed;
-        self.scroll = 0.0;
-        self.editing = None;
-        if let Some(k) = kind {
-            self.installed_sub_tab = InstalledSubTab::Library;
-            self.installed_filter = match k {
-                crate::ha_launcher::client::content_files::Kind::Mods => InstalledFilter::Mods,
-                crate::ha_launcher::client::content_files::Kind::Packs => InstalledFilter::Packs,
-                crate::ha_launcher::client::content_files::Kind::Shaders => {
-                    InstalledFilter::Shaders
-                }
-            };
-        }
-        self.sections = [true; 3];
-        if let Some(i) = crate::ha_launcher::client::content_files::Kind::ALL
-            .iter()
-            .position(|k| Some(*k) == kind)
-        {
-            self.sections[i] = true;
-        }
     }
     pub fn refresh(&mut self, home: &Path) {
         let game = self.config.game_home(home);
@@ -1435,9 +1357,8 @@ impl Catalog {
                 self.failed = downloading;
             }
             match reply {
-                Ok(Reply::Done(s, kind)) => {
+                Ok(Reply::Done(s, _kind)) => {
                     self.status = s;
-                    self.show_installed(Some(kind));
                 }
                 Err(e) => {
                     log::warn!("Add-on operation failed: {e}");
@@ -1446,42 +1367,11 @@ impl Catalog {
             }
             self.refresh(home);
         }
-        let result = self
-            .search_worker
-            .as_ref()
-            .and_then(|rx| match rx.try_recv() {
-                Ok(v) => Some(v),
-                Err(mpsc::TryRecvError::Disconnected) => Some(Err("Search worker stopped".into())),
-                Err(_) => None,
-            });
-        if let Some(result) = result {
-            self.search_worker = None;
-            let visible = self.searches.finish(result.as_ref().ok().cloned());
-            if visible && self.page.is_catalog() && !self.busy() {
-                match result {
-                    Ok(items) => {
-                        self.show_results(items);
-                        self.fetch_icons(home);
-                    }
-                    Err(error) => self.status = error,
-                }
-            }
-        }
-        self.start_search();
     }
     fn fetch_icons(&mut self, home: &Path) {
         // Collect both direct icon URLs and Horizon/bundled items that need a Modrinth name search
         // for their PFP and description.
         let mut tasks: Vec<(String, String, Option<String>, Kind)> = Vec::new();
-        if self.page == Page::Mods
-            && self.config.mod_source == crate::ha_launcher::shader_catalog::Origin::Horizon
-        {
-            for (id, title, _) in crate::ha_launcher::client::mod_list::ANDROID_BUNDLED {
-                if !self.icons.contains_key(id) {
-                    tasks.push((id.to_owned(), title.to_owned(), None, Kind::Mod));
-                }
-            }
-        }
         for p in &self.results {
             if self.icons.contains_key(&p.id) {
                 continue;
@@ -1697,116 +1587,9 @@ impl Catalog {
             let _ = tx.send(ModalUpdate::Finished);
         });
     }
-    pub fn search(&mut self, home: &Path) {
-        self.request_search(home, true);
-    }
-    pub fn browse(&mut self, home: &Path) {
-        self.searches.cancel_interest();
-        if self.page.is_catalog() {
-            self.request_search(home, false);
-        }
-    }
-    fn request_search(&mut self, home: &Path, refresh: bool) {
-        if !self.page.is_catalog() {
-            return;
-        }
-        if self.page == Page::Mods && self.query.trim().starts_with("https://") {
-            self.searches.cancel_interest();
-            if refresh {
-                self.import_native(home);
-            } else {
-                self.results.clear();
-                self.status = "Press Import .hmod to download this HTTPS link".into();
-            }
-            return;
-        }
-        self.scroll = 0.0;
-        let source = match self.page {
-            Page::Packs => browser::SourceId::Modrinth,
-            Page::Shaders => self.config.shader_source.source(),
-            Page::Mods => self.config.mod_source.source(),
-            _ => browser::SourceId::Horizon,
-        };
-        let key = (self.page, source, self.query.trim().to_owned(), self.offset);
-        if let Some(items) = self.searches.request(key, refresh) {
-            self.show_results(items);
-            self.fetch_icons(home);
-        } else {
-            self.results.clear();
-            self.status = "Searching... You can switch tabs while results load.".into();
-        }
-        self.start_search();
-    }
-    fn show_results(&mut self, items: Vec<Project>) {
-        self.status = if self.page == Page::Shaders
-            && items.is_empty()
-            && self.config.shader_source == crate::ha_launcher::shader_catalog::Origin::Horizon
-        {
-            "No Horizon shader packs match this search. Try another query or import a .hshader."
-                .into()
-        } else if self.page == Page::Mods
-            && self.config.mod_source == crate::ha_launcher::shader_catalog::Origin::Modrinth
-        {
-            format!(
-                "{} Java mods - browsing only; this Rust client cannot run Java loaders",
-                items.len()
-            )
-        } else if self.page == Page::Mods {
-            format!(
-                "{} Horizon mods available (playhorizon.dev/mods) - select Install to download",
-                items.len()
-            )
-        } else {
-            format!("{} results - select Install to download", items.len())
-        };
-        self.results = items;
-    }
-    fn start_search(&mut self) {
-        if self.busy() || self.search_worker.is_some() {
-            return;
-        }
-        let Some((page, source, text, offset)) = self.searches.take_next() else {
-            return;
-        };
-        let (tx, rx) = mpsc::channel();
-        self.search_worker = Some(rx);
-        std::thread::spawn(move || {
-            let kind = match page {
-                Page::Mods => Kind::Mod,
-                Page::Shaders => Kind::Shader,
-                _ => Kind::ResourcePack,
-            };
-            let mut query = Query::new(&text, kind);
-            query.offset = offset;
-            query.limit = 100;
-            query.everything = true;
-            let result = if page == Page::Shaders && source == browser::SourceId::Modrinth {
-                query.everything = true;
-                browser::modrinth::search_shader_packs(&query)
-            } else if page == Page::Packs
-                || (page == Page::Mods && source == browser::SourceId::Modrinth)
-            {
-                query.everything = true;
-                browser::modrinth::Modrinth.search(&query)
-            } else {
-                // The native mods Compile v2 can't play on this build are left out (none where
-                // native mods don't load: those show as unsupported).
-                let hidden = if native_mods_load() {
-                    crate::starling_store::catalog_hidden()
-                } else {
-                    const NONE: &std::collections::BTreeSet<String> =
-                        &std::collections::BTreeSet::new();
-                    NONE
-                };
-                browser::horizon::Registry.search(&query).map(|found| {
-                    found
-                        .into_iter()
-                        .filter(|p| !(source_only_mod(p) && hidden.contains(&p.id)))
-                        .collect()
-                })
-            };
-            let _ = tx.send(result);
-        });
+    pub fn refresh_search(&mut self) {
+        self.icon_worker = None;
+        self.search_worker = None;
     }
     pub fn import_native(&mut self, home: &Path) {
         let url = self.query.trim().to_owned();
@@ -2279,10 +2062,6 @@ impl Catalog {
                 }
                 self.editing = None;
                 let _ = self.config.save(home);
-                if self.page.is_catalog() {
-                    self.offset = 0;
-                    self.search(home);
-                }
             }
         }
     }

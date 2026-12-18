@@ -411,9 +411,6 @@ pub enum Action {
         dir: PathBuf,
         selected: Vec<String>,
     },
-    /// Starling on Android: back to the launcher (Horizon Android's, `ha_launcher`), where the
-    /// instance that opens directly is chosen.
-    Launcher,
 }
 pub struct Title {
     rule_registry: std::sync::Arc<crate::gamerules::RuleRegistry>,
@@ -794,6 +791,10 @@ impl Title {
     /// Opens `mode` (`Minecraft.setScreen`). While `gated`, a screen with a
     /// different id waits in `requested` for the game; the same screen again
     /// (its id unchanged) is applied at once.
+    /// Switch the title screen directly to Starling's account selector.
+    pub fn open_accounts(&mut self) {
+        self.set_mode(Mode::Account(account::Screen::default()));
+    }
     pub fn set_mode(&mut self, mut mode: Mode) {
         if let Mode::Create { options, .. } = &mut mode {
             options.set_additional_data_packs(self.additional_data_packs.clone());
@@ -2477,11 +2478,6 @@ Would you like to enable the Narrator or visit the Accessibility Settings?",
                 );
                 Action::None
             }
-            (Mode::Main, Some(80)) => {
-                self.mode = Mode::Account(account::Screen::default());
-                Action::None
-            }
-            (Mode::Main, Some(81)) => Action::Launcher,
             (Mode::Account(screen), Some(id)) => {
                 if screen.click(id, h) {
                     self.mode = Mode::Main;

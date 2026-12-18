@@ -5043,7 +5043,6 @@ impl Game<'_> {
                     &mut |phase, batch| self.draw_screen_phase(batch, phase),
                 );
             }
-            self.draw_title_player(&mut batch);
             // ScreenEvent.Render.Post over the title's own screens: a mod draws
             // over them here (a pack browser over Create New World, say), and the
             // toasts still come after, as over any screen.
@@ -9670,7 +9669,6 @@ impl Game<'_> {
                             title.drag(self.cursor, (b.width, b.height));
                             title.drag_field(&self.gui.atlas, self.cursor.0);
                         }
-                        self.drag_title_player();
                         if self.dragging && self.screen == Screen::Options {
                             let _ = b;
                             self.options_drag()?;
@@ -9876,13 +9874,7 @@ impl Game<'_> {
                         title.release();
                         title.release_field();
                     }
-                    self.release_title_player();
                 }
-                WindowEvent::MouseInput {
-                    state: ElementState::Pressed,
-                    button: MouseButton::Left,
-                    ..
-                } if self.title_player_at(self.cursor) => self.press_title_player(),
                 WindowEvent::MouseInput {
                     state,
                     button: MouseButton::Left,

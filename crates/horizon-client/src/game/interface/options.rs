@@ -227,6 +227,7 @@ impl Game<'_> {
         let ui = &mut self.ui.options;
         // The game puts the skin on (game/own_skin.rs).
         ui.skin_page = true;
+        ui.accounts_available = horizon_client::accounts::in_game();
         ui.wardrobe_enabled = cfg!(target_os = "android");
         ui.profile_name = horizon_client::accounts::player_name();
         ui.profile_key = horizon_client::accounts::player_key();
@@ -486,6 +487,18 @@ impl Game<'_> {
             match e {
                 Event::DiagnosticsExport => self.export_diagnostics(),
                 Event::DiagnosticsOpen => self.open_diagnostics(),
+                Event::OpenAccounts => {
+                    #[cfg(target_os = "android")]
+                    self.mobile_options_apply(true);
+                    self.settings.save(&Self::options_path());
+                    self.switch_mods(true);
+                    self.set_screen(Screen::Playing);
+                    self.dragging = false;
+                    self.show_calibration((0.0, 0.0));
+                    if let Some(title) = &mut self.title {
+                        title.open_accounts();
+                    }
+                }
                 Event::DiagnosticsRecord => self.toggle_diagnostic_recording(),
                 Event::DiagnosticsGpu => self.toggle_diagnostic_gpu(),
                 Event::PerfLab(i) => self.perf_lab_next(i),

@@ -14,7 +14,7 @@ use winit::{event::KeyEvent, keyboard::ModifiersState};
 pub(super) struct StartupMenu {
     title: Option<Title>,
     options: OptionsUi,
-    /// The options screen is up (also the setup's Settings, game/setup.rs).
+    /// The options screen is up.
     pub(super) options_open: bool,
     /// The credits from Credits & Attribution, and their last frame.
     win: Option<(horizon_client::win_screen::WinScreen, Instant)>,
@@ -803,6 +803,7 @@ impl Loading {
     }
 
     pub(super) fn open_menu_options(&mut self, page: Page) {
+        self.menu.options.accounts_available = horizon_client::accounts::in_game();
         self.menu.options.open_at(false, page);
         self.menu.options.languages = horizon_client::lang::available(&[
             &horizon_assets::resource_source::ResourceSource::directory(self.menu.root.clone()),
@@ -821,6 +822,14 @@ impl Loading {
             match event {
                 Event::DiagnosticsExport => super::diagnostics::export_diagnostics(),
                 Event::DiagnosticsOpen => super::diagnostics::open_diagnostics(),
+                Event::OpenAccounts => {
+                    self.menu.options_open = false;
+                    self.menu.dragging = false;
+                    self.save_menu_settings();
+                    if let Some(title) = &mut self.menu.title {
+                        title.open_accounts();
+                    }
+                }
                 Event::DiagnosticsRecord => {
                     if crate::performance::active() {
                         crate::performance::stop();
@@ -1145,11 +1154,6 @@ impl Loading {
     fn menu_action(&mut self, event_loop: &dyn EventLoopCtl, action: Action) {
         match action {
             Action::Quit => event_loop.exit(),
-            Action::Launcher => {
-                #[cfg(target_os = "android")]
-                crate::ha_launcher::back_to_launcher();
-                event_loop.exit();
-            }
             Action::Options => self.open_menu_options(Page::Main),
             Action::Accessibility => self.open_menu_options(Page::Accessibility),
             Action::Language => self.open_menu_options(Page::Language),
@@ -1692,11 +1696,14 @@ impl Loading {
                 ));
         }
         self.menu_button_image();
-        let logs = horizon_client::logging::recent_lines();
         let Some(gui) = &self.gui else {
-            // The pack's screens do not exist yet: the boot screen holds the
-            // window, the wordmark and the console's lines while they load.
-            horizon_client::ui_theme::draw_boot(&self.boot, batch, &logs);
+            horizon_client::ui_theme::draw_mojang_loading(
+                &self.boot,
+                batch,
+                &self.progress.line(),
+                self.progress.fraction(),
+                self.settings.file.bool("darkMojangStudiosBackground"),
+            );
             return;
         };
         // `Gui.setScreen` clears the focus of the screen it leaves

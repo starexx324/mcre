@@ -713,6 +713,103 @@ impl<'a> Ui<'a> {
 const BOOT_TEXT: u32 = color::hex(0xFFFFFF, 255);
 const BOOT_LOG: u32 = color::hex(0x9BA1A6, 255);
 
+/// Original Mojang-style loading screen (`#EF323D` Mojang red by default, or black when
+/// `darkMojangStudiosBackground` is enabled), showing the Mojang Studios logo (or crisp fallback
+/// wordmark before resources load), the stage label, and the white progress bar without raw logs.
+pub fn draw_mojang_loading(
+    atlas: &HudAtlas,
+    batch: &mut HudBatch,
+    stage: &str,
+    progress: f32,
+    dark: bool,
+) {
+    if atlas
+        .sprites
+        .contains_key(crate::level_loading::MOJANG_STUDIOS_LOGO)
+    {
+        crate::level_loading::draw_loading_overlay(batch, atlas, stage, progress, dark);
+        return;
+    }
+    let (w, h) = (batch.width, batch.height);
+    batch.fill(
+        atlas,
+        0.0,
+        0.0,
+        w,
+        h,
+        crate::level_loading::brand_background(dark),
+    );
+    let (_, _, half_width, logo_height) = crate::level_loading::logo_layout(w, h);
+    let x_center = (w as i32) / 2;
+    let bar_y = (f64::from(h) * 0.8325) as i32;
+    let [x0, y0, x1, y1] = [
+        x_center - half_width,
+        bar_y - 5,
+        x_center + half_width,
+        bar_y + 5,
+    ];
+    let logo_w = (half_width.max(1) * 2) as f32;
+    {
+        let mut ui = Ui::new(atlas, batch, (0.0, 0.0));
+        let mut title_size = (logo_height as f32 * 0.44).clamp(14.0, 48.0);
+        let measured = ui.measure(Face::Semibold, title_size, "MOJANG STUDIOS");
+        if measured > logo_w && measured > 0.0 {
+            title_size = (title_size * (logo_w / measured)).max(12.0);
+        }
+        ui.text_centered(
+            Face::Semibold,
+            title_size,
+            w * 0.5,
+            h * 0.5 - title_size * 0.55,
+            BOOT_TEXT,
+            "MOJANG STUDIOS",
+        );
+        if !stage.is_empty() {
+            let label_size = micro().clamp(9.0, 14.0);
+            let max_w = logo_w.max(120.0);
+            let mut label = stage.to_owned();
+            if ui.measure(Face::Regular, label_size, &label) > max_w {
+                while !label.is_empty()
+                    && ui.measure(Face::Regular, label_size, &format!("{label}...")) > max_w
+                {
+                    label.pop();
+                }
+                label.push_str("...");
+            }
+            ui.text_centered(
+                Face::Regular,
+                label_size,
+                w * 0.5,
+                y0 as f32 - label_size - 4.0,
+                BOOT_TEXT,
+                &label,
+            );
+        }
+        ui.finish();
+    }
+    let white = u32::MAX;
+    let fill = |batch: &mut HudBatch, fx0: i32, fy0: i32, fx1: i32, fy1: i32| {
+        let (left, right) = (fx0.min(fx1), fx0.max(fx1));
+        let (top, bottom) = (fy0.min(fy1), fy0.max(fy1));
+        if right > left && bottom > top {
+            batch.fill(
+                atlas,
+                left as f32,
+                top as f32,
+                (right - left) as f32,
+                (bottom - top) as f32,
+                white,
+            );
+        }
+    };
+    let filled = (((x1 - x0) - 2) as f32 * progress.clamp(0.0, 1.0)).ceil() as i32;
+    fill(batch, x0 + 2, y0 + 2, x0 + filled, y1 - 2);
+    fill(batch, x0 + 1, y0, x1 - 1, y0 + 1);
+    fill(batch, x0 + 1, y1, x1 - 1, y1 - 1);
+    fill(batch, x0, y0, x0 + 1, y1);
+    fill(batch, x1, y0, x1 - 1, y1);
+}
+
 /// The boot screen while the menu is not ready yet: the wordmark centred on
 /// pure black and the console's last lines at the bottom right, as the
 /// terminal prints them.
@@ -1010,6 +1107,35 @@ mod tests {
         let mut batch = HudBatch::scratch([1280, 720]);
         draw_boot_log(&atlas, &mut batch, &[]);
         assert!(batch.vertices.is_empty() && batch.patches.is_empty());
+        reset_atlas();
+    }
+
+    #[test]
+    fn the_mojang_loading_screen_uses_brand_red_and_dark_mode_without_logs() {
+        reset_atlas();
+        let atlas = HudAtlas::boot();
+        let mut batch = HudBatch::scratch([1280, 720]);
+        draw_mojang_loading(&atlas, &mut batch, "Loading assets", 0.5, false);
+        let bg = &batch.vertices[..6];
+        assert!(
+            bg.iter()
+                .all(|v| v.color == crate::level_loading::LOGO_BACKGROUND_COLOR),
+            "default Mojang loading background is brand red"
+        );
+        assert!(
+            !batch.patches.is_empty(),
+            "logo and stage text render cleanly on the boot atlas"
+        );
+
+        let mut dark_batch = HudBatch::scratch([1280, 720]);
+        draw_mojang_loading(&atlas, &mut dark_batch, "Preparing", 0.25, true);
+        let dark_bg = &dark_batch.vertices[..6];
+        assert!(
+            dark_bg
+                .iter()
+                .all(|v| v.color == crate::level_loading::LOGO_BACKGROUND_COLOR_DARK),
+            "darkMojangStudiosBackground switches the loading screen to black"
+        );
         reset_atlas();
     }
 

@@ -192,15 +192,40 @@ impl OptionsUi {
                     &plain
                 };
                 let entries = with_diagnostics(entries);
-                let rows = entries.len().div_ceil(2) as f32;
+                let mut items: Vec<_> = entries
+                    .into_iter()
+                    .map(|(key, page)| (key, page.map_or(Act::None, Act::Push)))
+                    .collect();
+                let show_accounts = !self.in_world && self.accounts_available;
+                let mut compact_accounts = false;
+                if show_accounts {
+                    if h >= 256.0 {
+                        items.push(("starling.account.title", Act::OpenAccounts));
+                    } else {
+                        compact_accounts = true;
+                    }
+                }
+                let rows = items.len().div_ceil(2) as f32;
                 let gy = (61.0 + 30.0f32).min(h - 33.0 - rows * 24.0);
-                for (i, (key, page)) in entries.iter().enumerate() {
+                for (i, (key, act)) in items.into_iter().enumerate() {
                     let x = cx - 158.0 + 4.0 + (i % 2) as f32 * 158.0;
                     let y = gy + (i / 2) as f32 * 24.0;
-                    let b = button(x, y, 150.0, tr(key), page.map_or(Act::None, Act::Push));
-                    out.push(if page.is_some() { b } else { inactive(b) });
+                    let b = button(x, y, 150.0, tr(key), act.clone());
+                    out.push(if act == Act::None { inactive(b) } else { b });
                 }
                 out.push(done(h - 27.0));
+                if compact_accounts {
+                    let bw = (w - (cx + 108.0)).min(84.0);
+                    if bw >= 56.0 {
+                        out.push(button(
+                            cx + 104.0,
+                            h - 27.0,
+                            bw,
+                            tr("starling.account.title"),
+                            Act::OpenAccounts,
+                        ));
+                    }
+                }
                 top = 0.0;
                 bottom = 0.0;
             }

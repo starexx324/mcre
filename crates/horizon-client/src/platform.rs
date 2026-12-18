@@ -102,3 +102,20 @@ pub fn library_dir() -> Option<PathBuf> {
 pub fn asset(name: &str) -> Option<Vec<u8>> {
     HOOKS.get().and_then(|h| (h.asset)(name))
 }
+
+/// Keeps the platform process in the foreground while alive (Android `WorkService`).
+#[must_use]
+pub struct KeepWorking(String);
+
+impl KeepWorking {
+    pub fn new(reason: &str, line: &str) -> Self {
+        keep_working(reason, line, true);
+        Self(reason.to_owned())
+    }
+}
+
+impl Drop for KeepWorking {
+    fn drop(&mut self) {
+        keep_working(&self.0, "", false);
+    }
+}
