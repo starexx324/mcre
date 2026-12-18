@@ -65,11 +65,11 @@ public final class LauncherActivity extends Activity {
                 }
             }, "starling-restart").start();
         } else if (file != null) {
-            final AlertDialog copying =
-                    new AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Dialog_Alert)
-                            .setMessage("Handing the file to Starling...")
-                            .setCancelable(false)
-                            .show();
+                final AlertDialog copying =
+                        new AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Dialog_Alert)
+                                .setMessage("Importing file...")
+                                .setCancelable(false)
+                                .show();
             receive(this, file, new Runnable() {
                 @Override
                 public void run() {
@@ -111,9 +111,9 @@ public final class LauncherActivity extends Activity {
                 // As it is, then.
             }
         }
-        // The game says why it starts again (the world's mods, the launcher...); else, generic.
+        // Clean solid #F0323E Mojang-style loading transition while switching processes.
         setContentView(new RestartView(this,
-                message != null && !message.isEmpty() ? message : "Starting Starling again…",
+                message != null && !message.isEmpty() ? message : "",
                 restartLook(this)));
         View decor = getWindow().getDecorView();
         if (Build.VERSION.SDK_INT >= 30) {
@@ -211,57 +211,33 @@ public final class LauncherActivity extends Activity {
         @Override
         protected void onDraw(Canvas canvas) {
             this.canvas = canvas;
-            int bg = look[0], plate = look[1], plateBorder = look[2], accent = look[3];
-            int textColor = look[4], muted = look[5], track = look[6];
+            int bg = 0xFFF0323E;
+            int white = 0xFFFFFFFF;
             float width = getWidth(), height = getHeight();
-            // The launcher's units: its screen is about 450 of them tall in landscape.
             float u = Math.max(height / 450f, 1f);
             float w = width / u, h = height / u;
             canvas.drawColor(bg);
 
             float cx = w * 0.5f;
-            float cy = Math.max(110f, Math.min(h * 0.37f, h - 150f));
-            float size = Math.max(64f, Math.min(h * 0.19f, 88f));
-            // The mark: a ring, a plate, two pillars and the tilted bridge between them.
-            float ring = size * 0.64f;
-            rounded((cx - ring) * u, (cy - ring) * u, ring * 2 * u, ring * 2 * u, ring * 0.36f * u,
-                    alpha(accent, 0.14f));
-            stroke((cx - ring) * u, (cy - ring) * u, ring * 2 * u, ring * 2 * u, ring * 0.36f * u,
-                    1.5f * u, alpha(accent, 0.38f));
-            float plateR = size * 0.46f;
-            rounded((cx - plateR) * u, (cy - plateR) * u, plateR * 2 * u, plateR * 2 * u,
-                    plateR * 0.32f * u, alpha(plate, 0.94f));
-            stroke((cx - plateR) * u, (cy - plateR) * u, plateR * 2 * u, plateR * 2 * u,
-                    plateR * 0.32f * u, 1.4f * u, alpha(plateBorder, 0.85f));
-            float barW = Math.max(size * 0.135f, 3f), barH = Math.max(size * 0.56f, 10f);
-            float offset = size * 0.185f;
-            rounded((cx - offset - barW / 2) * u, (cy - barH / 2) * u, barW * u, barH * u,
-                    barW / 2 * u, textColor);
-            rounded((cx + offset - barW / 2) * u, (cy - barH / 2) * u, barW * u, barH * u,
-                    barW / 2 * u, accent);
-            paint.setStyle(Paint.Style.STROKE);
-            paint.setStrokeCap(Paint.Cap.ROUND);
-            paint.setStrokeWidth(Math.max(barW * 0.92f, 2.5f) * u);
-            paint.setColor(accent);
-            canvas.drawLine((cx - offset) * u, (cy + size * 0.065f) * u, (cx + offset) * u,
-                    (cy - size * 0.065f) * u, paint);
+            float cy = h * 0.5f;
+            float logoH = Math.min(w * 0.75f, h) * 0.25f;
+            float halfW = logoH * 2.0f;
+            float titleSize = Math.max(18f, Math.min(logoH * 0.42f, 44f));
+            text("MOJANG STUDIOS", cx * u, (cy - titleSize * 0.5f) * u, titleSize * u,
+                    Typeface.create("sans-serif-medium", Typeface.BOLD), white);
 
-            float titleY = cy + size * 0.68f;
-            text("STARLING", cx * u, titleY * u, 24f * u,
-                    Typeface.create("sans-serif-medium", Typeface.BOLD), textColor);
-            float subY = titleY + 32f;
-            text("RUST EDITION  •  ANDROID LAUNCHER", cx * u, subY * u, 11.5f * u,
-                    Typeface.create("sans-serif-medium", Typeface.NORMAL), alpha(muted, 0.9f));
-            // Android is switching processes, so there is no percentage to report.
+            float barY = h * 0.8325f;
+            float x0 = (cx - halfW) * u;
+            float x1 = (cx + halfW) * u;
+            float y0 = (barY - 5f) * u;
+            float y1 = (barY + 5f) * u;
+            stroke(x0, y0, x1 - x0, y1 - y0, 0f, Math.max(1f, u), white);
             float t = (SystemClock.uptimeMillis() - start) / 1000f;
-            float bw = Math.max(180f, Math.min(w * 0.34f, 260f)), bh = 6f;
-            float bx = cx - bw / 2, by = subY + 28f;
-            rounded(bx * u, by * u, bw * u, bh * u, 3f * u, track);
-            float segment = bw * 0.30f;
+            float innerW = Math.max(4f, (x1 - x0) - 4f * u);
+            float segW = innerW * 0.30f;
             float phase = 0.5f - 0.5f * (float) Math.cos(t * Math.PI);
-            rounded((bx + (bw - segment) * phase) * u, by * u, segment * u, bh * u,
-                    3f * u, accent);
-            text(message, cx * u, (by + 12f) * u, 11f * u, Typeface.DEFAULT, alpha(muted, 0.88f));
+            float fillX = x0 + 2f * u + (innerW - segW) * phase;
+            rounded(fillX, y0 + 2f * u, segW, Math.max(2f, (y1 - y0) - 4f * u), 0f, white);
             postInvalidateOnAnimation();
         }
     }

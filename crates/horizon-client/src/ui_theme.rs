@@ -716,10 +716,16 @@ const BOOT_LOG: u32 = color::hex(0x9BA1A6, 255);
 /// Original Mojang-style loading screen (`#EF323D` Mojang red by default, or black when
 /// `darkMojangStudiosBackground` is enabled), showing the Mojang Studios logo (or crisp fallback
 /// wordmark before resources load), the stage label, and the white progress bar without raw logs.
+/// Solid safety red (#F0323E) shown when loading assets are not loaded yet.
+pub const FALLBACK_LOADING_BG: u32 = color::hex(0xF0323E, 255);
+
+/// Draws the Mojang-style loading screen without raw logs or text above the progress bar.
+/// Uses the official Mojang logo and `#EF323D` brand red once loaded, and solid `#F0323E`
+/// fallback with a centered Mojang emblem when nothing is loaded yet.
 pub fn draw_mojang_loading(
     atlas: &HudAtlas,
     batch: &mut HudBatch,
-    stage: &str,
+    _stage: &str,
     progress: f32,
     dark: bool,
 ) {
@@ -727,19 +733,17 @@ pub fn draw_mojang_loading(
         .sprites
         .contains_key(crate::level_loading::MOJANG_STUDIOS_LOGO)
     {
-        crate::level_loading::draw_loading_overlay(batch, atlas, stage, progress, dark);
+        crate::level_loading::draw_loading_overlay(batch, atlas, "", progress, dark);
         return;
     }
     let (w, h) = (batch.width, batch.height);
-    batch.fill(
-        atlas,
-        0.0,
-        0.0,
-        w,
-        h,
-        crate::level_loading::brand_background(dark),
-    );
-    let (_, _, half_width, logo_height) = crate::level_loading::logo_layout(w, h);
+    let bg = if dark {
+        crate::level_loading::LOGO_BACKGROUND_COLOR_DARK
+    } else {
+        FALLBACK_LOADING_BG
+    };
+    batch.fill(atlas, 0.0, 0.0, w, h, bg);
+    let (_, _, half_width, _) = crate::level_loading::logo_layout(w, h);
     let x_center = (w as i32) / 2;
     let bar_y = (f64::from(h) * 0.8325) as i32;
     let [x0, y0, x1, y1] = [
@@ -748,43 +752,52 @@ pub fn draw_mojang_loading(
         x_center + half_width,
         bar_y + 5,
     ];
-    let logo_w = (half_width.max(1) * 2) as f32;
     {
         let mut ui = Ui::new(atlas, batch, (0.0, 0.0));
-        let mut title_size = (logo_height as f32 * 0.44).clamp(14.0, 48.0);
+        let (uw, uh) = (ui.w, ui.h);
+        let logo_h = (uw * 0.75).min(uh) * 0.25;
+        let max_w = (logo_h * 4.0).min(uw * 0.82).max(140.0);
+        let mut title_size = (logo_h * 0.40).clamp(16.0, 44.0);
+        let icon_s = title_size * 0.92;
+        let gap = (title_size * 0.36).max(8.0);
         let measured = ui.measure(Face::Semibold, title_size, "MOJANG STUDIOS");
-        if measured > logo_w && measured > 0.0 {
-            title_size = (title_size * (logo_w / measured)).max(12.0);
+        if icon_s + gap + measured > max_w && measured > 0.0 {
+            let scale = max_w / (icon_s + gap + measured);
+            title_size = (title_size * scale).max(12.0);
         }
-        ui.text_centered(
+        let icon_s = title_size * 0.92;
+        let gap = (title_size * 0.36).max(8.0);
+        let measured = ui.measure(Face::Semibold, title_size, "MOJANG STUDIOS");
+        let total_w = icon_s + gap + measured;
+        let left_x = uw * 0.5 - total_w * 0.5;
+        let center_y = uh * 0.5;
+        let iy = center_y - icon_s * 0.5;
+        // Minimal white Mojang-style mark beside centered MOJANG STUDIOS wordmark.
+        ui.rounded(left_x, iy, icon_s, icon_s, icon_s * 0.22, BOOT_TEXT);
+        let cut = icon_s * 0.22;
+        ui.rounded(
+            left_x + cut,
+            iy + cut,
+            icon_s - 2.0 * cut,
+            icon_s - 2.0 * cut,
+            cut * 0.4,
+            bg,
+        );
+        ui.fill(
+            left_x + cut * 1.45,
+            iy + icon_s * 0.42,
+            icon_s - cut * 2.9,
+            icon_s * 0.16,
+            BOOT_TEXT,
+        );
+        ui.text(
             Face::Semibold,
             title_size,
-            w * 0.5,
-            h * 0.5 - title_size * 0.55,
+            left_x + icon_s + gap,
+            center_y - title_size * 0.55,
             BOOT_TEXT,
             "MOJANG STUDIOS",
         );
-        if !stage.is_empty() {
-            let label_size = micro().clamp(9.0, 14.0);
-            let max_w = logo_w.max(120.0);
-            let mut label = stage.to_owned();
-            if ui.measure(Face::Regular, label_size, &label) > max_w {
-                while !label.is_empty()
-                    && ui.measure(Face::Regular, label_size, &format!("{label}...")) > max_w
-                {
-                    label.pop();
-                }
-                label.push_str("...");
-            }
-            ui.text_centered(
-                Face::Regular,
-                label_size,
-                w * 0.5,
-                y0 as f32 - label_size - 4.0,
-                BOOT_TEXT,
-                &label,
-            );
-        }
         ui.finish();
     }
     let white = u32::MAX;
@@ -1118,13 +1131,12 @@ mod tests {
         draw_mojang_loading(&atlas, &mut batch, "Loading assets", 0.5, false);
         let bg = &batch.vertices[..6];
         assert!(
-            bg.iter()
-                .all(|v| v.color == crate::level_loading::LOGO_BACKGROUND_COLOR),
-            "default Mojang loading background is brand red"
+            bg.iter().all(|v| v.color == FALLBACK_LOADING_BG),
+            "fallback Mojang loading background is solid #F0323E when assets are absent"
         );
         assert!(
             !batch.patches.is_empty(),
-            "logo and stage text render cleanly on the boot atlas"
+            "fallback emblem and wordmark render cleanly on the boot atlas"
         );
 
         let mut dark_batch = HudBatch::scratch([1280, 720]);

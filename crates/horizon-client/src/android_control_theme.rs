@@ -1840,9 +1840,8 @@ impl<'a> Ui<'a> {
         }
     }
 
-    /// Renders a clean, modern, minimal animated Horizon intro screen centered on the
-    /// procedural Horizon `H` logo with real initialization progress and smooth cross-dissolve.
-    pub fn draw_horizon_intro(&mut self, elapsed: f32, loading_progress: f32, status_text: &str) {
+    /// Renders a solid Mojang-red loading intro screen without Starling branding.
+    pub fn draw_horizon_intro(&mut self, elapsed: f32, loading_progress: f32, _status_text: &str) {
         let real_prog = loading_progress.clamp(0.0, 1.0);
         let dissolve = if real_prog >= 0.999 && elapsed > 1.15 {
             1.0 - motion::ease_out_cubic(((elapsed - 1.15) / 0.40).clamp(0.0, 1.0))
@@ -1852,85 +1851,37 @@ impl<'a> Ui<'a> {
         if dissolve <= 0.01 {
             return;
         }
-        let theme = active_theme();
         let (w, h) = (self.w, self.h);
-        self.fill(
-            0.0,
-            0.0,
-            w,
-            h,
-            color::with_alpha(theme.bg_solid, 0.97 * dissolve),
-        );
+        let bg = color::with_alpha(color::hex(0xF0323E, 255), dissolve);
+        let white = color::with_alpha(color::hex(0xFFFFFF, 255), dissolve);
+        self.fill(0.0, 0.0, w, h, bg);
 
         let cx = w * 0.5;
-        let cy = (h * 0.37).clamp(110.0, h - 150.0);
-        let mark_size = (h * 0.19).clamp(64.0, 88.0);
-        self.draw_animated_horizon_mark(cx, cy, mark_size, elapsed, dissolve);
+        let cy = h * 0.5;
+        let logo_h = (w * 0.75).min(h) * 0.25;
+        let half_w = (logo_h * 2.0).max(60.0);
+        let title_size = (logo_h * 0.42).clamp(16.0, 44.0);
+        self.text_centered(
+            Face::SemiBold,
+            title_size,
+            cx,
+            cy - title_size * 0.55,
+            white,
+            "MOJANG STUDIOS",
+        );
 
-        let title_t =
-            motion::ease_out_cubic(((elapsed - 0.18).max(0.0) / 0.42).clamp(0.0, 1.0)) * dissolve;
-        if title_t > 0.02 {
-            let slide = (1.0 - title_t) * 8.0;
-            let title_y = cy + mark_size * 0.68 + slide;
-            self.text_centered(
-                Face::SemiBold,
-                24.0,
-                cx,
-                title_y,
-                color::with_alpha(theme.text_primary, title_t),
-                "STARLING",
-            );
-            let sub_y = title_y + 32.0;
-            self.text_centered(
-                Face::Medium,
-                11.5,
-                cx,
-                sub_y,
-                color::with_alpha(theme.text_muted, title_t * 0.9),
-                "RUST EDITION  •  ANDROID LAUNCHER",
-            );
-
-            // Real initialization progress indicator
-            let bar_w = (w * 0.34).clamp(180.0, 260.0);
-            let bar_h = 6.0;
-            let bar_x = cx - bar_w * 0.5;
-            let bar_y = sub_y + 28.0;
-            self.rounded(
-                bar_x,
-                bar_y,
-                bar_w,
-                bar_h,
-                3.0,
-                color::with_alpha(theme.surface_bright, title_t),
-            );
-            let fill_w = (bar_w * real_prog.max(0.05)).clamp(bar_h, bar_w);
-            self.rounded(
-                bar_x,
-                bar_y,
-                fill_w,
-                bar_h,
-                3.0,
-                color::with_alpha(theme.accent, title_t),
-            );
-
-            let msg = if status_text.trim().is_empty() {
-                if real_prog >= 0.999 {
-                    "Ready • Tap anywhere to continue".to_owned()
-                } else {
-                    format!("Initializing workspace... {:.0}%", real_prog * 100.0)
-                }
-            } else {
-                format!("{status_text} ({:.0}%)", real_prog * 100.0)
-            };
-            let fitted_msg = self.fit_text(Face::Regular, 11.0, &msg, (w - 48.0).max(120.0));
-            self.text_centered(
-                Face::Regular,
-                11.0,
-                cx,
-                bar_y + 12.0,
-                color::with_alpha(theme.text_muted, title_t * 0.88),
-                &fitted_msg,
-            );
+        let bar_y = h * 0.8325;
+        let bar_x = cx - half_w;
+        let bar_w = half_w * 2.0;
+        let bar_h = 10.0;
+        let top = bar_y - bar_h * 0.5;
+        self.fill(bar_x, top, bar_w, 1.0, white);
+        self.fill(bar_x, top + bar_h - 1.0, bar_w, 1.0, white);
+        self.fill(bar_x, top, 1.0, bar_h, white);
+        self.fill(bar_x + bar_w - 1.0, top, 1.0, bar_h, white);
+        let inner = ((bar_w - 4.0) * real_prog).max(0.0);
+        if inner > 0.0 {
+            self.fill(bar_x + 2.0, top + 2.0, inner, bar_h - 4.0, white);
         }
     }
 }

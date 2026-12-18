@@ -1437,6 +1437,14 @@ impl Audio {
     pub fn device(&self) -> &str {
         &self.device_name
     }
+    /// Whether the loaded sound registry has no events yet (such as before first-run setup).
+    pub fn registry_empty(&self) -> bool {
+        self.engine.registry.is_empty()
+    }
+    /// Whether a live hardware output stream is currently open.
+    pub fn is_live(&self) -> bool {
+        self.backend.live
+    }
     /// The loop context of this client's current resource generation.
     pub fn loop_context(&self) -> Option<&horizon_world::native_load_context::LoopContext> {
         self.engine.loop_context()

@@ -738,6 +738,10 @@ public class StarlingActivity extends NativeActivity {
             runOnUiThread(new Runnable() {
                 @Override
                 public void run() {
+                    if (checkSelfPermission(Manifest.permission.WRITE_EXTERNAL_STORAGE)
+                            == PackageManager.PERMISSION_GRANTED) {
+                        return;
+                    }
                     requestPermissions(
                             new String[] {Manifest.permission.WRITE_EXTERNAL_STORAGE}, 2);
                 }
@@ -756,6 +760,25 @@ public class StarlingActivity extends NativeActivity {
                 return;
             } catch (ActivityNotFoundException e) {
                 // The general list, then.
+            }
+        }
+    }
+
+    @Override
+    public void onRequestPermissionsResult(int requestCode, String[] permissions, int[] grantResults) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults);
+        if (requestCode == 2 && !fileAccessAllowed() && Build.VERSION.SDK_INT < 30) {
+            if (shouldShowRequestPermissionRationale(Manifest.permission.WRITE_EXTERNAL_STORAGE)) {
+                requestPermissions(new String[] {Manifest.permission.WRITE_EXTERNAL_STORAGE}, 2);
+            } else {
+                Intent appSettings = new Intent(
+                        android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                        Uri.parse("package:" + getPackageName()));
+                appSettings.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                try {
+                    startActivity(appSettings);
+                } catch (ActivityNotFoundException ignored) {
+                }
             }
         }
     }

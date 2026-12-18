@@ -276,22 +276,26 @@ pub(super) fn run_loading(
         (receiver, Some(loader))
     };
     let menu = startup_menu::StartupMenu::new(&options, pack_error.as_deref())?;
-    let sound_registry = (!waiting_for_choice && options.dedicated.is_none()).then(|| {
-        let root = vanilla_root.clone();
-        std::thread::spawn(move || {
-            // Starling: a phone's setup before 0.1.6 left the sounds out.
-            horizon_client::preparer::complete_sounds(&root);
-            horizon_client::sound_events::SoundRegistry::load(
-                &horizon_assets::resource_source::ResourceSource::directory(root),
-            )
-        })
-    });
+    let mut boot = horizon_client::hud::HudAtlas::boot();
+    boot.load_mojang_logo(&vanilla_root);
+    let resources_ready = vanilla_root.join("horizon-resources.json").is_file();
+    let sound_registry = (!waiting_for_choice && resources_ready && options.dedicated.is_none())
+        .then(|| {
+            let root = vanilla_root.clone();
+            std::thread::spawn(move || {
+                // Starling: a phone's setup before 0.1.6 left the sounds out.
+                horizon_client::preparer::complete_sounds(&root);
+                horizon_client::sound_events::SoundRegistry::load(
+                    &horizon_assets::resource_source::ResourceSource::directory(root),
+                )
+            })
+        });
     let loading = Loading {
         window: None,
         renderer: None,
         boot_renderer: None,
         world_renderer: None,
-        boot: horizon_client::hud::HudAtlas::boot(),
+        boot,
         gui: None,
         settings,
         fullscreen: horizon_client::window::FullscreenState::new(false),
@@ -317,6 +321,9 @@ pub(super) fn run_loading(
         imports: Default::default(),
         audio: None,
         sound_registry,
+        loading_work: None,
+        last_loading_notif: String::new(),
+        last_loading_notif_at: None,
         suspended: false,
     };
     let mut app = App::Loading(Box::new(loading));

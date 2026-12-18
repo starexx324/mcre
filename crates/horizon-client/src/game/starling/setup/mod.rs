@@ -100,18 +100,13 @@ enum Action {
 pub(super) struct Setup {
     /// The saved sign-in renewed, once.
     resumed: bool,
-    /// The Starling folder's setting opened, waiting for the player to come back from it.
-    #[cfg(target_os = "android")]
-    folder_asked: bool,
-    /// The Starling folder put off for this start (Later).
-    #[cfg(target_os = "android")]
-    folder_later: bool,
-    /// Whether Horizon Android is installed, asked of Android once.
-    #[cfg(target_os = "android")]
-    horizon_installed: Cell<Option<bool>>,
-    /// Its folder asked for: its worlds and packs are on their way to the import inbox.
-    #[cfg(target_os = "android")]
-    horizon_picked: bool,
+    /// Storage permission automation state (ask once at start; re-ask on return if still denied).
+    pub(in crate::game) was_suspended: bool,
+    pub(in crate::game) storage_resume: bool,
+    storage_prompt_sent: bool,
+    auto_offline_started: bool,
+    last_notif_line: String,
+    last_notif_at: Option<std::time::Instant>,
     /// Play offline tapped: the question shows.
     offline_asked: bool,
     form: Option<Form>,
@@ -123,14 +118,13 @@ pub(super) struct Setup {
     /// Prepared once already: what it made did not load either (the failure says why), so it is
     /// not prepared again unasked.
     prepared: bool,
-    /// Prepared and loading: the setup stays up until the menu's font is there (the loading
-    /// screen without it draws every letter as an empty box).
+    /// Prepared and loading: the setup stays up until the menu's font is there.
     pub(super) starting: bool,
     #[cfg(target_os = "android")]
     onboarding: Option<onboarding::Onboarding>,
     /// The buttons as last drawn (dp): rectangle and what it does.
     buttons: Cell<[Option<([f32; 4], Action)>; 5]>,
-    /// Keeps Android `WorkService` alive seamlessly between download completion and preparation start.
+    /// Keeps Android `WorkService` alive seamlessly and posts live stage notifications.
     work_hold: Option<horizon_client::platform::KeepWorking>,
 }
 
@@ -175,16 +169,9 @@ impl Setup {
     }
 }
 
-/// Whether the step shows the plain setup progress screen.
+/// Whether the step shows the Mojang loading progress screen instead of an error card.
 fn waiting(step: &Step) -> bool {
-    matches!(
-        step,
-        Step::CheckingFiles
-            | Step::Download(_)
-            | Step::Java(..)
-            | Step::Unpacking
-            | Step::Preparing(_)
-    )
+    !matches!(step, Step::Failed(_) | Step::SignInFailed(_))
 }
 
 fn step(setup: &Setup, failure: &str) -> Step {
@@ -229,22 +216,10 @@ fn account_step(setup: &Setup, state: State) -> Step {
     }
     match state {
         State::Failed(_) if setup.dismiss_signin_error => Step::Start,
-        // Play offline tapped, at the start or after a failed sign-in: the question.
         State::Offline | State::OfflineProfile(_) | State::Failed(_) if setup.offline_asked => {
             Step::Offline
         }
-        State::Offline | State::OfflineProfile(_) => {
-            #[cfg(target_os = "android")]
-            if let Some(stage) = folder_offer(setup) {
-                return Step::Folder(stage);
-            }
-            // After the folder: what comes over lands in the game folder that stays.
-            #[cfg(target_os = "android")]
-            if horizon_offer(setup) {
-                return Step::Horizon(setup.horizon_picked);
-            }
-            Step::Start
-        }
+        State::Offline | State::OfflineProfile(_) => Step::Start,
         State::Resuming => Step::Talking(tr("restoring")),
         State::Starting => Step::Talking(tr(if setup.provider == Some(Kind::Ely) {
             "ely_working"
@@ -262,49 +237,18 @@ fn account_step(setup: &Setup, state: State) -> Step {
     }
 }
 
-/// The Starling folder's offer where it stands, while the game folder is still the app's own
-/// files and the player has not turned it down.
 #[cfg(target_os = "android")]
-fn folder_offer(setup: &Setup) -> Option<super::files_offer::Stage> {
-    use super::files_offer::{Stage, declined};
-    let private = horizon_client::logging::game_home() == horizon_client::logging::private_home();
-    if !private || setup.folder_later || declined().exists() {
-        return None;
-    }
-    Some(if crate::android::file_access_allowed() {
-        Stage::Restart
-    } else if setup.folder_asked {
-        Stage::Waiting
-    } else {
-        Stage::Ask
-    })
+fn folder_offer(_setup: &Setup) -> Option<super::files_offer::Stage> {
+    None
 }
 
-/// Written once the player answered Horizon Android's offer (Next or Skip here, Done or Not now
-/// over the title, game/files_offer.rs): it is not made again. It came back on every start until
-/// the worlds came over, and a player keeping Horizon Android installed saw it every time.
 #[cfg(target_os = "android")]
-pub(super) fn horizon_answered() -> std::path::PathBuf {
+fn horizon_answered() -> std::path::PathBuf {
     horizon_client::logging::private_home().join("horizon-android-import-answered")
 }
 
-/// Answered in this start (the file above may not be writable).
 #[cfg(target_os = "android")]
-pub(super) static HORIZON_LATER: std::sync::atomic::AtomicBool =
-    std::sync::atomic::AtomicBool::new(false);
-
-/// Whether to offer Horizon Android's worlds and packs: it is installed, and not answered yet.
-#[cfg(target_os = "android")]
-fn horizon_offer(setup: &Setup) -> bool {
-    if horizon_answered().exists() || HORIZON_LATER.load(std::sync::atomic::Ordering::Relaxed) {
-        return false;
-    }
-    setup.horizon_installed.get().unwrap_or_else(|| {
-        let installed = crate::android::horizon_android_installed();
-        setup.horizon_installed.set(Some(installed));
-        installed
-    })
-}
+static HORIZON_LATER: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
 
 fn mb(bytes: u64) -> String {
     format!("{:.0}", bytes as f64 / 1_000_000.0)
@@ -530,9 +474,26 @@ fn wrap(ui: &Ui<'_>, size: f32, text: &str, max: f32) -> Vec<String> {
 }
 
 impl Loading {
-    /// Every frame on the setup: a saved sign-in renewed, the download after a sign-in, the
-    /// preparing once the files are there, and the game loaded once they are prepared.
+    /// Automatically resolves storage access, sets default "Player" offline profile if none is
+    /// saved, downloads/prepares game files, posts stage notifications, and starts the game.
     pub(super) fn poll_setup(&mut self) {
+        #[cfg(target_os = "android")]
+        {
+            let private =
+                horizon_client::logging::game_home() == horizon_client::logging::private_home();
+            if private {
+                if crate::android::file_access_allowed() {
+                    super::files_offer::restart_moving_files();
+                    return;
+                }
+                if !self.setup.storage_prompt_sent || std::mem::take(&mut self.setup.storage_resume)
+                {
+                    self.setup.storage_prompt_sent = true;
+                    crate::android::open_file_access_settings();
+                }
+                return;
+            }
+        }
         if self.setup.form.as_mut().is_some_and(Form::poll) {
             self.setup_action(Action::SubmitForm);
         }
@@ -544,8 +505,16 @@ impl Loading {
             self.setup.resumed = true;
             accounts::resume();
         }
+        if accounts::profiles().player().is_none()
+            && matches!(accounts::state(), State::Offline)
+            && !self.setup.auto_offline_started
+        {
+            self.setup.auto_offline_started = true;
+            accounts::add_offline("Player".into());
+        }
         if preparer::stage() == Stage::Done {
             self.setup.work_hold = None;
+            self.setup.last_notif_line.clear();
             self.setup.prepared = true;
             preparer::clear();
             match self.retry() {
@@ -554,15 +523,34 @@ impl Loading {
             }
             return;
         }
+        let current_step = step(&self.setup, "");
+        let notif_line = self.setup_loading_display(&current_step).0;
         let update_hold = |setup: &mut Setup| {
-            let active = waiting(&step(setup, ""));
-            if active && setup.work_hold.is_none() {
-                setup.work_hold = Some(horizon_client::platform::KeepWorking::new(
-                    "setup",
-                    "Setting up game files",
-                ));
-            } else if !active {
+            let active = waiting(&current_step);
+            if active {
+                let text = if notif_line.is_empty() {
+                    "Setting up game files"
+                } else {
+                    notif_line.as_str()
+                };
+                if let Some(hold) = &setup.work_hold {
+                    let due = setup
+                        .last_notif_at
+                        .is_none_or(|t| t.elapsed() >= std::time::Duration::from_millis(450));
+                    if setup.last_notif_line != text && due {
+                        hold.update(text);
+                        setup.last_notif_line = text.to_owned();
+                        setup.last_notif_at = Some(std::time::Instant::now());
+                    }
+                } else {
+                    setup.work_hold =
+                        Some(horizon_client::platform::KeepWorking::new("setup", text));
+                    setup.last_notif_line = text.to_owned();
+                    setup.last_notif_at = Some(std::time::Instant::now());
+                }
+            } else {
                 setup.work_hold = None;
+                setup.last_notif_line.clear();
             }
         };
         if preparer::running() {
@@ -573,7 +561,7 @@ impl Loading {
             (Files::Ready, _) if preparer::stage() == Stage::Idle && !self.setup.prepared => {
                 preparer::start(self.vanilla_root.clone());
             }
-            (Files::Missing, State::SignedIn(_))
+            (Files::Missing, State::SignedIn(_) | State::OfflineProfile(_))
                 if !self.setup.cancelled && self.setup.form.is_none() =>
             {
                 accounts::download_files()
@@ -608,7 +596,7 @@ impl Loading {
         let mut ui = Ui::new(atlas, batch, (-1.0, -1.0));
         let (w, h) = (ui.w, ui.h);
         if let Some(form) = &self.setup.form {
-            ui.fill(0., 0., w, h, color::bg());
+            ui.fill(0., 0., w, h, color::hex(0xF0323E, 255));
             let mut drawn = [None; 5];
             #[cfg(target_os = "android")]
             let available_h =
@@ -631,7 +619,7 @@ impl Loading {
             self.setup.buttons.set(drawn);
             return;
         }
-        ui.fill(0.0, 0.0, w, h, color::bg());
+        ui.fill(0.0, 0.0, w, h, color::hex(0xF0323E, 255));
         let actions = buttons(&step);
         // Wider for three buttons, so "Sign in with Microsoft" fits in a third.
         let three = actions.len() >= 3;
@@ -897,25 +885,13 @@ impl Loading {
                 }
                 _ => {
                     crate::android::open_file_access_settings();
-                    self.setup.folder_asked = true;
                 }
             },
             #[cfg(target_os = "android")]
-            Action::FolderLater => {
-                // Not now: as on the title screen, not offered again (Later, once allowed: the
-                // next start moves the files anyway).
-                if folder_offer(&self.setup) != Some(super::files_offer::Stage::Restart) {
-                    let _ = std::fs::write(super::files_offer::declined(), b"");
-                }
-                self.setup.folder_later = true;
-            }
+            Action::FolderLater => {}
             #[cfg(target_os = "android")]
             Action::Horizon => {
-                if crate::android::import_horizon_android() {
-                    self.setup.horizon_picked = true;
-                } else {
-                    log::warn!("Horizon: no folder picker for Horizon Android's files");
-                }
+                let _ = crate::android::import_horizon_android();
             }
             #[cfg(target_os = "android")]
             Action::HorizonDone => {

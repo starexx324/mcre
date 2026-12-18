@@ -126,6 +126,10 @@ pub(super) struct Loading {
     pub(super) audio: Option<Audio>,
     /// The sound events, read on a thread of their own from the start.
     pub(super) sound_registry: Option<JoinHandle<horizon_client::sound_events::SoundRegistry>>,
+    /// Keeps Android `WorkService` notification updated with loading stages (e.g. pack tables).
+    pub(super) loading_work: Option<horizon_client::platform::KeepWorking>,
+    pub(super) last_loading_notif: String,
+    pub(super) last_loading_notif_at: Option<Instant>,
     /// The window is in the background (Android): the game waits for it to take over, since
     /// its renderer needs the window's surface (one asked for meanwhile, as a screen recorder's
     /// prompt over the app, ended the start).
@@ -173,6 +177,10 @@ impl Loading {
     }
     pub(super) fn resumed(&mut self, event_loop: &ActiveEventLoop) {
         self.suspended = false;
+        if self.setup.was_suspended {
+            self.setup.was_suspended = false;
+            self.setup.storage_resume = true;
+        }
         if let Some(window) = &self.window {
             // Back from the background (Android), as Game::resumed.
             let size = window.inner_size();
@@ -324,6 +332,7 @@ impl Loading {
             crate::diagnostics::request_flush();
         }
         self.suspended = true;
+        self.setup.was_suspended = true;
         if let Some(r) = &mut self.renderer {
             r.suspend();
         }
@@ -532,6 +541,7 @@ impl Loading {
             event_loop.set_control_flow(ControlFlow::WaitUntil(Instant::now() + frame));
             return;
         }
+        self.poll_loading_notification();
         if let Err(error) = self.poll_menu_resources() {
             self.error = Some(error);
             event_loop.exit();
@@ -724,29 +734,62 @@ impl Loading {
             // The system's starting window stayed over the app until now (StarlingActivity).
             #[cfg(target_os = "android")]
             crate::android::first_frame_shown();
-            // Not before the first frame: opening the output takes a moment.
-            if self.audio.is_none()
-                && self.failure.is_none()
-                && let Some(registry) = self.sound_registry.take()
-            {
-                let registry = registry.join().unwrap_or_default();
-                let mut audio = Audio::with_registry(
-                    &horizon_assets::resource_source::ResourceSource::directory(
-                        self.vanilla_root.clone(),
-                    ),
-                    registry,
-                );
-                audio.master = self.settings.master_volume;
-                // As Game::apply_ui_settings: the master volume is the engine's own.
-                let mut volumes = self.settings.volumes;
-                volumes[0] = 1.0;
-                horizon_client::settings::set_source_volumes(volumes);
-                audio.sync_volumes();
-                self.audio = Some(audio);
-            }
+        }
+        // Not before the first frame: open output once resources & sound registry are ready
+        // (including right after first-run setup finishes).
+        if self.shown
+            && self.audio.is_none()
+            && self.failure.is_none()
+            && self
+                .sound_registry
+                .as_ref()
+                .is_some_and(JoinHandle::is_finished)
+            && let Some(registry) = self.sound_registry.take()
+        {
+            let registry = registry.join().unwrap_or_default();
+            let mut audio = Audio::with_registry(
+                &horizon_assets::resource_source::ResourceSource::directory(
+                    self.vanilla_root.clone(),
+                ),
+                registry,
+            );
+            audio.master = self.settings.master_volume;
+            // As Game::apply_ui_settings: the master volume is the engine's own.
+            let mut volumes = self.settings.volumes;
+            volumes[0] = 1.0;
+            horizon_client::settings::set_source_volumes(volumes);
+            audio.sync_volumes();
+            self.audio = Some(audio);
         }
     }
-    /// Load the resources again (they were imported after a failure): a fresh loader, as at start.
+    fn poll_loading_notification(&mut self) {
+        if !self.show_startup_console() || !horizon_client::platform::registered() {
+            self.loading_work = None;
+            self.last_loading_notif.clear();
+            return;
+        }
+        let raw = self.progress.line();
+        let line = if raw.trim().is_empty() {
+            "Loading game"
+        } else {
+            raw.as_str()
+        };
+        if let Some(work) = &self.loading_work {
+            let due = self
+                .last_loading_notif_at
+                .is_none_or(|t| t.elapsed() >= Duration::from_millis(450));
+            if self.last_loading_notif != line && due {
+                work.update(line);
+                self.last_loading_notif = line.to_owned();
+                self.last_loading_notif_at = Some(Instant::now());
+            }
+        } else {
+            self.loading_work = Some(horizon_client::platform::KeepWorking::new("loading", line));
+            self.last_loading_notif = line.to_owned();
+            self.last_loading_notif_at = Some(Instant::now());
+        }
+    }
+    /// Load the resources again (they were imported or setup finished): refresh boot logo, audio, and loader.
     pub(super) fn retry(&mut self) -> Result<()> {
         #[cfg(target_os = "android")]
         if self.vanilla_root.join("horizon-resources.json").is_file() && self.show_onboarding() {
@@ -754,6 +797,29 @@ impl Loading {
             return Ok(());
         }
         let options = self.options.as_ref().ok_or("loading already finished")?;
+        if self.boot.load_mojang_logo(&self.vanilla_root) {
+            horizon_client::ui_theme::reset_atlas();
+            if let Some(boot) = &mut self.boot_renderer {
+                let faces = Arc::new(horizon_client::gfx::panorama::Faces::colour([
+                    239, 50, 61, 255,
+                ]));
+                if let Err(e) = boot_set_ui(boot, &self.boot, &faces) {
+                    log::warn!("Horizon: could not refresh Mojang logo on boot atlas: {e}");
+                }
+            }
+        }
+        if options.dedicated.is_none()
+            && (self.audio.as_ref().is_some_and(Audio::registry_empty) || self.audio.is_none())
+        {
+            self.audio = None;
+            let root = self.vanilla_root.clone();
+            self.sound_registry = Some(std::thread::spawn(move || {
+                horizon_client::preparer::complete_sounds(&root);
+                horizon_client::sound_events::SoundRegistry::load(
+                    &horizon_assets::resource_source::ResourceSource::directory(root),
+                )
+            }));
+        }
         if let Some(handle) = self.handle.take() {
             let _ = handle.join();
         }
@@ -1065,21 +1131,40 @@ impl Loading {
             self.started.elapsed().as_millis()
         );
         let renderer_ms = renderer_at.elapsed().as_millis();
-        // Audio is made on the main thread: the menu's since its first frame, read again from the
-        // resource packs' root where they change it, else made now.
+        // Audio is made on the main thread: reload if packs changed or pre-setup registry was empty.
+        self.loading_work = None;
         let audio_step = startup::step("handoff.audio");
         let audio = if !options.execution_role.is_client() {
             Audio::silent(&loaded.pack.source)
         } else {
-            match self.audio.take() {
+            let mut audio = match self.audio.take() {
                 Some(mut audio) => {
-                    if options.resources != self.vanilla_root {
+                    if options.resources != self.vanilla_root || audio.registry_empty() {
                         audio.reload(&loaded.pack.source);
                     }
                     audio
                 }
-                None => Audio::with_device(&loaded.pack.source, &self.settings.sound_device),
+                None => {
+                    let registry = self
+                        .sound_registry
+                        .take()
+                        .and_then(|h| h.join().ok())
+                        .filter(|r| !r.is_empty())
+                        .unwrap_or_else(|| {
+                            horizon_client::sound_events::SoundRegistry::load(&loaded.pack.source)
+                        });
+                    Audio::with_registry(&loaded.pack.source, registry)
+                }
+            };
+            if !audio.is_live() {
+                audio = Audio::with_device(&loaded.pack.source, &self.settings.sound_device);
             }
+            audio.master = self.settings.master_volume;
+            let mut volumes = self.settings.volumes;
+            volumes[0] = 1.0;
+            horizon_client::settings::set_source_volumes(volumes);
+            audio.sync_volumes();
+            audio
         };
         drop(audio_step);
         // The menu read its language from the prepared root alone (`set_root`) and

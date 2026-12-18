@@ -112,6 +112,10 @@ impl KeepWorking {
         keep_working(reason, line, true);
         Self(reason.to_owned())
     }
+
+    pub fn update(&self, line: &str) {
+        keep_working(&self.0, line, true);
+    }
 }
 
 impl Drop for KeepWorking {

@@ -102,28 +102,11 @@ fn label_text(label: added::Label) -> Text {
 impl OptionsUi {
     /// Horizon Settings: its pages, then the pages crates registered for it.
     pub(super) fn horizon_rows(&self, s: &Settings) -> Vec<Row> {
-        // Two to a row, as vanilla's OptionsList.addSmall lays out
-        // buttons; each opens one of Horizon's settings pages. Each page has
-        // one way in: graphics and shader packs are Video Settings' (the graphics
-        // screen), the controller is Controls', mods are the Options screen's. The
-        // registry's mod browser is Horizon's own and opens from here, not from the
-        // two-button Mods footer.
         let open = |key: &str, page: Page| button(0.0, 0.0, 150.0, tr(key), Act::Push(page));
         let mut rows: Vec<Row> = vec![
             Row::Buttons(
                 open("horizon.pages.open.extras", Page::Extras),
                 Some(open("horizon.pages.open.pvp", Page::Pvp)),
-            ),
-            Row::Buttons(
-                open(
-                    "horizon.pages.open.split_setup",
-                    if self.split_guest {
-                        Page::SplitProfiles
-                    } else {
-                        Page::SplitSetup
-                    },
-                ),
-                Some(open("horizon.pages.open.studio", Page::Studio)),
             ),
             // No AI hides the AI Agent page and everything AI.
             if s.extras.no_ai {
@@ -134,7 +117,6 @@ impl OptionsUi {
                     Some(self.extra_button(s, crate::extras::Item::NoAi)),
                 )
             },
-            Row::Buttons(open("horizon.mods.browse", Page::ModBrowser), None),
         ];
         self.added_entries(&mut rows);
         rows

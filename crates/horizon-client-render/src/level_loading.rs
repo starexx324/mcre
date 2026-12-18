@@ -436,7 +436,7 @@ fn fill_corners(batch: &mut HudBatch, atlas: &HudAtlas, [x0, y0, x1, y1]: [i32; 
 pub fn draw_loading_overlay(
     batch: &mut HudBatch,
     atlas: &HudAtlas,
-    line: &str,
+    _line: &str,
     progress: f32,
     dark: bool,
 ) {
@@ -481,17 +481,6 @@ pub fn draw_loading_overlay(
     fill_corners(batch, atlas, [x0 + 1, y1, x1 - 1, y1 - 1], white);
     fill_corners(batch, atlas, [x0, y0, x0 + 1, y1], white);
     fill_corners(batch, atlas, [x1, y0, x1 - 1, y1], white);
-    let text = Text::literal(line);
-    let tw = atlas.font.width_text(&text) as i32;
-    let text_top = (y0 - 9 - 3) as f32;
-    batch.text_styled(
-        atlas,
-        &text,
-        (x_center - tw / 2) as f32,
-        text_top,
-        white,
-        true,
-    );
 }
 
 /// Mods' startup bars under the stage bar, newest first, each with its label above it, as many

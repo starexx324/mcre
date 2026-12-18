@@ -1476,6 +1476,84 @@ impl HudAtlas {
             blinks: Default::default(),
         }
     }
+    /// Packs `assets/minecraft/textures/gui/title/mojangstudios.png` into the boot atlas right
+    /// away when present on disk so the real Mojang Studios icon shows before pack tables load.
+    pub fn load_mojang_logo(&mut self, root: &std::path::Path) -> bool {
+        if self
+            .sprites
+            .contains_key(crate::level_loading::MOJANG_STUDIOS_LOGO)
+        {
+            return false;
+        }
+        let path = root.join("assets/minecraft/textures/gui/title/mojangstudios.png");
+        let Ok(bytes) = std::fs::read(&path) else {
+            return false;
+        };
+        let Ok((src_w, src_h, src_rgba)) = decode_bytes(&bytes) else {
+            return false;
+        };
+        if src_w == 0 || src_h == 0 || self.width == 0 {
+            return false;
+        }
+        let max_dim = 512.min(self.width);
+        let (logo_w, logo_h, rgba) = if src_w <= max_dim && src_h <= 512 {
+            (src_w, src_h, src_rgba)
+        } else {
+            let scale = (max_dim as f32 / src_w as f32).min(512.0 / src_h as f32);
+            let dst_w = ((src_w as f32 * scale).round() as u32).clamp(1, max_dim);
+            let dst_h = ((src_h as f32 * scale).round() as u32).clamp(1, 512);
+            let mut scaled = vec![0u8; (dst_w * dst_h * 4) as usize];
+            for y in 0..dst_h {
+                let sy = ((y as u64 * src_h as u64) / dst_h as u64).min(src_h as u64 - 1) as u32;
+                for x in 0..dst_w {
+                    let sx =
+                        ((x as u64 * src_w as u64) / dst_w as u64).min(src_w as u64 - 1) as u32;
+                    let si = ((sy * src_w + sx) * 4) as usize;
+                    let di = ((y * dst_w + x) * 4) as usize;
+                    scaled[di..di + 4].copy_from_slice(&src_rgba[si..si + 4]);
+                }
+            }
+            (dst_w, dst_h, scaled)
+        };
+        let old_h = self.height;
+        let new_h = old_h + logo_h;
+        self.pixels.resize((self.width * new_h * 4) as usize, 0);
+        for row in 0..logo_h {
+            let src_start = (row * logo_w * 4) as usize;
+            let dst_start = (((old_h + row) * self.width) * 4) as usize;
+            self.pixels[dst_start..dst_start + (logo_w * 4) as usize]
+                .copy_from_slice(&rgba[src_start..src_start + (logo_w * 4) as usize]);
+        }
+        let v_scale = old_h as f32 / new_h as f32;
+        for rect in self.sprites.values_mut() {
+            rect.v0 *= v_scale;
+            rect.v1 *= v_scale;
+        }
+        self.white.v0 *= v_scale;
+        self.white.v1 *= v_scale;
+        self.sprites.insert(
+            crate::level_loading::MOJANG_STUDIOS_LOGO.into(),
+            Rect {
+                u0: 0.0,
+                v0: old_h as f32 / new_h as f32,
+                u1: logo_w as f32 / self.width as f32,
+                v1: new_h as f32 / new_h as f32,
+                w: logo_w,
+                h: logo_h,
+            },
+        );
+        self.height = new_h;
+        self.font = crate::font::Font::load(
+            &crate::resource_source::ResourceSource::default(),
+            &self.sprites,
+            &self.pixels,
+            (self.width, new_h),
+            (516, old_h - 516),
+            self.white,
+        );
+        self.revision = Self::next_revision();
+        true
+    }
     /// Pack against a skyline so space below shorter neighbours stays usable.
     /// Pixel UI must not be reduced merely because tall shelves leave gaps.
     #[cfg(any(target_os = "android", test))]

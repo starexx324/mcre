@@ -853,6 +853,8 @@ pub(super) struct PackReload {
     started: Instant,
     /// How long the overlay stays up before the reload may be applied.
     hold: Duration,
+    work_hold: Option<horizon_client::platform::KeepWorking>,
+    last_notif: std::cell::RefCell<(String, Option<Instant>)>,
 }
 /// `LoadingOverlay.isReadyToFadeOut`: a reload started from inside the game
 /// (`fadeIn`) is not ready while `Util.getMillis() - fadeInStart < 1000L`, so
@@ -884,7 +886,29 @@ impl PackReload {
             handle: Some(handle),
             started: Instant::now(),
             hold,
+            work_hold: horizon_client::platform::registered().then(|| {
+                horizon_client::platform::KeepWorking::new("pack-reload", RELOAD_LINES[0])
+            }),
+            last_notif: std::cell::RefCell::new((RELOAD_LINES[0].to_owned(), Some(Instant::now()))),
         })
+    }
+    pub(super) fn notify(&self) {
+        let Some(hold) = &self.work_hold else {
+            return;
+        };
+        let line = self.progress.line();
+        if line.is_empty() {
+            return;
+        }
+        let mut last = self.last_notif.borrow_mut();
+        let due = last
+            .1
+            .is_none_or(|t| t.elapsed() >= Duration::from_millis(450));
+        if last.0 != line && due {
+            hold.update(&line);
+            last.0 = line;
+            last.1 = Some(Instant::now());
+        }
     }
     pub(super) fn kind(&self) -> ReloadKind {
         self.kind

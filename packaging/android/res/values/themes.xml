@@ -1,5 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- The game's window: black, without a title, over the whole screen. -->
-    <style name="Starling.Game" parent="@android:style/Theme.Black.NoTitleBar.Fullscreen" />
+    <color name="mojang_loading_bg">#FFF0323E</color>
+    <!-- Solid Mojang red safety background while the native window initializes. -->
+    <style name="Starling.Game" parent="@android:style/Theme.Black.NoTitleBar.Fullscreen">
+        <item name="android:windowBackground">@color/mojang_loading_bg</item>
+    </style>
 </resources>

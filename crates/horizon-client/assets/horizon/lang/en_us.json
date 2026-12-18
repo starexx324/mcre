@@ -1429,6 +1429,8 @@
   "starling.controls.analog_hint": "Off uses Java directional movement.",
   "starling.controls.interact_look": "Look while interacting",
   "starling.controls.interact_look_hint": "Drag while attacking, placing blocks or using an item.",
+  "options.accountSettings": "Account Settings...",
+  "options.accountSettings.title": "Account Settings",
   "starling.account.title": "Accounts",
   "starling.launcher.button": "Launcher",
   "starling.account.active": "Playing as %s",

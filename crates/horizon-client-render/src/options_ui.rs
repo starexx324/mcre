@@ -4049,7 +4049,7 @@ impl OptionsUi {
             Page::Main => "options.title",
             Page::Video => "options.videoTitle",
             Page::Sound => "options.sounds.title",
-            Page::Skin => "options.skinCustomisation.title",
+            Page::Skin => "options.accountSettings.title",
             Page::Online => "options.online.title",
             Page::Controls => "controls.title",
             Page::Touch => "Touch Controls",
@@ -4515,13 +4515,17 @@ impl OptionsUi {
                 opts.push(Opt::SkinLayers3d);
                 opts.push(Opt::MainHand);
                 let layers = pairs(&opts);
+                let account_label = format!(
+                    "Account: {}",
+                    self.profile_name.as_deref().unwrap_or("Player")
+                );
                 let accounts_row = (!self.in_world && self.accounts_available).then(|| {
                     Row::Buttons(
                         button(
                             0.0,
                             0.0,
-                            150.0,
-                            tr("starling.account.title"),
+                            310.0,
+                            Text::literal(account_label),
                             Act::OpenAccounts,
                         ),
                         None,
@@ -4534,16 +4538,8 @@ impl OptionsUi {
                     return rows;
                 }
                 let page = &self.skin;
-                let mut rows = if let Some(name) = &self.profile_name {
-                    let mut rows = vec![Row::Note(
-                        tr("starling.account.active")
-                            .plain()
-                            .replacen("%s", name, 1),
-                    )];
-                    if !self.wardrobe_enabled {
-                        rows.push(Row::Note(tr("starling.account.name_in_accounts").plain()));
-                    }
-                    rows
+                let mut rows = if self.profile_name.is_some() {
+                    Vec::new()
                 } else {
                     vec![Row::Field]
                 };
@@ -7946,7 +7942,7 @@ mod tests {
     fn horizon_option_pages_follow_the_language() {
         let (texts, missed) = page_texts("de_de", &[Page::Horizon, Page::Extras, Page::PadBinds]);
         for want in [
-            "Splitscreen …",
+            "Extras …",
             "Weicher Chat: Aus",
             "Nachrichtenmarkierung: An",
             "Kanäle für UI-Töne: Aus",
@@ -10604,23 +10600,18 @@ mod tests {
         // Starling's Mods page), then Credits & Attribution (WinScreen's credits).
         let main = pushes(&mut ui);
         assert_eq!(
-            &main[main.len() - 3..],
-            [Page::Horizon, Page::NativeGame, Page::Credits]
+            &main[main.len() - 4..],
+            [
+                Page::Horizon,
+                Page::NativeGame,
+                Page::Credits,
+                Page::Diagnostics,
+            ]
         );
         // Video Settings... is the graphics screen, as Sodium's.
         assert!(main.contains(&Page::Graphics) && !main.contains(&Page::Video));
         ui.push(Page::Horizon);
-        assert_eq!(
-            pushes(&mut ui),
-            [
-                Page::Extras,
-                Page::Pvp,
-                Page::SplitSetup,
-                Page::Studio,
-                Page::Agent,
-                Page::ModBrowser,
-            ]
-        );
+        assert_eq!(pushes(&mut ui), [Page::Extras, Page::Pvp, Page::Agent]);
         // No AI hides the AI Agent page.
         let mut no_ai = Settings::default();
         no_ai.extras.no_ai = true;
@@ -11606,34 +11597,22 @@ mod tests {
         );
     }
 
-    /// Browse Mods is on the Horizon settings page (the Mods footer has only Open Mods Folder
-    /// and Back): clicking it lists the registry's mods and opens the browser.
+    /// Browse Mods, Splitscreen, and Replay Studio are omitted from Horizon settings.
     #[test]
     fn browse_mods_opens_the_registry_browser_from_the_horizon_page() {
-        let atlas = atlas();
-        let size = (960.0, 540.0);
-        let mut s = Settings::default();
+        let s = Settings::default();
         let mut ui = OptionsUi::default();
         ui.show(Page::Horizon);
-        let (widgets, ..) = ui.layout(&s, size.0, size.1);
-        let browse = widgets
-            .into_iter()
-            .find(|w| {
-                matches!(&w.kind, WKind::Button { act, .. } if *act == Act::Push(Page::ModBrowser))
-            })
-            .expect("Browse Mods... on the Horizon page");
-        let events = ui.click(
-            &mut s,
-            &atlas,
-            browse.x + browse.w / 2.0,
-            browse.y + browse.h / 2.0,
-            size,
-            [854, 480],
-            false,
-            false,
-        );
-        assert_eq!(events, vec![Event::ButtonClick, Event::BrowseMods]);
-        assert_eq!(ui.page(), Page::ModBrowser);
+        let (widgets, ..) = ui.layout(&s, 960.0, 540.0);
+        assert!(!widgets.iter().any(|w| matches!(
+            &w.kind,
+            WKind::Button {
+                act: Act::Push(
+                    Page::ModBrowser | Page::SplitSetup | Page::SplitProfiles | Page::Studio
+                ),
+                ..
+            }
+        )));
     }
 
     /// The game sets the calibration page's buttons once the page is open: a tap on Calibrate
@@ -12105,9 +12084,30 @@ mod tests {
             let mut ui = OptionsUi {
                 accounts_available: true,
                 skin_page: true,
+                profile_name: Some("Player".into()),
                 ..OptionsUi::default()
             };
-            for page in [Page::Main, Page::Skin, Page::Online] {
+            ui.open_at(false, Page::Main);
+            let (main_widgets, ..) = ui.layout(&s, size.0, size.1);
+            assert!(!main_widgets.iter().any(|w| matches!(
+                &w.kind,
+                WKind::Button {
+                    act: Act::OpenAccounts,
+                    ..
+                }
+            )));
+            assert!(main_widgets.iter().any(|w| matches!(
+                &w.kind,
+                WKind::Button {
+                    act: Act::Push(Page::Skin),
+                    label,
+                    ..
+                } if matches!(
+                    label.plain().as_str(),
+                    "Account Settings..." | "options.accountSettings"
+                )
+            )));
+            for page in [Page::Skin, Page::Online] {
                 ui.open_at(false, page);
                 let (widgets, ..) = ui.layout(&s, size.0, size.1);
                 let accounts = widgets
@@ -12123,6 +12123,17 @@ mod tests {
                         )
                     })
                     .unwrap_or_else(|| panic!("expected Accounts button on {page:?} at {size:?}"));
+                if page == Page::Skin {
+                    assert!(accounts.w >= 300.0, "Account button should be wider");
+                    assert!(matches!(
+                        &accounts.kind,
+                        WKind::Button { label, .. } if label.plain() == "Account: Player"
+                    ));
+                    assert!(!widgets.iter().any(|w| matches!(
+                        &w.kind,
+                        WKind::Text { text, .. } if text.plain().contains("Playing as")
+                    )));
+                }
                 let events = ui.click(
                     &mut s,
                     &atlas,
