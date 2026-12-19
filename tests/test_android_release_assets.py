@@ -21,19 +21,12 @@ class ReleaseAssets(unittest.TestCase):
             visuals = root / "visuals"
             visuals.mkdir()
             (visuals / "horizon-shaders.toml").write_bytes(b"original pack metadata")
-            apks = {}
-            for abi in ("arm64-v8a", "x86", "x86_64"):
-                path = root / f"starling-0.2.3-{abi}.apk"
-                path.write_bytes(abi.encode())
-                apks[path] = abi.encode()
-            with self.assertRaisesRegex(ValueError, "armeabi-v7a"):
-                release.prepare(root, "v0.2.3", visuals)
+            with self.assertRaisesRegex(ValueError, "arm64-v8a"):
+                release.prepare(root, "v26.3_0.1.0", visuals)
             self.assertFalse((root / "Visuals.zip").exists())
-            armv7 = root / "starling-0.2.3-armeabi-v7a.apk"
-            armv7.write_bytes(b"armv7 APK")
-            apks[armv7] = b"armv7 APK"
-            release.prepare(root, "v0.2.3", visuals)
+            arm64 = root / "minecraft-26.3_0.1.0.apk"
+            arm64.write_bytes(b"arm64 APK")
+            release.prepare(root, "v26.3_0.1.0", visuals)
             with zipfile.ZipFile(root / "Visuals.zip") as archive:
                 self.assertEqual(archive.read("horizon-shaders.toml"), b"original pack metadata")
-            for path, data in apks.items():
-                self.assertEqual(path.read_bytes(), data)
+            self.assertEqual(arm64.read_bytes(), b"arm64 APK")

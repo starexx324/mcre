@@ -50,9 +50,6 @@ jobs:
       matrix:
         include:
           - { abi: arm64-v8a, target: aarch64-linux-android }
-          - { abi: armeabi-v7a, target: armv7-linux-androideabi }
-          - { abi: x86, target: i686-linux-android }
-          - { abi: x86_64, target: x86_64-linux-android }
     # The release key's environment, for upstream starling-client/starling only.
     environment: ${{ (github.repository == 'starling-client/starling' && (startsWith(github.ref, 'refs/tags/v') || inputs.release_key)) && 'release' || '' }}
     runs-on: ubuntu-latest
@@ -142,13 +139,14 @@ jobs:
           done
           bash packaging/android/native_build.sh . "$RUNNER_TEMP/native" "${bundles[@]}"
           mkdir -p target/android
-          for apk in "$RUNNER_TEMP"/native/starling-*.apk; do
+          for apk in "$RUNNER_TEMP"/native/minecraft-*.apk "$RUNNER_TEMP"/native/starling-*.apk; do
+            [ -e "$apk" ] || continue
             cp "$apk" "target/android/$(basename "${apk%.apk}")-$(echo $MODS | tr ' ' '-').apk"
           done
       - uses: actions/upload-artifact@v4
         with:
-          name: starling-apk-${{ matrix.abi }}
-          path: target/android/starling-*.apk
+          name: minecraft-apk-${{ matrix.abi }}
+          path: target/android/minecraft-*.apk
           if-no-files-found: error
           # A test build with the release key installs over a release: anyone may download a public
           # repository's artifacts, so it goes after a day.
@@ -185,7 +183,7 @@ jobs:
       - uses: actions/checkout@v7
       - uses: actions/download-artifact@v4
         with:
-          pattern: starling-apk-*
+          pattern: minecraft-apk-*
           path: target/android
           merge-multiple: true
       - name: Check all release APKs and build shared visuals
@@ -204,10 +202,10 @@ jobs:
             TAG="v${APK_VERSION}"
           fi
           if gh release view "$TAG" >/dev/null 2>&1; then
-            gh release upload "$TAG" target/android/starling-*.apk target/android/Visuals.zip --clobber
+            gh release upload "$TAG" target/android/minecraft-*.apk target/android/Visuals.zip --clobber
             gh release edit "$TAG" --title "Minecraft Rust $TAG" --latest
           else
-            gh release create "$TAG" target/android/starling-*.apk \
+            gh release create "$TAG" target/android/minecraft-*.apk \
               target/android/Visuals.zip \
               --target "$GITHUB_SHA" \
               --title "Minecraft Rust $TAG" --notes-file packaging/android/release-notes.md \

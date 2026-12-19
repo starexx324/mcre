@@ -24,6 +24,10 @@ use winit::event::{Touch, TouchPhase};
 
 /// How long Tomorrow keeps the prompt away.
 const LATER: Duration = Duration::from_secs(24 * 60 * 60);
+const ALERT_UPDATE_ASK: i32 = 10;
+const ALERT_UPDATE_INSTALL: i32 = 11;
+const ALERT_UPDATE_FAILED: i32 = 12;
+const UPDATE_ALERT_IDS: [i32; 3] = [ALERT_UPDATE_ASK, ALERT_UPDATE_INSTALL, ALERT_UPDATE_FAILED];
 
 #[derive(Clone, PartialEq)]
 enum Stage {
@@ -52,6 +56,7 @@ pub(super) struct UpdateOffer {
     cancel: Arc<AtomicBool>,
     /// The buttons as last drawn (UI units), at most three.
     buttons: Cell<[Option<[f32; 4]>; 3]>,
+    shown_alert: Option<(i32, String)>,
 }
 
 fn updates() -> PathBuf {
@@ -241,6 +246,63 @@ impl Game<'_> {
                 }
             });
         }
+        drop(shared);
+        while let Some((id, button)) = crate::android::take_alert_choice(&UPDATE_ALERT_IDS) {
+            self.update_offer.shown_alert = None;
+            let stage = match id {
+                ALERT_UPDATE_ASK => Stage::Ask,
+                ALERT_UPDATE_INSTALL => Stage::Installing,
+                ALERT_UPDATE_FAILED => Stage::Failed(String::new()),
+                _ => continue,
+            };
+            self.update_offer_action(stage, button);
+        }
+        let wanted = match (self.update_offer_shown(), self.release()) {
+            (Some(Stage::Ask), Some(release)) => Some((
+                ALERT_UPDATE_ASK,
+                format!("Minecraft Rust {} is out", release.version),
+                format!(
+                    "Update now? Download size: {:.1} MB. Android installs it over this app and \
+                     keeps your worlds and settings.",
+                    release.size as f64 / 1_000_000.0
+                ),
+                "Update",
+                "Tomorrow",
+                "No",
+            )),
+            (Some(Stage::Installing), Some(release)) => Some((
+                ALERT_UPDATE_INSTALL,
+                format!("Install Minecraft Rust {}", release.version),
+                "Android asks to install the update. Allow installs from this app if prompted, \
+                 then reopen Minecraft Rust."
+                    .into(),
+                "Install",
+                "",
+                "Later",
+            )),
+            (Some(Stage::Failed(e)), Some(_)) => Some((
+                ALERT_UPDATE_FAILED,
+                "Update download error".into(),
+                e,
+                "Try again",
+                "",
+                "Later",
+            )),
+            _ => None,
+        };
+        match wanted {
+            Some((id, title, message, pos, neu, neg)) => {
+                if self.update_offer.shown_alert.as_ref() != Some(&(id, message.clone())) {
+                    crate::android::show_alert(id, &title, &message, pos, neu, neg);
+                    self.update_offer.shown_alert = Some((id, message));
+                }
+            }
+            None => {
+                if let Some((id, _)) = self.update_offer.shown_alert.take() {
+                    crate::android::dismiss_alert(id);
+                }
+            }
+        }
     }
 
     /// Over the title only, and not over the offer of the Starling folder.
@@ -265,6 +327,10 @@ impl Game<'_> {
         let Some(stage) = self.update_offer_shown() else {
             return;
         };
+        if stage != Stage::Downloading {
+            self.update_offer.buttons.set([None; 3]);
+            return;
+        }
         let Some(release) = self.release() else {
             return;
         };
@@ -407,6 +473,9 @@ impl Game<'_> {
         let Some(stage) = self.update_offer_shown() else {
             return false;
         };
+        if stage != Stage::Downloading {
+            return false;
+        }
         if touch.phase != TouchPhase::Ended {
             return true;
         }
@@ -425,6 +494,11 @@ impl Game<'_> {
         else {
             return true;
         };
+        self.update_offer_action(stage, button as i32);
+        true
+    }
+
+    fn update_offer_action(&mut self, stage: Stage, button: i32) {
         let release = self.release();
         let offer = &mut self.update_offer;
         match (stage, button) {
@@ -473,6 +547,5 @@ impl Game<'_> {
                 offer.stage = None;
             }
         }
-        true
     }
 }

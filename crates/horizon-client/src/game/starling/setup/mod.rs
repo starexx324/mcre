@@ -99,8 +99,16 @@ enum Action {
     Pick,
     /// After a failure: the step that failed, again.
     Retry,
-    Diagnostics,
 }
+
+#[cfg(target_os = "android")]
+const ALERT_CONFIRM_DOWNLOAD: i32 = 1;
+#[cfg(target_os = "android")]
+const ALERT_FAILED: i32 = 2;
+#[cfg(target_os = "android")]
+const ALERT_SIGNIN_FAILED: i32 = 3;
+#[cfg(target_os = "android")]
+const SETUP_ALERT_IDS: [i32; 3] = [ALERT_CONFIRM_DOWNLOAD, ALERT_FAILED, ALERT_SIGNIN_FAILED];
 
 #[derive(Default)]
 pub(super) struct Setup {
@@ -133,6 +141,8 @@ pub(super) struct Setup {
     buttons: Cell<[Option<([f32; 4], Action)>; 5]>,
     /// Keeps Android `WorkService` alive seamlessly and posts live stage notifications.
     work_hold: Option<horizon_client::platform::KeepWorking>,
+    #[cfg(target_os = "android")]
+    shown_alert: Option<(i32, String)>,
 }
 
 fn setup_density(width: u32, height: u32) -> f32 {
@@ -411,6 +421,7 @@ fn texts(step: &Step) -> (&'static str, String, Option<String>) {
 }
 
 /// The buttons, the main one first (drawn on the right).
+#[cfg_attr(target_os = "android", allow(dead_code))]
 fn buttons(step: &Step) -> Vec<(String, Action)> {
     let literal = |text: &str, action| (text.to_owned(), action);
     match step {
@@ -470,6 +481,7 @@ fn tr(key: &str) -> String {
 
 /// Words of `text` in lines no wider than `max` dp; a word wider than that (a path) is cut where
 /// it reaches the edge.
+#[cfg_attr(target_os = "android", allow(dead_code))]
 fn wrap(ui: &Ui<'_>, size: f32, text: &str, max: f32) -> Vec<String> {
     let mut lines = Vec::new();
     for paragraph in text.lines() {
@@ -553,7 +565,71 @@ impl Loading {
             }
             return;
         }
-        let current_step = step(&self.setup, "");
+        #[cfg(target_os = "android")]
+        while let Some((id, button)) = crate::android::take_alert_choice(&SETUP_ALERT_IDS) {
+            self.setup.shown_alert = None;
+            match (id, button) {
+                (ALERT_CONFIRM_DOWNLOAD, 0) => self.setup_action(Action::ConfirmDownload),
+                (ALERT_CONFIRM_DOWNLOAD, 2) => self.setup_action(Action::CancelDownload),
+                (ALERT_FAILED, 0) => self.setup_action(Action::Retry),
+                (ALERT_FAILED, 2) => self.setup_action(Action::Pick),
+                (ALERT_SIGNIN_FAILED, 0) => self.setup_action(Action::Retry),
+                (ALERT_SIGNIN_FAILED, 1) => self.setup_action(Action::Offline),
+                (ALERT_SIGNIN_FAILED, 2) => self.setup_action(Action::AccountBack),
+                _ => {}
+            }
+        }
+        let current_step = step(&self.setup, self.failure.as_deref().unwrap_or(""));
+        #[cfg(target_os = "android")]
+        {
+            let wanted = match &current_step {
+                Step::ConfirmDownload(_) => {
+                    let (title, body, note) = texts(&current_step);
+                    let message = match note {
+                        Some(n) => format!("{body}\n\n{n}"),
+                        None => body,
+                    };
+                    Some((
+                        ALERT_CONFIRM_DOWNLOAD,
+                        title.to_owned(),
+                        message,
+                        "Download",
+                        "",
+                        "Cancel",
+                    ))
+                }
+                Step::Failed(err) => Some((
+                    ALERT_FAILED,
+                    "Download Error".to_owned(),
+                    err.clone(),
+                    "Try again",
+                    "",
+                    "Import files",
+                )),
+                Step::SignInFailed(err) => Some((
+                    ALERT_SIGNIN_FAILED,
+                    "Sign-in Error".to_owned(),
+                    err.clone(),
+                    "Try again",
+                    "Play offline",
+                    "Back",
+                )),
+                _ => None,
+            };
+            match wanted {
+                Some((id, title, message, pos, neu, neg)) => {
+                    if self.setup.shown_alert.as_ref() != Some(&(id, message.clone())) {
+                        crate::android::show_alert(id, &title, &message, pos, neu, neg);
+                        self.setup.shown_alert = Some((id, message));
+                    }
+                }
+                None => {
+                    if let Some((id, _)) = self.setup.shown_alert.take() {
+                        crate::android::dismiss_alert(id);
+                    }
+                }
+            }
+        }
         if let Step::Failed(err) | Step::SignInFailed(err) = &current_step {
             if !self.setup.cancelled && self.setup.last_error_notif.as_deref() != Some(err.as_str())
             {
@@ -631,8 +707,13 @@ impl Loading {
             self.imports.draw(atlas, batch);
             return;
         }
-        let (title, body, note) = texts(&step);
         horizon_client::ui_theme::draw_mojang_loading(atlas, batch, "", 0.0, dark);
+        #[cfg(target_os = "android")]
+        if self.setup.form.is_none() {
+            self.setup.buttons.set([None; 5]);
+            self.imports.draw(atlas, batch);
+            return;
+        }
         let mut ui = Ui::new(atlas, batch, (-1.0, -1.0));
         let (w, h) = (ui.w, ui.h);
         if let Some(form) = &self.setup.form {
@@ -644,144 +725,131 @@ impl Loading {
             #[cfg(not(target_os = "android"))]
             let available_h = h;
             form.draw(&mut ui, &mut drawn, available_h);
-            let rect = [(w - 160.).max(16.), 8., 144., 32.];
-            ui.rounded(rect[0], rect[1], rect[2], rect[3], 8., color::hex(0xFFFFFF, 255));
-            ui.text_centered(
-                Face::Semibold,
-                13.,
-                rect[0] + 72.,
-                rect[1] + 8.,
-                color::hex(0x000000, 255),
-                &horizon_client::lang::get("starling.diagnostics.title"),
-            );
-            drawn[4] = Some((rect, Action::Diagnostics));
             ui.finish();
             self.setup.buttons.set(drawn);
             return;
         }
-        ui.fill(0.0, 0.0, w, h, color::hex(0x000000, 96));
-        let actions = buttons(&step);
-        let three = actions.len() >= 3;
-        let card_w = (w - 48.0).min(if three { 660.0 } else { 520.0 });
-        let pad = 24.0;
-        let inner = card_w - 2.0 * pad;
-        let mut lines = wrap(&ui, 14.0, &body, inner);
-        if lines.len() > 9 {
-            lines.truncate(8);
-            lines.push("...".into());
-        }
-        let note = note.map(|n| wrap(&ui, 12.0, &n, inner));
-        let code = match &step {
-            Step::Code { code, .. } => Some(code.clone()),
-            _ => None,
-        };
-        let button_h = 40.0;
-        let mut card_h = pad + 26.0 + 12.0 + lines.len() as f32 * 21.0;
-        if code.is_some() {
-            card_h += 52.0;
-        }
-        if let Some(note) = &note {
-            card_h += 8.0 + note.len() as f32 * 18.0;
-        }
-        if !actions.is_empty() {
-            card_h += 22.0 + button_h;
-            if actions.len() > 3 {
-                card_h += button_h + 12.;
+        #[cfg(not(target_os = "android"))]
+        {
+            let (title, body, note) = texts(&step);
+            ui.fill(0.0, 0.0, w, h, color::hex(0x000000, 96));
+            let actions = buttons(&step);
+            let three = actions.len() >= 3;
+            let card_w = (w - 48.0).min(if three { 660.0 } else { 520.0 });
+            let pad = 24.0;
+            let inner = card_w - 2.0 * pad;
+            let mut lines = wrap(&ui, 14.0, &body, inner);
+            if lines.len() > 9 {
+                lines.truncate(8);
+                lines.push("...".into());
             }
-        }
-        card_h += pad;
-        let (x, y) = ((w - card_w) / 2.0, ((h - card_h) / 2.0).max(8.0));
-        let white_card = color::hex(0xFFFFFF, 255);
-        let card_border = color::hex(0xD4D4D8, 255);
-        let black_text = color::hex(0x000000, 255);
-        let body_text = color::hex(0x18181B, 255);
-        let muted_text = color::hex(0x52525B, 255);
-        ui.rounded(x, y, card_w, card_h, 14.0, white_card);
-        ui.border(x, y, card_w, card_h, 14.0, card_border);
-        ui.text(Face::Semibold, 18.0, x + pad, y + pad, black_text, title);
-        let mut ty = y + pad + 26.0 + 12.0;
-        for line in &lines {
-            ui.text(Face::Regular, 14.0, x + pad, ty, body_text, line);
-            ty += 21.0;
-        }
-        if let Some(code) = &code {
-            ui.text_centered(
-                Face::Semibold,
-                30.0,
-                x + card_w / 2.0,
-                ty + 8.0,
-                black_text,
-                code,
-            );
-            ty += 52.0;
-        }
-        if let Some(note) = &note {
-            ty += 8.0;
-            for line in note {
-                ui.text(Face::Regular, 12.0, x + pad, ty, muted_text, line);
-                ty += 18.0;
+            let note = note.map(|n| wrap(&ui, 12.0, &n, inner));
+            let code = match &step {
+                Step::Code { code, .. } => Some(code.clone()),
+                _ => None,
+            };
+            let button_h = 40.0;
+            let mut card_h = pad + 26.0 + 12.0 + lines.len() as f32 * 21.0;
+            if code.is_some() {
+                card_h += 52.0;
             }
-        }
-        let mut drawn = [None; 5];
-        let shown: Vec<_> = actions.iter().collect();
-        if !shown.is_empty() {
-            let by =
-                y + card_h - pad - button_h - if shown.len() > 3 { button_h + 12. } else { 0. };
-            let columns = if shown.len() > 3 { 2 } else { shown.len() };
-            let bw = (inner - 12.0 * (columns - 1) as f32) / columns as f32;
-            for (i, (text, action)) in shown.iter().enumerate() {
-                let bx = x + card_w - pad - bw - (bw + 12.0) * (i % columns) as f32;
-                let rect = [
-                    bx,
-                    by + (i / columns) as f32 * (button_h + 12.),
-                    bw,
-                    button_h,
-                ];
-                let primary = i == 0;
-                let (fill, ink) = if primary {
-                    (color::hex(0x111111, 255), color::hex(0xFFFFFF, 255))
-                } else {
-                    (color::hex(0xE4E4E7, 255), color::hex(0x000000, 255))
-                };
-                ui.rounded(rect[0], rect[1], rect[2], rect[3], 10.0, fill);
+            if let Some(note) = &note {
+                card_h += 8.0 + note.len() as f32 * 18.0;
+            }
+            if !actions.is_empty() {
+                card_h += 22.0 + button_h;
+                if actions.len() > 3 {
+                    card_h += button_h + 12.;
+                }
+            }
+            card_h += pad;
+            let (x, y) = ((w - card_w) / 2.0, ((h - card_h) / 2.0).max(8.0));
+            let white_card = color::hex(0xFFFFFF, 255);
+            let card_border = color::hex(0xD4D4D8, 255);
+            let black_text = color::hex(0x000000, 255);
+            let body_text = color::hex(0x18181B, 255);
+            let muted_text = color::hex(0x52525B, 255);
+            ui.rounded(x, y, card_w, card_h, 14.0, white_card);
+            ui.border(x, y, card_w, card_h, 14.0, card_border);
+            ui.text(Face::Semibold, 18.0, x + pad, y + pad, black_text, title);
+            let mut ty = y + pad + 26.0 + 12.0;
+            for line in &lines {
+                ui.text(Face::Regular, 14.0, x + pad, ty, body_text, line);
+                ty += 21.0;
+            }
+            if let Some(code) = &code {
                 ui.text_centered(
                     Face::Semibold,
-                    15.0,
-                    rect[0] + rect[2] / 2.0,
-                    rect[1] + (rect[3] - 15.0) / 2.0 - 2.0,
-                    ink,
-                    text,
+                    30.0,
+                    x + card_w / 2.0,
+                    ty + 8.0,
+                    black_text,
+                    code,
                 );
-                drawn[i] = Some((rect, *action));
+                ty += 52.0;
             }
-        }
-        if matches!(step, Step::Start) && self.vanilla_root.exists() {
-            for (i, line) in wrap(&ui, 11.0, failure, card_w).iter().take(2).enumerate() {
-                let ly = y + card_h + 14.0 + i as f32 * 15.0;
-                ui.text(
-                    Face::Regular,
-                    11.0,
-                    x,
-                    ly,
-                    color::hex(0xFFFFFF, 200),
-                    line,
-                );
+            if let Some(note) = &note {
+                ty += 8.0;
+                for line in note {
+                    ui.text(Face::Regular, 12.0, x + pad, ty, muted_text, line);
+                    ty += 18.0;
+                }
             }
+            let mut drawn = [None; 5];
+            let shown: Vec<_> = actions.iter().collect();
+            if !shown.is_empty() {
+                let by = y + card_h
+                    - pad
+                    - button_h
+                    - if shown.len() > 3 {
+                        button_h + 12.
+                    } else {
+                        0.
+                    };
+                let columns = if shown.len() > 3 { 2 } else { shown.len() };
+                let bw = (inner - 12.0 * (columns - 1) as f32) / columns as f32;
+                for (i, (text, action)) in shown.iter().enumerate() {
+                    let bx = x + card_w - pad - bw - (bw + 12.0) * (i % columns) as f32;
+                    let rect = [
+                        bx,
+                        by + (i / columns) as f32 * (button_h + 12.),
+                        bw,
+                        button_h,
+                    ];
+                    let primary = i == 0;
+                    let (fill, ink) = if primary {
+                        (color::hex(0x111111, 255), color::hex(0xFFFFFF, 255))
+                    } else {
+                        (color::hex(0xE4E4E7, 255), color::hex(0x000000, 255))
+                    };
+                    ui.rounded(rect[0], rect[1], rect[2], rect[3], 10.0, fill);
+                    ui.text_centered(
+                        Face::Semibold,
+                        15.0,
+                        rect[0] + rect[2] / 2.0,
+                        rect[1] + (rect[3] - 15.0) / 2.0 - 2.0,
+                        ink,
+                        text,
+                    );
+                    drawn[i] = Some((rect, *action));
+                }
+            }
+            if matches!(step, Step::Start) && self.vanilla_root.exists() {
+                for (i, line) in wrap(&ui, 11.0, failure, card_w).iter().take(2).enumerate() {
+                    let ly = y + card_h + 14.0 + i as f32 * 15.0;
+                    ui.text(
+                        Face::Regular,
+                        11.0,
+                        x,
+                        ly,
+                        color::hex(0xFFFFFF, 200),
+                        line,
+                    );
+                }
+            }
+            ui.finish();
+            self.setup.buttons.set(drawn);
         }
-        let rect = [(w - 160.0).max(16.0), 16.0, 144.0, 36.0];
-        ui.rounded(rect[0], rect[1], rect[2], rect[3], 10.0, white_card);
-        ui.border(rect[0], rect[1], rect[2], rect[3], 10.0, card_border);
-        ui.text_centered(
-            Face::Semibold,
-            15.0,
-            rect[0] + rect[2] / 2.0,
-            rect[1] + 8.0,
-            black_text,
-            &horizon_client::lang::get("starling.diagnostics.title"),
-        );
-        drawn[4] = Some((rect, Action::Diagnostics));
-        ui.finish();
-        self.setup.buttons.set(drawn);
         // The inbox's banner over it all, since the setup polls the inbox too: what its file
         // picker, or Horizon Android's folder, added.
         self.imports.draw(atlas, batch);
@@ -978,15 +1046,6 @@ impl Loading {
                 if !horizon_client::platform::pick_file() {
                     log::warn!("Horizon: no file picker to import resources with");
                 }
-            }
-            Action::Diagnostics => {
-                if let Some(form) = &mut self.setup.form {
-                    form.hide();
-                }
-                #[cfg(target_os = "android")]
-                crate::android::open_recovery();
-                #[cfg(not(target_os = "android"))]
-                self.open_menu_options(horizon_client::options_ui::Page::Diagnostics);
             }
             Action::Retry => match (preparer::stage(), accounts::files()) {
                 (Stage::Failed(_) | Stage::Idle, Files::Ready) => {

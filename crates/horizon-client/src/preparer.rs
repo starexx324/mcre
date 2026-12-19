@@ -146,10 +146,10 @@ fn run(resources: &Path, started: Instant) -> Result<(), String> {
     std::fs::create_dir_all(&temp).map_err(|e| format!("{}: {e}", temp.display()))?;
     let env = |path: &Path| path.display().to_string();
     horizon_prepare::java::supply(horizon_prepare::java::Supplied {
-        java: library.join("libmcrust_java.so"),
-        javac: library.join("libmcrust_javac.so"),
+        java: library.join("libstarling_java.so"),
+        javac: library.join("libstarling_javac.so"),
         env: vec![
-            ("MCRUST_JAVA_HOME".into(), env(&jre)),
+            ("STARLING_JAVA_HOME".into(), env(&jre)),
             // The runtime's libraries need one another by name (libnio.so libnet.so): Android's
             // linker finds them on this path only. Not lib/server, libjvm.so's (loaded by its
             // path): with that on it the launcher runs the runtime's bin/java again, which an

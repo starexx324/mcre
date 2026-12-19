@@ -205,6 +205,17 @@ extern "system" fn Java_io_github_juanluci_starling_StarlingActivity_onPointerCa
     horizon_client::android::note_pointer_capture_lost();
 }
 
+/// `StarlingActivity.onAlertChoice`, called on the UI thread when a native AlertDialog button is tapped.
+#[unsafe(no_mangle)]
+extern "system" fn Java_io_github_juanluci_starling_StarlingActivity_onAlertChoice(
+    _env: *mut std::ffi::c_void,
+    _class: *mut std::ffi::c_void,
+    id: i32,
+    button: i32,
+) {
+    horizon_client::android::note_alert_choice(id, button);
+}
+
 /// The system diagnostics window calls this on its worker, without starting the game.
 #[unsafe(no_mangle)]
 extern "system" fn Java_io_github_juanluci_starling_DiagnosticsActivity_makeReport(

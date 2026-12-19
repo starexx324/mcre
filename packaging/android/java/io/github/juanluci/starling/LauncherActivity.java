@@ -81,9 +81,9 @@ public final class LauncherActivity extends Activity {
                 }
             });
         } else if (StartupRecovery.interrupted(this)) {
-            startActivity(new Intent(this, DiagnosticsActivity.class)
-                    .putExtra(StartupRecovery.RECOVERY, true));
-            finish();
+            // Auto-retry launching the game instead of interrupting startup with the diagnostics screen.
+            StartupRecovery.shown(this);
+            play();
         } else {
             play();
         }

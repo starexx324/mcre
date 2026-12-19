@@ -1655,6 +1655,10 @@ pub fn main(
         }
         // Read from the APK's assets, which the app above opens.
         crate::preparer::put_shader_pack(&home);
+        // Load bundled horizon/starling translations immediately so first-run setup UI never shows raw keys.
+        if horizon_client::lang::current().is_none() {
+            horizon_client::lang::set(horizon_client::lang::Language::load(&[], "en_us"));
+        }
         // The saved Microsoft sign-in renews while the game loads.
         crate::accounts::resume();
         winit::platform::android::set_input_hook(input::hook);
@@ -1753,5 +1757,60 @@ pub fn open_recovery() {
     with_activity(|env, activity| {
         env.call_method(activity, "openDiagnostics", "()V", &[])
             .map(drop)
+    });
+}
+
+static ALERT_CHOICES: std::sync::Mutex<Vec<(i32, i32)>> = std::sync::Mutex::new(Vec::new());
+
+/// Called from `StarlingActivity.onAlertChoice` on the UI thread.
+pub fn note_alert_choice(id: i32, button: i32) {
+    ALERT_CHOICES
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .push((id, button));
+}
+
+/// Pops the oldest queued button tap matching one of `ids`.
+pub fn take_alert_choice(ids: &[i32]) -> Option<(i32, i32)> {
+    let mut queue = ALERT_CHOICES.lock().unwrap_or_else(|e| e.into_inner());
+    let index = queue.iter().position(|(id, _)| ids.contains(id))?;
+    Some(queue.remove(index))
+}
+
+/// Displays a native Android `AlertDialog` with up to 3 buttons (`positive`, `neutral`, `negative`).
+pub fn show_alert(id: i32, title: &str, message: &str, positive: &str, neutral: &str, negative: &str) {
+    with_activity(|env, activity| {
+        let title = env.new_string(title)?;
+        let message = env.new_string(message)?;
+        let positive = env.new_string(positive)?;
+        let neutral = env.new_string(neutral)?;
+        let negative = env.new_string(negative)?;
+        env.call_method(
+            activity,
+            "showAlert",
+            "(ILjava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;)V",
+            &[
+                jni::objects::JValue::Int(id),
+                jni::objects::JValue::Object(&title),
+                jni::objects::JValue::Object(&message),
+                jni::objects::JValue::Object(&positive),
+                jni::objects::JValue::Object(&neutral),
+                jni::objects::JValue::Object(&negative),
+            ],
+        )
+        .map(drop)
+    });
+}
+
+/// Dismisses the currently showing native Android `AlertDialog` if it has `id`.
+pub fn dismiss_alert(id: i32) {
+    with_activity(|env, activity| {
+        env.call_method(
+            activity,
+            "dismissAlert",
+            "(I)V",
+            &[jni::objects::JValue::Int(id)],
+        )
+        .map(drop)
     });
 }

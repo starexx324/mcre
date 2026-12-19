@@ -149,6 +149,12 @@ public class StarlingActivity extends NativeActivity {
     /** Android took back the pointer the game had captured (android_lib.rs). */
     private static native void onPointerCaptureLost();
 
+    /** Native AlertDialog button tapped: button is 0=positive, 1=neutral, 2=negative. */
+    private static native void onAlertChoice(int id, int button);
+
+    private AlertDialog activeAlert;
+    private int activeAlertId;
+
     /** The launcher's picker answered: its request, its result code and the document (android_lib.rs). */
     private native void nativeDocumentResult(int request, int result, String uri);
 
@@ -949,6 +955,95 @@ public class StarlingActivity extends NativeActivity {
 
     public void notifyAlert(int id, String title, String line) {
         WorkService.notifyAlert(this, id, title, line);
+    }
+
+    /** Show a native Android AlertDialog with up to 3 buttons (empty/null skips that button). */
+    public void showAlert(final int id, final String title, final String message,
+            final String positive, final String neutral, final String negative) {
+        runOnUiThread(new Runnable() {
+            @Override
+            public void run() {
+                if (isFinishing() || isDestroyed()) {
+                    return;
+                }
+                if (activeAlert != null && activeAlert.isShowing() && activeAlertId == id) {
+                    return;
+                }
+                if (activeAlert != null) {
+                    try {
+                        activeAlert.dismiss();
+                    } catch (RuntimeException ignored) {
+                    }
+                    activeAlert = null;
+                }
+                AlertDialog.Builder builder = new AlertDialog.Builder(
+                        StarlingActivity.this,
+                        android.R.style.Theme_DeviceDefault_Light_Dialog_Alert)
+                        .setTitle(title)
+                        .setMessage(message)
+                        .setCancelable(false);
+                if (positive != null && !positive.isEmpty()) {
+                    builder.setPositiveButton(positive, new DialogInterface.OnClickListener() {
+                        @Override
+                        public void onClick(DialogInterface dialog, int which) {
+                            onAlertChoice(id, 0);
+                        }
+                    });
+                }
+                if (neutral != null && !neutral.isEmpty()) {
+                    builder.setNeutralButton(neutral, new DialogInterface.OnClickListener() {
+                        @Override
+                        public void onClick(DialogInterface dialog, int which) {
+                            onAlertChoice(id, 1);
+                        }
+                    });
+                }
+                if (negative != null && !negative.isEmpty()) {
+                    builder.setNegativeButton(negative, new DialogInterface.OnClickListener() {
+                        @Override
+                        public void onClick(DialogInterface dialog, int which) {
+                            onAlertChoice(id, 2);
+                        }
+                    });
+                }
+                final AlertDialog dialog = builder.create();
+                dialog.setOnDismissListener(new DialogInterface.OnDismissListener() {
+                    @Override
+                    public void onDismiss(DialogInterface ignored) {
+                        if (activeAlert == dialog) {
+                            activeAlert = null;
+                            activeAlertId = 0;
+                        }
+                    }
+                });
+                activeAlert = dialog;
+                activeAlertId = id;
+                try {
+                    dialog.show();
+                } catch (RuntimeException e) {
+                    activeAlert = null;
+                    activeAlertId = 0;
+                }
+            }
+        });
+    }
+
+    /** Dismiss the active native AlertDialog if it matches `id` (or 0 to dismiss any). */
+    public void dismissAlert(final int id) {
+        runOnUiThread(new Runnable() {
+            @Override
+            public void run() {
+                if (activeAlert != null && (id == 0 || activeAlertId == id)) {
+                    AlertDialog dialog = activeAlert;
+                    activeAlert = null;
+                    activeAlertId = 0;
+                    try {
+                        dialog.dismiss();
+                    } catch (RuntimeException ignored) {
+                    }
+                }
+            }
+        });
     }
 
     /** The system's browser on an https:// page (the Microsoft sign-in); false where none can. */

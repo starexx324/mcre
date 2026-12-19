@@ -3,12 +3,18 @@
 import argparse
 from pathlib import Path
 
-from build_apk import ROOT, TARGETS, zip_folder
+from build_apk import ROOT, zip_folder
+
+RELEASE_ABIS = ("arm64-v8a",)
 
 
-def prepare(folder, version, visuals):
+def apk_name(version, abi):
+    return f"minecraft-{version}.apk" if abi == "arm64-v8a" else f"minecraft-{version}-{abi}.apk"
+
+
+def prepare(folder, version, visuals, abis=RELEASE_ABIS):
     version = version.removeprefix("v")
-    missing = [abi for abi in TARGETS if not (folder / f"starling-{version}-{abi}.apk").is_file()]
+    missing = [abi for abi in abis if not (folder / apk_name(version, abi)).is_file()]
     if missing:
         raise ValueError("Missing release APKs: " + ", ".join(missing))
     zip_folder(visuals, folder / "Visuals.zip")
