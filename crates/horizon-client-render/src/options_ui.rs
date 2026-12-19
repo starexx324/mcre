@@ -252,6 +252,7 @@ impl Opt {
             Opt::OperatorItemsTab => "operatorItemsTab",
             Opt::QuitShortcuts => "quitShortcuts",
             Opt::CtrlClickEmulatesRightClick => "ctrlClickEmulatesRightClick",
+            Opt::PauseOnLostFocus => "pauseOnLostFocus",
             Opt::ModelPart(i) => MODEL_PART_KEYS[i],
             Opt::AllowServerListing => "allowServerListing",
             Opt::RealmsNotifications => "realmsNotifications",
@@ -299,6 +300,12 @@ impl Opt {
             Opt::TouchSwapJumpSneak => "Swap jump / sneak",
             Opt::TouchAutoSprint => "Auto Sprint",
             Opt::TouchAvoidCutout => "Avoid camera cutout",
+            Opt::TouchControlStyle => "Control style",
+            Opt::TouchJoystickArea => "Joystick area",
+            Opt::TouchPointerSize => "Pointer size",
+            Opt::TouchOpacity => "Controls opacity",
+            Opt::TouchGameAnimations => "In-game animations",
+            Opt::PauseOnLostFocus => "Pause on lost focus",
 
             Opt::Fov => "options.fov",
             Opt::RenderDistance => "options.renderDistance",
@@ -451,6 +458,8 @@ impl Opt {
             Opt::TouchSensitivityHorizontal => unit(s.touch.sensitivity_horizontal, 0.1, 3.0),
             Opt::TouchSensitivityVertical => unit(s.touch.sensitivity_vertical, 0.1, 3.0),
             Opt::TouchMouseSensitivity => unit(s.touch.virtual_mouse_sensitivity, 0.25, 3.0),
+            Opt::TouchPointerSize => unit(s.touch.virtual_mouse_pointer_scale, 0.5, 2.0),
+            Opt::TouchOpacity => unit(s.touch.global_opacity, 0.0, 1.0),
             Opt::TouchButtonScale => unit(s.touch.button_scale, 0.5, 2.0),
 
             Opt::ModSetting(i, j) => {
@@ -792,6 +801,28 @@ impl Opt {
                 .into(),
             ),
             Opt::TouchAvoidCutout => Some(if s.touch.avoid_cutout { "ON" } else { "OFF" }.into()),
+            Opt::TouchControlStyle => Some(s.touch.control_style.label().into()),
+            Opt::TouchJoystickArea => Some(s.touch.joystick_style.move_area.label().into()),
+            Opt::TouchPointerSize => {
+                Some(format!("{:.0}%", s.touch.virtual_mouse_pointer_scale * 100.0))
+            }
+            Opt::TouchOpacity => Some(format!("{:.0}%", s.touch.global_opacity * 100.0)),
+            Opt::TouchGameAnimations => Some(
+                if !s.touch.disable_game_animations {
+                    "ON"
+                } else {
+                    "OFF"
+                }
+                .into(),
+            ),
+            Opt::PauseOnLostFocus => Some(
+                if s.file.bool("pauseOnLostFocus") {
+                    "ON"
+                } else {
+                    "OFF"
+                }
+                .into(),
+            ),
             _ => None,
         };
         if let Some(value) = touch_value {
@@ -1225,6 +1256,10 @@ impl Opt {
             Opt::TouchSensitivityHorizontal => s.touch.sensitivity_horizontal = 0.1 + v * 2.9,
             Opt::TouchSensitivityVertical => s.touch.sensitivity_vertical = 0.1 + v * 2.9,
             Opt::TouchMouseSensitivity => s.touch.virtual_mouse_sensitivity = 0.25 + v * 2.75,
+            Opt::TouchPointerSize => {
+                s.touch.virtual_mouse_pointer_scale = (0.5 + v * 1.5).clamp(0.5, 2.0)
+            }
+            Opt::TouchOpacity => s.touch.global_opacity = (v * 100.0).round() / 100.0,
             Opt::TouchButtonScale => s.touch.button_scale = 0.5 + v * 1.5,
 
             Opt::ChatDelay => values::set(s, v),
@@ -1386,6 +1421,20 @@ impl Opt {
             Opt::TouchSwapJumpSneak => s.touch.swap_jump_sneak ^= true,
             Opt::TouchAutoSprint => s.touch.sprint_with_joystick ^= true,
             Opt::TouchAvoidCutout => s.touch.avoid_cutout ^= true,
+            Opt::TouchControlStyle => {
+                s.touch.control_style = match s.touch.control_style {
+                    crate::android_controls::ControlStyle::Mcpe => {
+                        crate::android_controls::ControlStyle::Classic
+                    }
+                    crate::android_controls::ControlStyle::Classic => {
+                        crate::android_controls::ControlStyle::Mcpe
+                    }
+                };
+            }
+            Opt::TouchJoystickArea => {
+                s.touch.joystick_style.move_area = s.touch.joystick_style.move_area.next();
+            }
+            Opt::TouchGameAnimations => s.touch.disable_game_animations ^= true,
             Opt::AndroidInputSelection => s.touch.input_selection.cycle(back),
 
             Opt::GuiScale => {
@@ -1413,6 +1462,7 @@ impl Opt {
             | Opt::InGameNotification
             | Opt::DirectionalAudio
             | Opt::RotateWithMinecarts
+            | Opt::PauseOnLostFocus
             | Opt::NarratorHotkey => {
                 let key = self.file_key().unwrap();
                 s.file
@@ -1724,16 +1774,7 @@ fn with_diagnostics(
     all
 }
 
-/// The catalog's shelf for a page with a footer that has a Catalog button. The Resource Packs page
-/// draws its own (`pack_screen`).
-fn catalog_shelf(page: Page) -> Option<CatalogShelf> {
-    match page {
-        Page::Mods | Page::NativeGame => Some(CatalogShelf::Mods),
-        Page::ShaderPacks => Some(CatalogShelf::ShaderPacks),
-        _ => None,
-    }
-}
-
+/// The catalog's shelf removed; keep function layout clean.
 fn graphics_api_tooltip(s: &Settings) -> Text {
     let line = |key: &str| lang::get_or(key, key);
     let mut lines = Vec::new();
@@ -2186,11 +2227,28 @@ pub(crate) enum Act {
     /// A native mod's key (mod, key) waits for a key; a button of its page.
     /// A button of the Mods page's game with native mods.
     NativeGame(crate::mod_list::NativeGameAct),
-    OpenCatalog(CatalogShelf),
+    /// Shader Packs / Shader Options screen actions.
+    ShaderOpenFolder,
+    ShaderPackPick(usize),
+    ShaderShadowCache,
+    ShaderResolution,
+    ShaderFpsLimit,
+    ShaderPackProfile,
+    ShaderClassicProfile,
+    ShaderReset,
+    ShaderOption(u16),
+    ShaderScreen(String),
     /// The creative screen with the inventory beside it, or as the game draws it.
     BedrockInventory,
-    /// The touch layout editor (phones).
+    /// The touch layout editor (phones) and Control Hub actions merged into Controls.
     TouchLayout,
+    TouchPresets,
+    TouchResetVisibility,
+    TouchTriggerKey(winit::keyboard::KeyCode),
+    OpenTouchKeyboard,
+    OpenTouchCustomInput,
+    OpenTouchLogs,
+    ForceKill,
     /// A key a native mod registered (mod, mapping) waits for a key, or is reset.
     ModKey(usize, usize),
     ResetModKey(usize, usize),
@@ -2321,15 +2379,6 @@ fn matches_focus(id: &FocusId, i: usize, wd: &Widget) -> bool {
         _ => false,
     }
 }
-/// The catalog's shelf a page's Catalog button opens. This crate can't depend on
-/// `starling-catalog`, so the game maps it to the catalog's own (game/options.rs).
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum CatalogShelf {
-    Mods,
-    ResourcePacks,
-    ShaderPacks,
-}
-
 #[derive(Clone, Debug)]
 pub struct AccountCape {
     pub id: String,
@@ -2430,8 +2479,6 @@ pub enum Event {
     /// Accessibility's Help link: confirm and open
     /// `CommonLinks.ACCESSIBILITY_HELP` over the options screen.
     AccessibilityHelp,
-    /// Android: a page's Catalog button (game/mod_catalog.rs).
-    OpenCatalog(CatalogShelf),
     /// The Shader Packs page opened: list `shaderpacks/` into `shader_packs`.
     ListShaderPacks,
     /// The Mods page opened: the native mods folder read again, for a mod copied in meanwhile.
@@ -2455,6 +2502,13 @@ pub enum Event {
     NativeSettings(usize),
     /// Close the options and edit the touch controls' layout over the world.
     TouchLayout,
+    TouchPresets,
+    TouchResetVisibility,
+    TouchTriggerKey(winit::keyboard::KeyCode),
+    OpenTouchKeyboard,
+    OpenTouchCustomInput,
+    OpenTouchLogs,
+    ForceKill,
     /// The Custom Buttons page opened: `Settings::custom_buttons` takes what the layout has.
     OpenCustomButtons,
     /// The player's own touch buttons changed: the layout takes them.
@@ -2664,9 +2718,6 @@ pub struct OptionsUi {
     wardrobe_sync_started: Option<Instant>,
     wardrobe_sync_failed: bool,
     pub wardrobe_account_busy: bool,
-    /// Whether the Mods, Resource Packs and Shader Packs pages have their Catalog button: the
-    /// game's options on a phone (`offer_catalog`). The menus before the game can't show it.
-    catalog_buttons: bool,
     skin: SkinPage,
     /// The page layout's revision: every change to an input the layout reads
     /// (the page, the scroll, the search text, a setting's shown value) bumps
@@ -2819,7 +2870,6 @@ impl Default for OptionsUi {
             profile_name: None,
             profile_key: None,
             skin_cloud: Default::default(),
-            catalog_buttons: false,
             accounts_available: false,
             skin: SkinPage::default(),
             wide_extras: Vec::new(),
@@ -3037,6 +3087,8 @@ fn wide_extras(s: &Settings, width: impl Fn(&str) -> f32) -> Vec<crate::extras::
 enum Row {
     Big(Opt),
     Pair(Opt, Option<Opt>),
+    /// Main section title rendered bold and centered in yellow (Video/Shaders/Controls).
+    SectionTitle(String),
     Header(&'static str),
     /// A heading the page makes at run time, by lang key (the Music page's groups).
     Heading(String),
@@ -3403,6 +3455,13 @@ fn pairs(opts: &[Opt]) -> Vec<Row> {
         .map(|c| Row::Pair(c[0], c.get(1).copied()))
         .collect()
 }
+/// Pack a slice of widgets two per row (`Row::Buttons`).
+fn flush_buttons(out: &mut Vec<Row>, buf: &mut Vec<Widget>) {
+    let mut it = buf.drain(..);
+    while let Some(a) = it.next() {
+        out.push(Row::Buttons(a, it.next()));
+    }
+}
 /// The focused text field as the on-screen keyboard's editor on Android mirrors it
 /// (`OptionsUi::focused_text`).
 pub struct FocusedText {
@@ -3440,7 +3499,12 @@ impl OptionsUi {
         self.settings_search.focused
             && matches!(
                 self.page(),
-                Page::Video | Page::Controls | Page::KeyBinds | Page::ModBrowser
+                Page::Video
+                    | Page::Controls
+                    | Page::KeyBinds
+                    | Page::ModBrowser
+                    | Page::ShaderPacks
+                    | Page::ShaderOptions
             )
     }
     /// Whether a text field shown now has the focus: the language and settings searches, the
@@ -3947,10 +4011,6 @@ impl OptionsUi {
         ));
         page.name.set_value(&page.saved);
     }
-    /// The game is up, so on a phone the pages can open its catalog.
-    pub fn offer_catalog(&mut self) {
-        self.catalog_buttons = ON_A_PHONE;
-    }
     pub fn page(&self) -> Page {
         *self.stack.last().unwrap_or(&Page::Main)
     }
@@ -4086,7 +4146,12 @@ impl OptionsUi {
         self.can_change_value = false;
         if matches!(
             page,
-            Page::Video | Page::Controls | Page::KeyBinds | Page::ModBrowser
+            Page::Video
+                | Page::Controls
+                | Page::KeyBinds
+                | Page::ModBrowser
+                | Page::ShaderPacks
+                | Page::ShaderOptions
         ) {
             self.settings_search.set_value("");
             self.settings_search.focused = false;
@@ -4199,12 +4264,17 @@ impl OptionsUi {
             return rows;
         }
         let mut filtered = Vec::new();
+        let mut pending_section: Option<Row> = None;
         let mut pending_header: Option<Row> = None;
-        let flush_header = |pending: &mut Option<Row>, out: &mut Vec<Row>| {
-            if let Some(h) = pending.take() {
-                out.push(h);
-            }
-        };
+        let flush_headers =
+            |section: &mut Option<Row>, header: &mut Option<Row>, out: &mut Vec<Row>| {
+                if let Some(s) = section.take() {
+                    out.push(s);
+                }
+                if let Some(h) = header.take() {
+                    out.push(h);
+                }
+            };
         for row in rows {
             let matches = |opt: Opt| lang::get(opt.caption()).to_lowercase().contains(&query);
             let widget_matches = |w: &Widget| match &w.kind {
@@ -4215,6 +4285,11 @@ impl OptionsUi {
                 _ => false,
             };
             let visible = match row {
+                Row::SectionTitle(text) => {
+                    pending_section = Some(Row::SectionTitle(text));
+                    pending_header = None;
+                    continue;
+                }
                 Row::Header(key) => {
                     pending_header = Some(Row::Header(key));
                     continue;
@@ -4232,21 +4307,16 @@ impl OptionsUi {
                         .collect::<Vec<_>>(),
                 ),
                 Row::Buttons(a, b) => {
-                    if self.page() == Page::Controls {
-                        flush_header(&mut pending_header, &mut filtered);
-                        filtered.push(Row::Buttons(a, b));
-                    } else {
-                        let kept: Vec<Widget> = [Some(a), b]
-                            .into_iter()
-                            .flatten()
-                            .filter(|w| widget_matches(w))
-                            .collect();
-                        if !kept.is_empty() {
-                            flush_header(&mut pending_header, &mut filtered);
-                            let mut it = kept.into_iter();
-                            if let Some(first) = it.next() {
-                                filtered.push(Row::Buttons(first, it.next()));
-                            }
+                    let kept: Vec<Widget> = [Some(a), b]
+                        .into_iter()
+                        .flatten()
+                        .filter(|w| widget_matches(w))
+                        .collect();
+                    if !kept.is_empty() {
+                        flush_headers(&mut pending_section, &mut pending_header, &mut filtered);
+                        let mut it = kept.into_iter();
+                        if let Some(first) = it.next() {
+                            filtered.push(Row::Buttons(first, it.next()));
                         }
                     }
                     continue;
@@ -4254,8 +4324,8 @@ impl OptionsUi {
                 _ => Vec::new(),
             };
             if !visible.is_empty() {
-                // Emit a section heading only when its first matching option is found.
-                flush_header(&mut pending_header, &mut filtered);
+                // Emit pending section title / sub-heading only when a matching row is found.
+                flush_headers(&mut pending_section, &mut pending_header, &mut filtered);
                 filtered.extend(visible);
             }
         }
@@ -4761,6 +4831,8 @@ impl OptionsUi {
                 rows
             }
             Page::Video => self.filter_option_rows(self.video_rows(s)),
+            Page::ShaderPacks => self.filter_option_rows(self.shader_packs_rows(s)),
+            Page::ShaderOptions => self.filter_option_rows(self.shader_options_rows(s)),
             Page::Sound => {
                 // SoundOptionsScreen, without Audio Device: Horizon opens the
                 // output device itself and cannot switch it.
@@ -4843,80 +4915,211 @@ impl OptionsUi {
             Page::Controls => {
                 let android = cfg!(target_os = "android");
                 let mut rows = Vec::new();
+                let mut buf = Vec::new();
+                let opt_w = |opt: Opt| option_widget_with(s, &self.output, opt, 0.0, 0.0, 150.0);
                 if android {
-                    rows.push(Row::Big(Opt::AndroidInputSelection));
-                    rows.push(Row::Buttons(
-                        button(
-                            0.,
-                            0.,
-                            150.,
-                            Text::literal("Touch Controls..."),
-                            Act::Push(Page::Touch),
-                        ),
-                        Some(button(
-                            0.,
-                            0.,
-                            150.,
-                            tr("horizon.pages.open.controller"),
-                            Act::Push(Page::Controller),
-                        )),
+                    rows.push(Row::SectionTitle("Input & System".into()));
+                    buf.push(opt_w(Opt::AndroidInputSelection));
+                    buf.push(opt_w(Opt::TouchControlStyle));
+                    buf.push(opt_w(Opt::TouchMode));
+                    buf.push(opt_w(Opt::PauseOnLostFocus));
+                    buf.push(opt_w(Opt::TouchGameAnimations));
+                    buf.push(opt_w(Opt::TouchControlHub));
+                    buf.push(button(
+                        0.0,
+                        0.0,
+                        150.0,
+                        Text::literal("Customize Controls..."),
+                        Act::TouchLayout,
                     ));
-                }
-                rows.push(Row::Buttons(
-                    button(
-                        0.,
-                        0.,
-                        150.,
+                    buf.push(button(
+                        0.0,
+                        0.0,
+                        150.0,
+                        Text::literal("Control Presets..."),
+                        Act::TouchPresets,
+                    ));
+                    buf.push(button(
+                        0.0,
+                        0.0,
+                        150.0,
+                        tr("horizon.pages.open.controller"),
+                        Act::Push(Page::Controller),
+                    ));
+                    buf.push(button(
+                        0.0,
+                        0.0,
+                        150.0,
                         tr("controls.keybinds"),
                         Act::Push(Page::KeyBinds),
-                    ),
-                    Some(button(
-                        0.,
-                        0.,
-                        150.,
+                    ));
+                    buf.push(button(
+                        0.0,
+                        0.0,
+                        150.0,
                         tr("options.mouse_settings"),
                         Act::Push(Page::Mouse),
-                    )),
-                ));
-                if !android {
-                    rows.push(Row::Buttons(
-                        button(
-                            0.,
-                            0.,
-                            310.,
-                            tr("horizon.pages.open.controller"),
-                            Act::Push(Page::Controller),
-                        ),
-                        None,
                     ));
-                }
-                let mut controls = vanilla_control_options();
-                if android {
+                    buf.push(button(
+                        0.0,
+                        0.0,
+                        150.0,
+                        Text::literal("Custom Input..."),
+                        Act::OpenTouchCustomInput,
+                    ));
+                    flush_buttons(&mut rows, &mut buf);
+
+                    rows.push(Row::SectionTitle("Controls".into()));
+                    let mut controls = vanilla_control_options();
                     let at = controls.iter().position(|o| *o == Opt::AutoJump).unwrap() + 1;
                     controls.insert(at, Opt::TouchAutoSprint);
-                    controls.retain(|o| *o != Opt::OperatorItemsTab);
-                }
-                rows.extend(pairs(&controls));
-                rows.push(Row::Buttons(
-                    button(
-                        0.,
-                        0.,
-                        150.,
+                    for opt in controls {
+                        buf.push(opt_w(opt));
+                    }
+                    buf.push(button(
+                        0.0,
+                        0.0,
+                        150.0,
                         Text::literal("Bedrock Inventory: ").append(on_off(s.bedrock_inventory)),
                         Act::BedrockInventory,
-                    ),
-                    Some(if android {
-                        option_widget(s, Opt::OperatorItemsTab, 0., 0., 150.)
-                    } else {
-                        button(
-                            0.,
-                            0.,
-                            150.,
-                            Text::literal("Customize Layout..."),
-                            Act::CustomButtons,
-                        )
-                    }),
-                ));
+                    ));
+                    flush_buttons(&mut rows, &mut buf);
+
+                    rows.push(Row::SectionTitle("Aiming & Sensitivity".into()));
+                    for opt in [
+                        Opt::TouchCrosshairGestures,
+                        Opt::TouchAttackButtonLook,
+                        Opt::TouchSensitivity,
+                        Opt::TouchSensitivityHorizontal,
+                        Opt::TouchSensitivityVertical,
+                        Opt::TouchMouseSensitivity,
+                        Opt::TouchPointerSize,
+                        Opt::AndroidGyroscope,
+                        Opt::AndroidGyroSensitivity,
+                    ] {
+                        buf.push(opt_w(opt));
+                    }
+                    flush_buttons(&mut rows, &mut buf);
+
+                    rows.push(Row::SectionTitle("Buttons & Layout".into()));
+                    for opt in [
+                        Opt::TouchButtonScale,
+                        Opt::TouchOpacity,
+                        Opt::TouchCircleSize,
+                        Opt::TouchAttackSide,
+                        Opt::TouchMouseButton,
+                        Opt::TouchKeyboardButton,
+                        Opt::TouchOffhand,
+                        Opt::TouchShield,
+                        Opt::TouchLeftHand,
+                        Opt::TouchSprintButton,
+                        Opt::TouchSprintToggle,
+                        Opt::TouchInventoryControls,
+                        Opt::TouchInteract,
+                        Opt::TouchSwapJumpSneak,
+                        Opt::TouchAvoidCutout,
+                        Opt::TouchAnalog,
+                        Opt::TouchDynamicJoystick,
+                        Opt::TouchJoystickArea,
+                        Opt::TouchDynamicAreaX,
+                        Opt::TouchDynamicAreaY,
+                        Opt::TouchHorizontalMargin,
+                        Opt::TouchVerticalMargin,
+                        Opt::GuiScale,
+                    ] {
+                        buf.push(opt_w(opt));
+                    }
+                    buf.push(button(
+                        0.0,
+                        0.0,
+                        150.0,
+                        Text::literal("Reset Visibility"),
+                        Act::TouchResetVisibility,
+                    ));
+                    flush_buttons(&mut rows, &mut buf);
+
+                    rows.push(Row::SectionTitle("Feedback & Quick Actions".into()));
+                    buf.push(opt_w(Opt::TouchUiVibration));
+                    buf.push(opt_w(Opt::TouchGameVibration));
+                    for (label, key) in [
+                        ("F1", winit::keyboard::KeyCode::F1),
+                        ("F3", winit::keyboard::KeyCode::F3),
+                        ("F5", winit::keyboard::KeyCode::F5),
+                        ("Inv", winit::keyboard::KeyCode::KeyE),
+                        ("Chat", winit::keyboard::KeyCode::KeyT),
+                    ] {
+                        buf.push(button(
+                            0.0,
+                            0.0,
+                            150.0,
+                            Text::literal(label),
+                            Act::TouchTriggerKey(key),
+                        ));
+                    }
+                    buf.push(button(
+                        0.0,
+                        0.0,
+                        150.0,
+                        Text::literal("Keyboard"),
+                        Act::OpenTouchKeyboard,
+                    ));
+                    buf.push(button(
+                        0.0,
+                        0.0,
+                        150.0,
+                        Text::literal("Open Logs"),
+                        Act::OpenTouchLogs,
+                    ));
+                    buf.push(button(
+                        0.0,
+                        0.0,
+                        150.0,
+                        Text::literal("Force Kill"),
+                        Act::ForceKill,
+                    ));
+                    flush_buttons(&mut rows, &mut buf);
+                } else {
+                    rows.push(Row::SectionTitle("Controls".into()));
+                    buf.push(button(
+                        0.0,
+                        0.0,
+                        150.0,
+                        tr("controls.keybinds"),
+                        Act::Push(Page::KeyBinds),
+                    ));
+                    buf.push(button(
+                        0.0,
+                        0.0,
+                        150.0,
+                        tr("options.mouse_settings"),
+                        Act::Push(Page::Mouse),
+                    ));
+                    buf.push(button(
+                        0.0,
+                        0.0,
+                        150.0,
+                        tr("horizon.pages.open.controller"),
+                        Act::Push(Page::Controller),
+                    ));
+                    for opt in vanilla_control_options() {
+                        buf.push(opt_w(opt));
+                    }
+                    buf.push(button(
+                        0.0,
+                        0.0,
+                        150.0,
+                        Text::literal("Bedrock Inventory: ").append(on_off(s.bedrock_inventory)),
+                        Act::BedrockInventory,
+                    ));
+                    buf.push(button(
+                        0.0,
+                        0.0,
+                        150.0,
+                        Text::literal("Customize Layout..."),
+                        Act::CustomButtons,
+                    ));
+                    flush_buttons(&mut rows, &mut buf);
+                }
                 self.filter_option_rows(rows)
             }
             Page::Touch => {
@@ -5206,27 +5409,17 @@ impl OptionsUi {
         }
     }
     /// Integrated Video Settings: every standard video option and every graphics section
-    /// (`graphics_ui::rows`) inside the standard Options list.
+    /// (`graphics_ui::rows`), plus Extras, PvP & HUD, No AI and AI Agent, packed 2 per row with
+    /// yellow main titles and white sub-titles.
     fn video_rows(&self, s: &Settings) -> Vec<Row> {
         use crate::graphics_ui::{CALIBRATE_NOTE, H, Item};
         let mut rows = Vec::new();
         for (gfx_page, groups) in crate::graphics_ui::rows() {
             let page_name = lang::get(gfx_page.name());
+            let mut page_rows = Vec::new();
             for (group_name, group_rows) in groups {
-                let heading = if gfx_page == crate::graphics_ui::Page::General
-                    || group_name.eq_ignore_ascii_case(gfx_page.name())
-                    || group_name.is_empty()
-                {
-                    if group_name.is_empty() {
-                        page_name.clone()
-                    } else {
-                        lang::get(group_name)
-                    }
-                } else {
-                    format!("{page_name} - {}", lang::get(group_name))
-                };
-                rows.push(Row::Heading(heading));
-                let before = rows.len();
+                let mut group_widgets = Vec::new();
+                let mut group_out = Vec::new();
                 for setting in group_rows {
                     let item = setting.item;
                     if !crate::graphics_ui::shown(item, s) {
@@ -5242,85 +5435,524 @@ impl OptionsUi {
                             {
                                 continue;
                             }
-                            rows.push(Row::Big(o));
+                            group_widgets.push(option_widget_with(
+                                s,
+                                &self.output,
+                                o,
+                                0.0,
+                                0.0,
+                                150.0,
+                            ));
                         }
                         Item::Horizon(H::GraphicsApi) => {
-                            rows.push(Row::Big(Opt::GraphicsBackend));
+                            group_widgets.push(option_widget_with(
+                                s,
+                                &self.output,
+                                Opt::GraphicsBackend,
+                                0.0,
+                                0.0,
+                                150.0,
+                            ));
                         }
                         Item::Horizon(H::PerfCalibrateNote) => {
-                            rows.push(Row::Note(lang::get(CALIBRATE_NOTE)));
+                            flush_buttons(&mut group_out, &mut group_widgets);
+                            group_out.push(Row::Note(lang::get(CALIBRATE_NOTE)));
                         }
                         Item::Horizon(H::PerfCalibrate) => {
                             let mut b = button(
                                 0.0,
                                 0.0,
-                                310.0,
+                                150.0,
                                 Text::literal(lang::get("Calibrate...")),
                                 Act::Push(Page::PerfCalibration),
                             );
                             if item.blocked(s, &self.output).is_some() {
                                 b = inactive(b);
                             }
-                            rows.push(Row::Buttons(b, None));
+                            group_widgets.push(b);
                         }
                         Item::Horizon(H::ShaderPacks) => {
-                            rows.push(Row::Buttons(
-                                button(
-                                    0.0,
-                                    0.0,
-                                    310.0,
-                                    Text::literal(lang::get("Shader Packs...")),
-                                    Act::Push(Page::ShaderPacks),
-                                ),
-                                None,
+                            group_widgets.push(button(
+                                0.0,
+                                0.0,
+                                150.0,
+                                Text::literal(lang::get("Shaders...")),
+                                Act::Push(Page::ShaderPacks),
                             ));
                         }
                         Item::Horizon(H::GpuDrivers) => {
-                            rows.push(Row::Buttons(
-                                button(
-                                    0.0,
-                                    0.0,
-                                    310.0,
-                                    Text::literal(lang::get("GPU Drivers...")),
-                                    Act::Push(Page::GpuDrivers),
-                                ),
-                                None,
+                            group_widgets.push(button(
+                                0.0,
+                                0.0,
+                                150.0,
+                                Text::literal(lang::get("GPU Drivers...")),
+                                Act::Push(Page::GpuDrivers),
                             ));
                         }
                         Item::Horizon(H::HdrCalibrate) => {
                             let mut b = button(
                                 0.0,
                                 0.0,
-                                310.0,
+                                150.0,
                                 item.label(s, &self.output),
                                 Act::GfxHdrCalibrate,
                             );
                             if item.blocked(s, &self.output).is_some() {
                                 b = inactive(b);
                             }
-                            rows.push(Row::Buttons(b, None));
+                            group_widgets.push(b);
                         }
-                        Item::Horizon(h) => rows.push(Row::Big(Opt::Horizon(h))),
-                        Item::Display(d) => rows.push(Row::Big(Opt::Display(d))),
+                        Item::Horizon(h) => {
+                            group_widgets.push(option_widget_with(
+                                s,
+                                &self.output,
+                                Opt::Horizon(h),
+                                0.0,
+                                0.0,
+                                150.0,
+                            ));
+                        }
+                        Item::Display(d) => {
+                            group_widgets.push(option_widget_with(
+                                s,
+                                &self.output,
+                                Opt::Display(d),
+                                0.0,
+                                0.0,
+                                150.0,
+                            ));
+                        }
                         Item::Extra(e) => {
                             let mut w = self.extra_button(s, e);
-                            w.w = 310.0;
+                            w.w = 150.0;
                             if item.blocked(s, &self.output).is_some()
                                 || e.parent()
                                     .is_some_and(|p| p.switch(&s.extras) == Some(false))
                             {
                                 w = inactive(w);
                             }
-                            rows.push(Row::Buttons(w, None));
+                            group_widgets.push(w);
                         }
                     }
                 }
-                if rows.len() == before {
-                    rows.pop();
+                flush_buttons(&mut group_out, &mut group_widgets);
+                if !group_out.is_empty() {
+                    if !group_name.is_empty() && !group_name.eq_ignore_ascii_case(gfx_page.name()) {
+                        page_rows.push(Row::Heading(lang::get(group_name)));
+                    }
+                    page_rows.extend(group_out);
                 }
             }
+            if !page_rows.is_empty() {
+                rows.push(Row::SectionTitle(page_name));
+                rows.extend(page_rows);
+            }
+        }
+        if horizon_extras() {
+            rows.push(Row::SectionTitle("Extras & AI".into()));
+            let mut extra_widgets = vec![
+                button(
+                    0.0,
+                    0.0,
+                    150.0,
+                    tr("horizon.pages.open.extras"),
+                    Act::Push(Page::Extras),
+                ),
+                button(
+                    0.0,
+                    0.0,
+                    150.0,
+                    tr("horizon.pages.open.pvp"),
+                    Act::Push(Page::Pvp),
+                ),
+            ];
+            let mut no_ai = self.extra_button(s, crate::extras::Item::NoAi);
+            no_ai.w = 150.0;
+            extra_widgets.push(no_ai);
+            if !s.extras.no_ai {
+                extra_widgets.push(button(
+                    0.0,
+                    0.0,
+                    150.0,
+                    tr("horizon.pages.open.agent"),
+                    Act::Push(Page::Agent),
+                ));
+            }
+            for (page, title) in Self::horizon_setting_pages() {
+                extra_widgets.push(button(
+                    0.0,
+                    0.0,
+                    150.0,
+                    Text::literal(format!("{title}...")),
+                    Act::Push(Page::Added(page)),
+                ));
+            }
+            flush_buttons(&mut rows, &mut extra_widgets);
         }
         rows
+    }
+    /// Shader Packs screen styled like Video Settings (yellow main titles, white sub-titles,
+    /// 2 buttons per row).
+    fn shader_packs_rows(&self, s: &Settings) -> Vec<Row> {
+        use crate::shader_pack_list::Kind;
+        let mut rows = Vec::new();
+        let mut built_in = Vec::new();
+        built_in.push(button(
+            0.0,
+            0.0,
+            150.0,
+            Text::option_name_value(
+                Text::literal(lang::get("Shadow Cache")),
+                on_off(s.horizon.shadow_cache),
+            ),
+            Act::ShaderShadowCache,
+        ));
+        let picked = s
+            .shader_packs
+            .iter()
+            .find(|p| p.key == s.horizon.shader_pack);
+        if let Some((pack_key, profile)) = s.horizon.shader_choice() {
+            let scale = s.horizon.resolution_scale;
+            let limit = (crate::graphics::auto_shader_scale() * 100.0).round() as u32;
+            let limited = profile == crate::graphics::AUTO_PROFILE
+                && !crate::graphics::light_shader_pack(&pack_key)
+                && scale > limit;
+            let res_val = if limited {
+                format!("{limit}% (Auto)")
+            } else {
+                format!("{scale}%")
+            };
+            built_in.push(button(
+                0.0,
+                0.0,
+                150.0,
+                Text::option_name_value(
+                    Text::literal(lang::get("Resolution")),
+                    Text::literal(res_val),
+                ),
+                Act::ShaderResolution,
+            ));
+            let fps_val = if s.max_fps >= 260 {
+                lang::get("Off")
+            } else {
+                s.max_fps.to_string()
+            };
+            built_in.push(button(
+                0.0,
+                0.0,
+                150.0,
+                Text::option_name_value(
+                    Text::literal(lang::get("FPS Limit")),
+                    Text::literal(fps_val),
+                ),
+                Act::ShaderFpsLimit,
+            ));
+            if picked.is_some_and(|p| p.kind == Kind::Classic) {
+                let profile_val = match profile.as_str() {
+                    "" => lang::get("Pack Default"),
+                    crate::graphics::AUTO_PROFILE => lang::get("Auto"),
+                    other => other.to_owned(),
+                };
+                built_in.push(button(
+                    0.0,
+                    0.0,
+                    150.0,
+                    Text::option_name_value(
+                        Text::literal(lang::get("Profile")),
+                        Text::literal(profile_val),
+                    ),
+                    Act::ShaderPackProfile,
+                ));
+            }
+            let has_options = match picked {
+                Some(p) if p.kind == Kind::Horizon => !p.options.is_empty(),
+                Some(_) => true,
+                None => false,
+            };
+            if has_options {
+                built_in.push(button(
+                    0.0,
+                    0.0,
+                    150.0,
+                    Text::literal(lang::get("Shader Options...")),
+                    Act::Push(Page::ShaderOptions),
+                ));
+            }
+        }
+        rows.push(Row::SectionTitle(lang::get("Built-in Settings")));
+        flush_buttons(&mut rows, &mut built_in);
+
+        rows.push(Row::SectionTitle(lang::get("Installed Packs")));
+        if s.shader_packs.is_empty() {
+            rows.push(Row::Note(lang::get("No shader packs found.")));
+        } else {
+            let mut pack_buttons = Vec::new();
+            for (i, pack) in s.shader_packs.iter().enumerate() {
+                let selected = pack.key == s.horizon.shader_pack;
+                let label = if selected {
+                    Text::literal(format!("> {} <", clipped(&pack.title, 18)))
+                        .with_color(text::YELLOW)
+                } else {
+                    Text::literal(clipped(&pack.title, 22))
+                };
+                pack_buttons.push(button(0.0, 0.0, 150.0, label, Act::ShaderPackPick(i)));
+            }
+            flush_buttons(&mut rows, &mut pack_buttons);
+        }
+        rows.push(Row::Note(shader_folder_note()));
+        rows
+    }
+    /// Shader Options screen styled like Video Settings (yellow main titles, white sub-titles,
+    /// 2 buttons per row).
+    fn shader_options_rows(&self, s: &Settings) -> Vec<Row> {
+        use crate::shader_pack_list::{Kind, show_value};
+        let mut rows = Vec::new();
+        let picked = s
+            .shader_packs
+            .iter()
+            .find(|p| p.key == s.horizon.shader_pack);
+        let Some(pack) = picked else {
+            rows.push(Row::Note(lang::get("No shader pack selected.")));
+            return rows;
+        };
+        if pack.kind == Kind::Horizon {
+            rows.push(Row::SectionTitle(pack.title.clone()));
+            let count = pack.options.len().min(pack.values.len());
+            if count == 0 {
+                rows.push(Row::Note(lang::get("This pack has no options.")));
+                return rows;
+            }
+            let make_opt_btn = |idx: usize| -> Option<Widget> {
+                let o = pack.options.get(idx)?;
+                let v = pack.values.get(idx)?;
+                let val = show_value(&o.kind, *v);
+                Some(button(
+                    0.0,
+                    0.0,
+                    150.0,
+                    Text::option_name_value(
+                        Text::literal(clipped(&o.name, 14)),
+                        Text::literal(val),
+                    ),
+                    Act::ShaderOption(idx as u16),
+                ))
+            };
+            if pack.pages.is_empty() {
+                let mut btns: Vec<Widget> = (0..count).filter_map(make_opt_btn).collect();
+                btns.push(button(
+                    0.0,
+                    0.0,
+                    150.0,
+                    Text::literal(lang::get("Reset all options")),
+                    Act::ShaderReset,
+                ));
+                flush_buttons(&mut rows, &mut btns);
+            } else {
+                for page in &pack.pages {
+                    let mut btns = Vec::new();
+                    for item in &page.items {
+                        if let horizon_shader_api::PageItem::Option(o) = *item
+                            && let Some(btn) = make_opt_btn(o)
+                        {
+                            btns.push(btn);
+                        }
+                    }
+                    if !btns.is_empty() {
+                        rows.push(Row::Heading(page.name.clone()));
+                        flush_buttons(&mut rows, &mut btns);
+                    }
+                }
+                let mut reset_btn = vec![button(
+                    0.0,
+                    0.0,
+                    150.0,
+                    Text::literal(lang::get("Reset all options")),
+                    Act::ShaderReset,
+                )];
+                flush_buttons(&mut rows, &mut reset_btn);
+            }
+            return rows;
+        }
+        let Some(o) = s
+            .shader_options
+            .as_ref()
+            .filter(|o| o.pack == s.horizon.shader_pack)
+        else {
+            rows.push(Row::SectionTitle(pack.title.clone()));
+            rows.push(Row::Note(lang::get("Loading shader options...")));
+            return rows;
+        };
+        let keys: Vec<&String> = o.options.keys().collect();
+        rows.push(Row::SectionTitle(o.title().strip_legacy().plain()));
+        if !o.screen().is_empty() {
+            let sub = o.screen_label(o.screen()).strip_legacy().plain();
+            let sub = sub.strip_suffix("...").unwrap_or(&sub).to_owned();
+            rows.push(Row::Heading(sub));
+        } else {
+            rows.push(Row::Heading(lang::get("General")));
+        }
+        let mut btns = Vec::new();
+        for item in o.items() {
+            match item {
+                horizon_shaders::ScreenItem::Profile => {
+                    if !o.screens.profiles.is_empty() {
+                        btns.push(button(
+                            0.0,
+                            0.0,
+                            150.0,
+                            o.profile_label(),
+                            Act::ShaderClassicProfile,
+                        ));
+                    }
+                }
+                horizon_shaders::ScreenItem::Option(name) => {
+                    if let Some(k) = keys.iter().position(|k| *k == name) {
+                        let label =
+                            Text::option_name_value(o.option_name(name), o.value_text(name));
+                        btns.push(button(0.0, 0.0, 150.0, label, Act::ShaderOption(k as u16)));
+                    }
+                }
+                horizon_shaders::ScreenItem::Screen(sub) => {
+                    if o.screens.screen(sub).is_some() {
+                        btns.push(button(
+                            0.0,
+                            0.0,
+                            150.0,
+                            o.screen_label(sub),
+                            Act::ShaderScreen(sub.clone()),
+                        ));
+                    }
+                }
+                _ => {}
+            }
+        }
+        if o.screen().is_empty() {
+            btns.push(button(
+                0.0,
+                0.0,
+                150.0,
+                Text::literal(lang::get("Reset all options")),
+                Act::ShaderReset,
+            ));
+        }
+        flush_buttons(&mut rows, &mut btns);
+        rows
+    }
+    fn pick_shader_pack(&mut self, s: &mut Settings, i: usize, events: &mut Vec<Event>) {
+        let Some(p) = s.shader_packs.get(i) else {
+            return;
+        };
+        s.horizon.shader_pack = if s.horizon.shader_pack == p.key {
+            String::new()
+        } else {
+            p.key.clone()
+        };
+        s.horizon.shader_profile.clear();
+        self.refresh_shader_profiles(s);
+        if s.shader_options.as_ref().is_some_and(|o| o.changed) {
+            events.push(Event::ShaderOptions);
+        }
+        events.push(Event::ShaderPack);
+        events.push(Event::OpenShaderOptions);
+    }
+    fn cycle_shader_resolution(s: &mut Settings, events: &mut Vec<Event>) {
+        const STEPS: [u32; 6] = [100, 75, 50, 40, 30, 25];
+        let now = s.horizon.resolution_scale;
+        let next = STEPS.iter().position(|&v| v == now).map_or(2, |i| i + 1);
+        s.horizon.resolution_scale = STEPS[next % STEPS.len()];
+        events.push(Event::ShaderPack);
+        events.push(Event::Changed);
+    }
+    fn cycle_shader_fps_limit(s: &mut Settings, events: &mut Vec<Event>) {
+        const STEPS: [u32; 4] = [30, 40, 60, 260];
+        let next = STEPS
+            .iter()
+            .position(|&v| v == s.max_fps)
+            .map_or(0, |i| i + 1);
+        s.max_fps = STEPS[next % STEPS.len()];
+        events.push(Event::Changed);
+    }
+    fn classic_shader_profiles(s: &Settings) -> Vec<String> {
+        let dir = std::env::current_dir()
+            .unwrap_or_default()
+            .join(crate::shader_pack_list::DIR);
+        let mut profiles = vec![String::new()];
+        if cfg!(target_os = "android") {
+            profiles.insert(0, crate::graphics::AUTO_PROFILE.to_owned());
+        }
+        if let Some((pack, _)) = s.horizon.shader_choice()
+            && let Ok(pack) = horizon_shaders::Pack::open(&dir.join(pack))
+        {
+            let text = pack.read_text("shaders.properties").unwrap_or_default();
+            let macros = horizon_shaders::Macros::standard();
+            let properties = horizon_shaders::Properties::parse(&text, &macros);
+            let ranked = horizon_shaders::Values::profiles_by_cost(
+                &properties,
+                &horizon_shaders::options(&pack),
+            );
+            profiles.extend(
+                properties
+                    .entries
+                    .iter()
+                    .filter_map(|e| e.key.strip_prefix("profile."))
+                    .filter(|name| ranked.iter().any(|(n, _)| n == name))
+                    .map(str::to_owned),
+            );
+        }
+        profiles
+    }
+    fn cycle_shader_pack_profile(s: &mut Settings, events: &mut Vec<Event>) {
+        let profiles = Self::classic_shader_profiles(s);
+        let now = s.horizon.shader_choice().map(|c| c.1).unwrap_or_default();
+        let at = profiles.iter().position(|p| *p == now).unwrap_or(0);
+        if let Some(next) = profiles.get((at + 1) % profiles.len().max(1)) {
+            s.horizon.shader_profile = match next.as_str() {
+                "" => "default".into(),
+                crate::graphics::AUTO_PROFILE => String::new(),
+                next => next.to_owned(),
+            };
+        }
+        events.push(Event::ShaderPack);
+    }
+    fn cycle_shader_classic_profile(s: &mut Settings, events: &mut Vec<Event>) {
+        let pack = s.horizon.shader_pack.clone();
+        if let Some(o) = s.shader_options.as_mut().filter(|o| o.pack == pack) {
+            o.next_profile();
+            events.push(Event::Changed);
+        }
+    }
+    fn reset_shader_options(s: &mut Settings, events: &mut Vec<Event>) {
+        let pack = s.horizon.shader_pack.clone();
+        if let Some((p, _)) = s
+            .shader_packs
+            .iter()
+            .enumerate()
+            .find(|(_, p)| p.key == pack && p.kind == crate::shader_pack_list::Kind::Horizon)
+        {
+            s.shader_packs[p].reset_options();
+            events.push(Event::NativePackOptions(p));
+        } else if let Some(o) = s.shader_options.as_mut().filter(|o| o.pack == pack) {
+            o.reset();
+            events.push(Event::Changed);
+        }
+    }
+    fn press_shader_option(&self, s: &mut Settings, i: u16, back: bool, events: &mut Vec<Event>) {
+        let pack = s.horizon.shader_pack.clone();
+        if let Some((p, _)) = s
+            .shader_packs
+            .iter()
+            .enumerate()
+            .find(|(_, p)| p.key == pack && p.kind == crate::shader_pack_list::Kind::Horizon)
+        {
+            if s.shader_packs[p].step_option(usize::from(i), back, false) {
+                events.push(Event::NativePackOptions(p));
+            }
+        } else if let Some(o) = s.shader_options.as_mut().filter(|o| o.pack == pack)
+            && let Some(name) = o.options.keys().nth(usize::from(i)).cloned()
+        {
+            o.cycle(&name, back);
+            events.push(Event::Changed);
+        }
     }
     /// Horizon Extras in the standard Options list (`Page::Extras`).
     fn extras_page_rows(&self, s: &Settings) -> Vec<Row> {
@@ -5395,6 +6027,33 @@ impl OptionsUi {
     /// `shaderpacks/` beside `options.txt`), for the Shader Packs page.
     fn refresh_shader_profiles(&mut self, s: &Settings) {
         self.shader.screen.refresh_profiles(s);
+    }
+    /// A main section title of a list (`Row::SectionTitle`), bold yellow at `y`.
+    fn section_title_row(&self, out: &mut Vec<Widget>, label: Text, y: &mut f32, w: f32, top: f32) {
+        let padding = if *y + self.scroll <= top + 2.0 {
+            0.0
+        } else {
+            16.0
+        };
+        let label = label.with_style(&Style {
+            bold: Some(true),
+            underlined: Some(true),
+            ..Style::default()
+        });
+        out.push(Widget {
+            x: 0.0,
+            y: *y + 2.0 + padding + 4.0,
+            w,
+            h: 9.0,
+            kind: WKind::Text {
+                text: label,
+                color: rgba(255, 255, 85, 255),
+                centered: true,
+            },
+            list: false,
+            row: 0,
+        });
+        *y += padding + 18.0;
     }
     /// A section heading of a list (`Row::Header`, `Row::Heading`), at `y`.
     fn heading_row(&self, out: &mut Vec<Widget>, label: Text, y: &mut f32, w: f32, top: f32) {
@@ -5711,9 +6370,6 @@ impl OptionsUi {
                 crate::pack_screen::Action::BrowsePick(i) => {
                     events.push(Event::DownloadPack(i));
                 }
-                crate::pack_screen::Action::Catalog => {
-                    events.push(Event::OpenCatalog(CatalogShelf::ResourcePacks));
-                }
                 crate::pack_screen::Action::Options(id) => self.open_pack_options(&id),
                 crate::pack_screen::Action::None => {}
             }
@@ -5730,7 +6386,12 @@ impl OptionsUi {
         if !drag
             && matches!(
                 self.page(),
-                Page::Video | Page::Controls | Page::KeyBinds | Page::ModBrowser
+                Page::Video
+                    | Page::Controls
+                    | Page::KeyBinds
+                    | Page::ModBrowser
+                    | Page::ShaderPacks
+                    | Page::ShaderOptions
             )
         {
             let search = &mut self.settings_search;
@@ -5875,6 +6536,14 @@ impl OptionsUi {
                                 s.shader_options = None;
                                 events.push(Event::OpenShaderOptions);
                             }
+                            if *p == Page::ShaderOptions
+                                && s.shader_options
+                                    .as_ref()
+                                    .is_none_or(|o| o.pack != s.horizon.shader_pack)
+                            {
+                                s.shader_options = None;
+                                events.push(Event::OpenShaderOptions);
+                            }
                             if *p == Page::Mods || *p == Page::NativeGame {
                                 events.push(Event::ListMods);
                             }
@@ -5973,7 +6642,29 @@ impl OptionsUi {
                             }
                         }
                         Act::NativeGame(act) => events.push(Event::NativeGame(*act)),
-                        Act::OpenCatalog(shelf) => events.push(Event::OpenCatalog(*shelf)),
+                        Act::ShaderOpenFolder => events.push(Event::OpenShaderPackFolder),
+                        Act::ShaderPackPick(i) => self.pick_shader_pack(s, *i, &mut events),
+                        Act::ShaderShadowCache => {
+                            s.horizon.shadow_cache = !s.horizon.shadow_cache;
+                            events.push(Event::Changed);
+                        }
+                        Act::ShaderResolution => Self::cycle_shader_resolution(s, &mut events),
+                        Act::ShaderFpsLimit => Self::cycle_shader_fps_limit(s, &mut events),
+                        Act::ShaderPackProfile => Self::cycle_shader_pack_profile(s, &mut events),
+                        Act::ShaderClassicProfile => {
+                            Self::cycle_shader_classic_profile(s, &mut events)
+                        }
+                        Act::ShaderReset => Self::reset_shader_options(s, &mut events),
+                        Act::ShaderOption(i) => {
+                            self.press_shader_option(s, *i, self.shift, &mut events)
+                        }
+                        Act::ShaderScreen(sub) => {
+                            let pack = s.horizon.shader_pack.clone();
+                            if let Some(o) = s.shader_options.as_mut().filter(|o| o.pack == pack) {
+                                o.path.push(sub.clone());
+                                self.scroll = 0.0;
+                            }
+                        }
                         Act::ModProject(i) => {
                             if let Some(listing) = self.mod_browser.listings.get(*i) {
                                 self.mod_project = listing.id.clone();
@@ -6086,6 +6777,13 @@ impl OptionsUi {
                             events.push(Event::Changed);
                         }
                         Act::TouchLayout => events.push(Event::TouchLayout),
+                        Act::TouchPresets => events.push(Event::TouchPresets),
+                        Act::TouchResetVisibility => events.push(Event::TouchResetVisibility),
+                        Act::TouchTriggerKey(key) => events.push(Event::TouchTriggerKey(*key)),
+                        Act::OpenTouchKeyboard => events.push(Event::OpenTouchKeyboard),
+                        Act::OpenTouchCustomInput => events.push(Event::OpenTouchCustomInput),
+                        Act::OpenTouchLogs => events.push(Event::OpenTouchLogs),
+                        Act::ForceKill => events.push(Event::ForceKill),
                         Act::BedrockInventory => s.bedrock_inventory = !s.bedrock_inventory,
                         Act::HudEditor => events.push(Event::HudEditor),
                         Act::AccessibilityHelp => events.push(Event::AccessibilityHelp),
@@ -6493,8 +7191,6 @@ impl OptionsUi {
                 self.pack_screen = Some(screen);
             }
         }
-        // Here, not when it's made: the menu's screen goes on as the game's (`offer_catalog`).
-        let catalog = self.catalog_buttons && self.data_pack_dir.is_none();
         // The cards of packs with Polytone options carry their button (data packs have none).
         let with_options = if self.data_pack_dir.is_none() {
             self.pack_configs
@@ -6506,7 +7202,6 @@ impl OptionsUi {
             Default::default()
         };
         let screen = self.pack_screen.as_mut().expect("made above");
-        screen.catalog = catalog;
         screen.with_options = with_options;
         screen
     }
@@ -7274,6 +7969,15 @@ impl OptionsUi {
                             if p == Page::ShaderPacks {
                                 // The pack list, and the picked pack's own settings with it.
                                 events.push(Event::ListShaderPacks);
+                                self.refresh_shader_profiles(s);
+                                s.shader_options = None;
+                                events.push(Event::OpenShaderOptions);
+                            }
+                            if p == Page::ShaderOptions
+                                && s.shader_options
+                                    .as_ref()
+                                    .is_none_or(|o| o.pack != s.horizon.shader_pack)
+                            {
                                 s.shader_options = None;
                                 events.push(Event::OpenShaderOptions);
                             }
@@ -7380,7 +8084,29 @@ impl OptionsUi {
                             }
                         }
                         Act::NativeGame(act) => events.push(Event::NativeGame(act)),
-                        Act::OpenCatalog(shelf) => events.push(Event::OpenCatalog(shelf)),
+                        Act::ShaderOpenFolder => events.push(Event::OpenShaderPackFolder),
+                        Act::ShaderPackPick(i) => self.pick_shader_pack(s, i, &mut events),
+                        Act::ShaderShadowCache => {
+                            s.horizon.shadow_cache = !s.horizon.shadow_cache;
+                            events.push(Event::Changed);
+                        }
+                        Act::ShaderResolution => Self::cycle_shader_resolution(s, &mut events),
+                        Act::ShaderFpsLimit => Self::cycle_shader_fps_limit(s, &mut events),
+                        Act::ShaderPackProfile => Self::cycle_shader_pack_profile(s, &mut events),
+                        Act::ShaderClassicProfile => {
+                            Self::cycle_shader_classic_profile(s, &mut events)
+                        }
+                        Act::ShaderReset => Self::reset_shader_options(s, &mut events),
+                        Act::ShaderOption(i) => {
+                            self.press_shader_option(s, i, shift, &mut events)
+                        }
+                        Act::ShaderScreen(sub) => {
+                            let pack = s.horizon.shader_pack.clone();
+                            if let Some(o) = s.shader_options.as_mut().filter(|o| o.pack == pack) {
+                                o.path.push(sub);
+                                self.scroll = 0.0;
+                            }
+                        }
                         Act::ModProject(i) => {
                             if let Some(listing) = self.mod_browser.listings.get(i) {
                                 self.mod_project = listing.id.clone();
@@ -7440,6 +8166,13 @@ impl OptionsUi {
                         | Act::CanvasPlate
                         | Act::CanvasImport(_)
                         | Act::TouchLayout
+                        | Act::TouchPresets
+                        | Act::TouchResetVisibility
+                        | Act::TouchTriggerKey(_)
+                        | Act::OpenTouchKeyboard
+                        | Act::OpenTouchCustomInput
+                        | Act::OpenTouchLogs
+                        | Act::ForceKill
                         | Act::BedrockInventory
                         | Act::SkinModel
                         | Act::PickSkin
@@ -8066,9 +8799,20 @@ mod tests {
         ui.open(false);
         ui.push(Page::ShaderPacks);
         let size = (854.0, 480.0);
-        let (x, y) = ui
-            .shader
-            .point_at(&s, size, crate::shader_ui::Item::Pack(1));
+        let (widgets, ..) = ui.layout(&s, size.0, size.1);
+        let pack_btn = widgets
+            .iter()
+            .find(|w| {
+                matches!(
+                    w.kind,
+                    WKind::Button {
+                        act: Act::ShaderPackPick(1),
+                        ..
+                    }
+                )
+            })
+            .expect("B.zip pack button");
+        let (x, y) = (pack_btn.x + pack_btn.w / 2.0, pack_btn.y + pack_btn.h / 2.0);
         let events = ui.click(&mut s, &atlas(), x, y, size, [1708, 960], false, false);
         assert!(matches!(
             events[..],
@@ -10887,20 +11631,25 @@ mod tests {
                 })
                 .collect()
         };
-        // Options main merges Extras, PvP & HUD, No AI, and Agent alongside standard entries,
-        // without Mods or a separate Horizon Settings page.
+        // Options main no longer carries Extras, PvP & HUD, No AI, or AI Agent; they live in
+        // Video Settings.
         let main = pushes(&mut ui);
         assert!(main.contains(&Page::Video));
-        assert!(main.contains(&Page::Extras));
-        assert!(main.contains(&Page::Pvp));
-        assert!(main.contains(&Page::Agent));
+        assert!(!main.contains(&Page::Extras));
+        assert!(!main.contains(&Page::Pvp));
+        assert!(!main.contains(&Page::Agent));
         assert!(main.contains(&Page::Credits));
         if ON_A_PHONE {
             assert!(main.contains(&Page::Diagnostics));
         }
         assert!(!main.contains(&Page::NativeGame));
         assert!(!main.contains(&Page::Mods));
-        // No AI lives on Options main and hides the AI Agent page.
+        // Video Settings carries Extras, PvP & HUD, No AI, and (when AI is on) AI Agent.
+        ui.push(Page::Video);
+        let video = pushes(&mut ui);
+        assert!(video.contains(&Page::Extras));
+        assert!(video.contains(&Page::Pvp));
+        assert!(video.contains(&Page::Agent));
         let (widgets, _, _, _) = ui.layout(&s, 427.0, 240.0);
         assert!(widgets.iter().any(|w| matches!(
             &w.kind,
@@ -12207,136 +12956,6 @@ mod tests {
             fixed: false,
             hidden: false,
         }
-    }
-
-    /// Starling's Mods page has it in its footer; the shader packs page, upstream's settings shell,
-    /// as a row under Open Folder (`shader_ui::Item::Catalog`).
-    #[test]
-    fn the_mods_page_opens_the_catalog_on_its_own_shelf() {
-        let atlas = atlas();
-        let mut s = Settings::default();
-        for size in PHONE_GUI {
-            for (page, shelf) in [(Page::NativeGame, CatalogShelf::Mods)] {
-                let mut ui = OptionsUi {
-                    catalog_buttons: true,
-                    ..OptionsUi::default()
-                };
-                ui.show(page);
-                let (widgets, ..) = ui.layout(&s, size.0, size.1);
-                let footer: Vec<&Widget> = widgets
-                    .iter()
-                    .filter(|w| !w.list && matches!(w.kind, WKind::Button { .. }))
-                    .collect();
-                assert_eq!(footer.len(), 3, "{page:?} at {size:?}");
-                let catalog = footer
-                    .iter()
-                    .find(|w| {
-                        matches!(&w.kind, WKind::Button { act: Act::OpenCatalog(on), .. } if *on == shelf)
-                    })
-                    .expect("Catalog button");
-                // On the screen, on the footer's row, and clear of its two buttons.
-                assert!(catalog.x >= 0.0, "{page:?} at {size:?}");
-                for other in &footer {
-                    assert_eq!(other.y, size.1 - 27.0);
-                    if std::ptr::eq(*other, *catalog) {
-                        continue;
-                    }
-                    // Open Folder is left of it and Done right of it, with room between.
-                    let clear = if other.x < catalog.x {
-                        other.x + other.w < catalog.x
-                    } else {
-                        catalog.x + catalog.w < other.x
-                    };
-                    assert!(
-                        clear,
-                        "{page:?} at {size:?}: Catalog runs into the button at {}",
-                        other.x
-                    );
-                    if other.x < catalog.x {
-                        // Together they fill the 150 Open Folder had.
-                        assert_eq!(catalog.x + catalog.w - other.x, 150.0);
-                    }
-                }
-                let (x, y) = (catalog.x + catalog.w / 2.0, catalog.y + catalog.h / 2.0);
-                let events = ui.click(&mut s, &atlas, x, y, size, [854, 480], false, false);
-                assert_eq!(events, vec![Event::ButtonClick, Event::OpenCatalog(shelf)]);
-            }
-        }
-    }
-
-    #[test]
-    fn the_resource_packs_page_opens_the_catalog_on_its_shelf() {
-        let atlas = atlas();
-        let mut s = Settings::default();
-        let size = (800.0, 360.0);
-        let mut ui = OptionsUi {
-            catalog_buttons: true,
-            ..OptionsUi::default()
-        };
-        ui.show(Page::Packs);
-        // The right half of Open Folder's slot: the footer starts at (800 - 308) / 2.
-        let events = ui.click(&mut s, &atlas, 330.0, 344.0, size, [854, 480], false, false);
-        assert_eq!(
-            events,
-            vec![
-                Event::ButtonClick,
-                Event::OpenCatalog(CatalogShelf::ResourcePacks)
-            ]
-        );
-        assert_eq!(ui.page(), Page::Packs);
-    }
-
-    #[test]
-    fn without_the_offer_no_page_has_a_catalog_button() {
-        let atlas = atlas();
-        let mut s = Settings::default();
-        let size = (800.0, 360.0);
-        let mut ui = OptionsUi::default();
-        for page in [Page::Mods, Page::ShaderPacks] {
-            ui.show(page);
-            let (widgets, ..) = ui.layout(&s, size.0, size.1);
-            assert!(!widgets.iter().any(|w| matches!(
-                w.kind,
-                WKind::Button {
-                    act: Act::OpenCatalog(_),
-                    ..
-                }
-            )));
-        }
-        ui.show(Page::Packs);
-        // Left of the footer, where the button used to be.
-        let events = ui.click(&mut s, &atlas, 200.0, 344.0, size, [854, 480], false, false);
-        assert_eq!(events, Vec::new());
-    }
-
-    #[test]
-    fn only_a_phone_takes_the_offer_of_the_catalog() {
-        let mut ui = OptionsUi::default();
-        ui.offer_catalog();
-        assert_eq!(ui.catalog_buttons, cfg!(target_os = "android"));
-    }
-
-    #[test]
-    fn create_worlds_data_packs_have_no_catalog_button() {
-        let atlas = atlas();
-        let mut s = Settings::default();
-        let dir = std::env::temp_dir().join(format!("horizon-catalog-{}", std::process::id()));
-        let mut ui = OptionsUi {
-            catalog_buttons: true,
-            ..OptionsUi::default()
-        };
-        ui.open_data_packs(dir.clone(), Vec::new(), dir, Vec::new());
-        let events = ui.click(
-            &mut s,
-            &atlas,
-            192.0,
-            344.0,
-            (800.0, 360.0),
-            [854, 480],
-            false,
-            false,
-        );
-        assert_eq!(events, Vec::new());
     }
 
     /// The catalog installs with Options open: from the Mods page there was no reading the folder

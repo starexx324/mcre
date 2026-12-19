@@ -51,19 +51,9 @@ fn phone_drop_info(data: bool, folder: Option<&std::path::Path>) -> String {
         format!("Put packs in {shown}/minecraft/resourcepacks")
     }
 }
-/// The footer's first button is 150 wide. With a Catalog button the two share that width, a gap
-/// between: each is this wide.
-const HALF_BUTTON: f32 = 73.0;
-/// Open Folder's label when it shares the slot with Catalog: the longer ones ("Open Pack Folder")
-/// don't fit half a button, and a label that doesn't fit scrolls.
-pub(crate) const SHORT_OPEN_FOLDER: &str = "Open Folder";
-/// The footer's first slot, at `x`: Open Folder's width and, when the page has a Catalog button,
-/// its x and width. Open Folder keeps the left half and Catalog takes the right.
-pub(crate) fn open_folder_slot(x: f32, catalog: bool) -> (f32, Option<(f32, f32)>) {
-    if !catalog {
-        return (150.0, None);
-    }
-    (HALF_BUTTON, Some((x + 150.0 - HALF_BUTTON, HALF_BUTTON)))
+/// The footer's first button is 150 wide.
+pub(crate) fn open_folder_slot(_x: f32, _catalog: bool) -> (f32, Option<(f32, f32)>) {
+    (150.0, None)
 }
 impl Compat {
     fn key(self) -> &'static str {
@@ -412,8 +402,6 @@ pub enum Action {
     /// Horizon's own: a Modrinth hit the player picked, to download into the
     /// packs folder. The screen does not know where that is.
     BrowsePick(usize),
-    /// The Catalog button (Android).
-    Catalog,
 }
 
 /// The pack screen and its state.
@@ -459,8 +447,6 @@ pub struct PackScreen {
     browser_focus: bool,
     /// Data packs and world mods (Create New World's) rather than resource packs.
     pub data: bool,
-    /// A Catalog button beside the footer's two (`OptionsUi::offer_catalog`).
-    pub catalog: bool,
     /// Which atlas slot holds which icon, kept from one frame to the next
     /// ([`PackScreen::bind_icons`]).
     icon_slots: std::cell::RefCell<IconSlots>,
@@ -606,7 +592,6 @@ impl PackScreen {
             icon_slots: Default::default(),
             changed: false,
             data: false,
-            catalog: false,
         };
         s.reposition(m);
         s.populate(None);
@@ -651,24 +636,9 @@ impl PackScreen {
         let y = self.height - 33 + (0.5f32 * 13.0).round() as i32;
         [(x, y), (x + 158, y)]
     }
-    /// A footer button's width: Open Folder shares its slot with Catalog when there is one.
-    fn footer_w(&self, i: usize) -> i32 {
-        match i {
-            0 => open_folder_slot(0.0, self.catalog).0 as i32,
-            _ => 150,
-        }
-    }
-    /// The Catalog button, if it has one: x, y and width.
-    fn catalog_button(&self) -> Option<(i32, i32, i32)> {
-        let (footer_x, y) = self.footer()[0];
-        let (x, width) = open_folder_slot(footer_x as f32, self.catalog).1?;
-        Some((x as i32, y, width as i32))
-    }
-    /// Whether `(x, y)` is on the Catalog button.
-    fn on_catalog(&self, x: f64, y: f64) -> bool {
-        self.catalog_button().is_some_and(|(bx, by, width)| {
-            x >= bx as f64 && y >= by as f64 && x < (bx + width) as f64 && y < (by + 20) as f64
-        })
+    /// A footer button's width.
+    fn footer_w(&self, _i: usize) -> i32 {
+        150
     }
     /// `repositionElements`.
     fn reposition(&mut self, m: &Measure) {
@@ -794,15 +764,14 @@ impl PackScreen {
         } else {
             self.footer()
         };
-        (self.confirm.is_none() && self.on_catalog(x, y))
-            || buttons.into_iter().enumerate().any(|(i, (bx, by))| {
-                let w = if self.confirm.is_none() {
-                    self.footer_w(i)
-                } else {
-                    150
-                };
-                x >= bx as f64 && y >= by as f64 && x < (bx + w) as f64 && y < (by + 20) as f64
-            })
+        buttons.into_iter().enumerate().any(|(i, (bx, by))| {
+            let w = if self.confirm.is_none() {
+                self.footer_w(i)
+            } else {
+                150
+            };
+            x >= bx as f64 && y >= by as f64 && x < (bx + w) as f64 && y < (by + 20) as f64
+        })
     }
     /// A left click (`Screen.mouseClicked`).
     pub fn click(&mut self, m: &Measure, x: f64, y: f64) -> Action {
@@ -881,9 +850,6 @@ impl PackScreen {
                     Action::Done
                 };
             }
-        }
-        if self.on_catalog(x, y) {
-            return Action::Catalog;
         }
         Action::None
     }
@@ -1270,29 +1236,9 @@ impl PackScreen {
         for side in 0..2 {
             self.draw_list(&mut out, m, side, mouse);
         }
-        let open_folder = if self.catalog {
-            tr(SHORT_OPEN_FOLDER)
-        } else {
-            tr("pack.openFolder")
-        };
+        let open_folder = tr("pack.openFolder");
         self.draw_footer(&mut out, m, mouse, now_ms, [&open_folder, &tr("gui.done")]);
         self.draw_browser(&mut out, m, mouse, now_ms);
-        if let Some((x, y, width)) = self.catalog_button() {
-            let hover = d::inside(mouse, x, y, width, 20);
-            crate::widgets::widget_cursor(hover, true);
-            d::button(
-                &mut out,
-                m,
-                &tr("Catalog"),
-                x,
-                y,
-                width,
-                20,
-                true,
-                hover,
-                now_ms,
-            );
-        }
         out
     }
     /// The Add button and the screen it opens. `None` leaves the click to
@@ -2383,106 +2329,6 @@ mod catalog_button_tests {
             Path::new("/nonexistent/horizon-test-assets").to_path_buf(),
         ))
         .unwrap()
-    }
-
-    #[test]
-    fn it_takes_the_right_half_of_open_folders_slot_at_a_phones_gui_sizes() {
-        let atlas = atlas();
-        let m = Measure(&atlas.font);
-        for (w, h) in [(427, 240), (533, 240), (600, 270), (800, 360), (1200, 540)] {
-            let packs = Vec::new();
-            let mut screen = PackScreen::new(&m, tr("resourcePack.title"), w, h, false, packs, &[]);
-            screen.catalog = true;
-            let (x, y, width) = screen.catalog_button().expect("room for it");
-            let [(footer_x, footer_y), (done_x, _)] = screen.footer();
-            assert_eq!(y, footer_y, "on the footer's row at {w}x{h}");
-            assert!(
-                x >= footer_x + screen.footer_w(0),
-                "clear of Open Pack Folder at {w}x{h}"
-            );
-            assert!(x + width <= footer_x + 150, "inside the slot at {w}x{h}");
-            assert!(x + width < done_x, "clear of Done at {w}x{h}");
-            assert!(y >= screen.lists[0].bottom(), "below the lists at {w}x{h}");
-            assert!(screen.button_at(&m, x as f64 + 1.0, y as f64 + 1.0));
-            assert_eq!(
-                screen.click(&m, x as f64 + 1.0, y as f64 + 1.0),
-                Action::Catalog
-            );
-        }
-    }
-
-    #[test]
-    fn the_labels_fit_half_a_button() {
-        let atlas = atlas();
-        let m = Measure(&atlas.font);
-        for label in [SHORT_OPEN_FOLDER, "Catalog"] {
-            assert!(m.width(&tr(label)) <= HALF_BUTTON as i32 - 4, "{label}");
-        }
-    }
-
-    #[test]
-    fn the_slot_splits_in_two_halves_with_a_gap_and_keeps_its_width() {
-        assert_eq!(open_folder_slot(100.0, false), (150.0, None));
-        let (open, catalog) = open_folder_slot(100.0, true);
-        let (x, width) = catalog.unwrap();
-        assert_eq!((open, width), (73.0, 73.0));
-        assert_eq!(x, 177.0);
-        // The same 150 from the left of Open Folder to the right of Catalog.
-        assert_eq!(x + width, 100.0 + 150.0);
-        assert!(x - (100.0 + open) > 0.0);
-    }
-
-    #[test]
-    fn a_screen_without_it_draws_nothing_there_and_a_click_there_is_nothing() {
-        let atlas = atlas();
-        let m = Measure(&atlas.font);
-        let packs = Vec::new();
-        let mut screen = PackScreen::new(&m, tr("resourcePack.title"), 800, 360, false, packs, &[]);
-        let (x, y) = (screen.footer()[0].0 + 77, screen.footer()[0].1);
-        let drawn_at = |screen: &PackScreen| {
-            screen
-                .draw(&m, (0, 0), 0, 0)
-                .iter()
-                .any(|d| matches!(d, Draw::Sprite { x: dx, y: dy, .. } if (*dx, *dy) == (x, y)))
-        };
-        assert!(!drawn_at(&screen));
-        // Open Folder keeps its whole button.
-        assert_eq!(
-            screen.click(&m, x as f64 + 1.0, y as f64 + 1.0),
-            Action::OpenFolder
-        );
-        screen.catalog = true;
-        assert!(drawn_at(&screen));
-        assert_eq!(
-            screen.click(&m, x as f64 + 1.0, y as f64 + 1.0),
-            Action::Catalog
-        );
-        // Open Folder's half still opens the folder.
-        let (fx, fy) = screen.footer()[0];
-        assert_eq!(
-            screen.click(&m, fx as f64 + 1.0, fy as f64 + 1.0),
-            Action::OpenFolder
-        );
-    }
-
-    #[test]
-    fn a_confirmation_over_the_screen_hides_it() {
-        let atlas = atlas();
-        let m = Measure(&atlas.font);
-        let packs = Vec::new();
-        let mut screen = PackScreen::new(&m, tr("resourcePack.title"), 800, 360, false, packs, &[]);
-        screen.catalog = true;
-        screen.confirm = Some(Confirm {
-            action: ConfirmAction::Select("incompatible".into()),
-            title: Text::literal("Confirm"),
-            message: Text::literal("Use this pack?"),
-        });
-        let (x, y, _) = screen.catalog_button().unwrap();
-        assert!(!screen.button_at(&m, x as f64 + 1.0, y as f64 + 1.0));
-        assert_eq!(
-            screen.click(&m, x as f64 + 1.0, y as f64 + 1.0),
-            Action::None
-        );
     }
 
     #[test]

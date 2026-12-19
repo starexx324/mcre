@@ -23,17 +23,6 @@ pub(super) const CONTROL_HELP: &[&str] = &[
     "graphics-set KEY VALUE         set a Horizon graphics setting (resolutionScale 25..200, presentMode, workers...), apply and save it",
 ];
 
-/// The catalog's shelf for a page's Catalog button.
-#[cfg(target_os = "android")]
-fn catalog_shelf(shelf: horizon_client::options_ui::CatalogShelf) -> starling_catalog::Shelf {
-    use horizon_client::options_ui::CatalogShelf;
-    match shelf {
-        CatalogShelf::Mods => starling_catalog::Shelf::Mods,
-        CatalogShelf::ResourcePacks => starling_catalog::Shelf::ResourcePacks,
-        CatalogShelf::ShaderPacks => starling_catalog::Shelf::ShaderPacks,
-    }
-}
-
 /// Starling: on a phone a menu over the world (pause, inventory, ...) draws at most 60 frames a
 /// second. A paused game's menu draws its kept backdrop (`menu_blur_cache`) so cheaply that it
 /// ran at 300+ FPS, warming the phone for nothing. A computer keeps its limit.
@@ -232,7 +221,6 @@ impl Game<'_> {
         ui.profile_name = horizon_client::accounts::player_name();
         ui.profile_key = horizon_client::accounts::player_key();
         ui.skin_cloud = horizon_client::accounts::skin_cloud();
-        ui.offer_catalog();
         ui.open_at(!from_title && self.title.is_none(), page);
         ui.minecart_improvements = minecart_improvements;
         ui.languages = lang::available(&[&self.pack.source]);
@@ -605,10 +593,6 @@ impl Game<'_> {
                         browser.download(i, &dir, horizon_core::VANILLA_VERSION);
                     }
                 }
-                #[cfg(target_os = "android")]
-                Event::OpenCatalog(shelf) => self.open_catalog_on(catalog_shelf(shelf)),
-                #[cfg(not(target_os = "android"))]
-                Event::OpenCatalog(_) => {}
                 Event::DataPacks(ids) => {
                     let resources = self.vanilla_root();
                     if let Some(title) = &mut self.title {
@@ -623,6 +607,64 @@ impl Game<'_> {
                     self.screen = Screen::Playing;
                     self.dragging = false;
                     self.open_touch_editor();
+                }
+                Event::TouchPresets => {
+                    #[cfg(target_os = "android")]
+                    {
+                        self.settings.save(&Self::options_path());
+                        self.screen = Screen::Playing;
+                        self.dragging = false;
+                        self.open_touch_presets();
+                    }
+                }
+                Event::TouchResetVisibility => {
+                    #[cfg(target_os = "android")]
+                    {
+                        self.settings.touch.apply_visibility_preset_all();
+                        let _ = self.settings.touch.save();
+                        self.mobile_options_apply(true);
+                    }
+                }
+                Event::TouchTriggerKey(key) => {
+                    #[cfg(target_os = "android")]
+                    {
+                        use horizon_client::debug_keys::KeyAction;
+                        self.screen = Screen::Playing;
+                        self.dragging = false;
+                        if !self.debug_key(key, KeyAction::Press) {
+                            let _ = self.key_pressed(key, key);
+                        }
+                        self.debug_key(key, KeyAction::Release);
+                        if matches!(key, KeyCode::KeyT | KeyCode::Slash)
+                            && self.screen == Screen::Chat
+                        {
+                            self.android_show_keyboard();
+                        }
+                    }
+                    #[cfg(not(target_os = "android"))]
+                    let _ = key;
+                }
+                Event::OpenTouchKeyboard => {
+                    #[cfg(target_os = "android")]
+                    self.android_show_keyboard();
+                }
+                Event::OpenTouchCustomInput => {
+                    #[cfg(target_os = "android")]
+                    {
+                        self.settings.save(&Self::options_path());
+                        self.screen = Screen::Playing;
+                        self.dragging = false;
+                        self.open_touch_custom_input();
+                    }
+                }
+                Event::OpenTouchLogs => {
+                    #[cfg(target_os = "android")]
+                    self.open_touch_logs();
+                }
+                Event::ForceKill => {
+                    #[cfg(target_os = "android")]
+                    let _ = self.mobile.controls.settings.save();
+                    std::process::exit(0);
                 }
                 // The Mods screen's links go through ConfirmLinkScreen, back to the options.
                 Event::OpenLink(url) => self.confirm_untrusted_link(&url, Screen::Options),

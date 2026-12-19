@@ -178,10 +178,36 @@ impl Game<'_> {
     /// reading the default one back, ~50 ms a time on a POCO F6 Pro: the touch events that queued
     /// behind each write kept the game frozen for as long as a finger moved any slider, 0.1 to 3.5 s.
     pub(in crate::game) fn mobile_options_apply(&mut self, save: bool) {
-        if self.mobile.controls.settings != self.settings.touch {
+        let prev_style = self.mobile.controls.settings.control_style;
+        let new_style = self.settings.touch.control_style;
+        if prev_style != new_style {
+            self.android_release_touch_keys(true);
+            self.mobile.ui.classic_in_game_mouse = false;
+            self.mobile.controls.clear();
+            let home = horizon_client::logging::game_home();
+            self.mobile
+                .controls
+                .settings
+                .switch_control_system(&home, new_style);
+            self.settings.touch = self.mobile.controls.settings.clone();
+            self.mobile.ui.refresh_presets_cache(new_style);
+            self.mobile.touch_unsaved = true;
+            self.android_sync_pointer();
+        } else if self.mobile.controls.settings != self.settings.touch {
             self.mobile.controls.settings = self.settings.touch.clone();
             self.mobile.touch_unsaved = true;
         }
+        self.mobile.ui.classic_mode = self.mobile.controls.settings.control_style
+            == horizon_client::android_controls::ControlStyle::Classic;
+        let opacity = self.mobile.controls.settings.global_opacity.clamp(0.0, 1.0);
+        self.mobile.controls.hud_opacity_scale = opacity;
+        horizon_client::android_controls::set_current_hud_opacity_scale(opacity);
+        let disable_anim = self.mobile.controls.settings.disable_game_animations;
+        horizon_client::android_control_theme::motion::set_game_animations_disabled(disable_anim);
+        if let Some(r) = self.renderer.as_mut() {
+            r.animated_textures = self.settings.horizon.animated_textures && !disable_anim;
+        }
+        self.mobile.ui.pause_in_background = self.settings.file.bool("pauseOnLostFocus");
         self.mobile.ui.menu_direct_pointer = self.settings.touch.virtual_mouse_hidden;
         self.input_used(self.input_mode);
         if save
@@ -189,6 +215,29 @@ impl Game<'_> {
             && let Err(e) = self.mobile.controls.settings.save()
         {
             log::warn!("Controls settings: {e}");
+        }
+    }
+    pub(in crate::game) fn open_touch_presets(&mut self) {
+        self.mobile_init();
+        let style = self.mobile.controls.settings.control_style;
+        self.mobile.ui.refresh_presets_cache(style);
+        self.mobile.ui.floating_menu = true;
+        self.mobile.ui.hub_tab = 1;
+        self.mobile.ui.presets_modal_open = true;
+        self.android_sync_pointer();
+    }
+    pub(in crate::game) fn open_touch_custom_input(&mut self) {
+        self.mobile_init();
+        self.mobile.ui.floating_menu = true;
+        self.mobile.ui.custom_input_picker =
+            horizon_client::android_controls::PickerStep::AskInputType { event_slot: 0 };
+        self.android_sync_pointer();
+    }
+    pub(in crate::game) fn open_touch_logs(&mut self) {
+        if !mobile_platform::open_documents("reports") {
+            self.system_message(horizon_client::text::Text::literal(
+                "Could not open Reports. Logs are in the game folder's diagnostic/logs/ directory.",
+            ));
         }
     }
     pub(in crate::game) fn mobile_options_open(&mut self) {
@@ -680,7 +729,7 @@ impl Game<'_> {
         }
         true
     }
-    fn android_show_keyboard(&mut self) {
+    pub(in crate::game) fn android_show_keyboard(&mut self) {
         if let Some(lbl) = self
             .mobile
             .controls

@@ -20,7 +20,6 @@ impl OptionsUi {
             Page::ControllerRadial => Some(&self.radial),
             Page::ControllerRadialPick => Some(&self.radial_pick),
             page if Self::controller_page(page).is_some() => Some(&self.controller),
-            page if Self::shader_page(page).is_some() => Some(&self.shader),
             Page::PackOptions => Some(&self.pack_options),
             _ => None,
         }
@@ -30,7 +29,6 @@ impl OptionsUi {
             Page::ControllerRadial => Some(&mut self.radial),
             Page::ControllerRadialPick => Some(&mut self.radial_pick),
             page if Self::controller_page(page).is_some() => Some(&mut self.controller),
-            page if Self::shader_page(page).is_some() => Some(&mut self.shader),
             Page::PackOptions => Some(&mut self.pack_options),
             _ => None,
         }
@@ -164,6 +162,7 @@ impl OptionsUi {
         events
     }
     /// Where the shader screen opens for `page`, if it is one of its pages.
+    #[allow(dead_code)]
     pub(super) fn shader_page(page: Page) -> Option<crate::shader_ui::Tab> {
         match page {
             Page::ShaderPacks => Some(crate::shader_ui::Tab::Packs),

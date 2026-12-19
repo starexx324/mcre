@@ -1020,6 +1020,17 @@ public class StarlingActivity extends NativeActivity {
                 activeAlertId = id;
                 try {
                     dialog.show();
+                    int redButton = 0xFFF0323E;
+                    for (int which : new int[] {
+                        DialogInterface.BUTTON_POSITIVE,
+                        DialogInterface.BUTTON_NEUTRAL,
+                        DialogInterface.BUTTON_NEGATIVE
+                    }) {
+                        android.widget.Button btn = dialog.getButton(which);
+                        if (btn != null) {
+                            btn.setTextColor(redButton);
+                        }
+                    }
                 } catch (RuntimeException e) {
                     activeAlert = null;
                     activeAlertId = 0;

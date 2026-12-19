@@ -112,8 +112,6 @@ rustix = { version = "1", default-features = false, features = ["std", "time", "
 # file manager, the file picker, the clipboard (cpal's version of jni).
 winit = { version = "0.30.13", features = ["android-native-activity"] }
 jni = "0.21.1"
-# The mods, resource packs and shader packs catalog (game/mod_catalog.rs).
-starling-catalog = { path = "../starling-catalog" }
 # Horizon Android's launcher (ha_launcher/): the accounts it lists and signs in, the links it
 # checks, and the skins it reads and draws in the wardrobe.
 starling-account = { path = "../starling-account" }

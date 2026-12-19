@@ -118,7 +118,12 @@ impl OptionsUi {
         let cx = (w / 2.0).floor();
         if matches!(
             page,
-            Page::Video | Page::Controls | Page::KeyBinds | Page::ModBrowser
+            Page::Video
+                | Page::Controls
+                | Page::KeyBinds
+                | Page::ModBrowser
+                | Page::ShaderPacks
+                | Page::ShaderOptions
         ) {
             self.settings_search.x = cx - 100.0;
             self.settings_search.y = 17.0;
@@ -141,14 +146,6 @@ impl OptionsUi {
                     list: false,
                     row: 0,
                 });
-                out.push(option_widget(s, Opt::Fov, cx - 154.0, 29.0, 150.0));
-                out.push(button(
-                    cx + 4.0,
-                    29.0,
-                    150.0,
-                    tr("options.online"),
-                    Act::Push(Page::Online),
-                ));
                 let mut tail = vec![("options.credits_and_attribution", Some(Page::Credits))];
                 if !horizon_extras() {
                     tail.insert(0, ("options.telemetry", None));
@@ -159,7 +156,8 @@ impl OptionsUi {
                     // Everywhere for the layers and Main Hand; `skin_page` adds the name and skin.
                     ("options.accountSettings", Some(Page::Skin)),
                     ("options.sounds", Some(Page::Sound)),
-                    // Video Settings... opens Minecraft's standard Video page with all graphics options.
+                    // Video Settings... opens Minecraft's standard Video page with all graphics,
+                    // Extras, PvP & HUD, AI and Shaders options.
                     ("options.video", Some(Page::Video)),
                     ("options.controls", Some(Page::Controls)),
                     (
@@ -180,33 +178,6 @@ impl OptionsUi {
                         if page.is_none() { inactive(b) } else { b }
                     })
                     .collect();
-                if horizon_extras() {
-                    for (key, page) in [
-                        ("horizon.pages.open.extras", Page::Extras),
-                        ("horizon.pages.open.pvp", Page::Pvp),
-                    ] {
-                        buttons.push(button(0.0, 0.0, 150.0, tr(key), Act::Push(page)));
-                    }
-                    buttons.push(self.extra_button(s, crate::extras::Item::NoAi));
-                    if !s.extras.no_ai {
-                        buttons.push(button(
-                            0.0,
-                            0.0,
-                            150.0,
-                            tr("horizon.pages.open.agent"),
-                            Act::Push(Page::Agent),
-                        ));
-                    }
-                    for (i, title) in Self::horizon_setting_pages() {
-                        buttons.push(button(
-                            0.0,
-                            0.0,
-                            150.0,
-                            tr(title),
-                            Act::Push(Page::Added(i)),
-                        ));
-                    }
-                }
                 for (key, page) in tail {
                     let b = button(0.0, 0.0, 150.0, tr(key), page.map_or(Act::None, Act::Push));
                     buttons.push(if page.is_none() { inactive(b) } else { b });
@@ -216,13 +187,20 @@ impl OptionsUi {
                 let step = if rows <= 5.0 {
                     24.0
                 } else {
-                    ((h - 82.0) / rows).floor().clamp(20.0, 24.0)
+                    ((h - 90.0) / rows).floor().clamp(20.0, 24.0)
                 };
-                let gy = if rows <= 5.0 {
-                    (61.0 + 30.0f32).min(h - 33.0 - rows * 24.0)
-                } else {
-                    (h - 30.0 - rows * step).max(52.0)
-                };
+                let top_gap = 12.0;
+                let block_h = 20.0 + top_gap + rows * step;
+                let top_y = (33.0 + ((h - 66.0 - block_h) * 0.5).floor().max(0.0)).max(29.0);
+                out.push(option_widget(s, Opt::Fov, cx - 154.0, top_y, 150.0));
+                out.push(button(
+                    cx + 4.0,
+                    top_y,
+                    150.0,
+                    tr("options.online"),
+                    Act::Push(Page::Online),
+                ));
+                let gy = top_y + 20.0 + top_gap;
                 for (i, mut b) in buttons.into_iter().enumerate() {
                     b.x = cx - 158.0 + 4.0 + (i % 2) as f32 * 158.0;
                     b.y = gy + (i / 2) as f32 * step;
@@ -691,7 +669,14 @@ impl OptionsUi {
                         (x + preview + 12.0, list)
                     });
                 let pair_w = (list_w - 10.0) / 2.0;
-                if matches!(page, Page::Video | Page::Controls | Page::ModBrowser) {
+                if matches!(
+                    page,
+                    Page::Video
+                        | Page::Controls
+                        | Page::ModBrowser
+                        | Page::ShaderPacks
+                        | Page::ShaderOptions
+                ) {
                     top = if page == Page::Video && s.horizon.api != s.startup_api {
                         50.0
                     } else {
@@ -715,7 +700,14 @@ impl OptionsUi {
                 }
                 out.push(Widget {
                     x: 0.0,
-                    y: if matches!(page, Page::Video | Page::Controls | Page::ModBrowser) {
+                    y: if matches!(
+                        page,
+                        Page::Video
+                            | Page::Controls
+                            | Page::ModBrowser
+                            | Page::ShaderPacks
+                            | Page::ShaderOptions
+                    ) {
                         4.0
                     } else {
                         12.0
@@ -792,6 +784,10 @@ impl OptionsUi {
                 for row in self.list_rows(s) {
                     rows.begin(&out, y);
                     match row {
+                        Row::SectionTitle(text) => {
+                            let label = Text::literal(text);
+                            self.section_title_row(&mut out, label, &mut y, w, top);
+                        }
                         Row::Header(key) => {
                             let label = tr(key);
                             self.heading_row(&mut out, label, &mut y, w, top);
@@ -982,6 +978,7 @@ impl OptionsUi {
                     Page::Accessibility => {
                         Some(("options.accessibility.link", Act::AccessibilityHelp))
                     }
+                    Page::ShaderPacks => Some(("pack.openFolder", Act::ShaderOpenFolder)),
                     // Mods page removed.
                     Page::NativeGame => None,
                     Page::Skin if self.viewing_wardrobe_capes() => {
@@ -1008,25 +1005,7 @@ impl OptionsUi {
                     ));
                     out.push(button(cx + 4.0, h - 27.0, 150.0, tr("gui.done"), Act::Done));
                 } else if let Some((label, act)) = folder {
-                    // Android's way to find mods, resource packs and shader packs.
-                    let shelf = catalog_shelf(page).filter(|_| self.catalog_buttons);
-                    let (open_w, catalog) =
-                        crate::pack_screen::open_folder_slot(cx - 154.0, shelf.is_some());
-                    if let (Some(shelf), Some((x, width))) = (shelf, catalog) {
-                        out.push(button(
-                            x,
-                            h - 27.0,
-                            width,
-                            tr("Catalog"),
-                            Act::OpenCatalog(shelf),
-                        ));
-                    }
-                    let label = if catalog.is_some() {
-                        crate::pack_screen::SHORT_OPEN_FOLDER
-                    } else {
-                        label
-                    };
-                    out.push(button(cx - 154.0, h - 27.0, open_w, tr(label), act));
+                    out.push(button(cx - 154.0, h - 27.0, 150.0, tr(label), act));
                     out.push(button(cx + 4.0, h - 27.0, 150.0, tr(done_label), Act::Done));
                 } else {
                     out.push(done(h - 27.0));

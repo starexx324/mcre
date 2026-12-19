@@ -1037,6 +1037,12 @@ pub enum Opt {
     TouchAutoSprint,
     TouchAvoidCutout,
     AndroidInputSelection,
+    TouchControlStyle,
+    TouchJoystickArea,
+    TouchPointerSize,
+    TouchOpacity,
+    TouchGameAnimations,
+    PauseOnLostFocus,
 
     Fov,
     RenderDistance,

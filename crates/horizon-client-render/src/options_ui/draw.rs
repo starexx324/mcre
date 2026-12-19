@@ -621,7 +621,12 @@ impl OptionsUi {
         }
         if matches!(
             self.page(),
-            Page::Video | Page::Controls | Page::KeyBinds | Page::ModBrowser
+            Page::Video
+                | Page::Controls
+                | Page::KeyBinds
+                | Page::ModBrowser
+                | Page::ShaderPacks
+                | Page::ShaderOptions
         ) {
             let mut search = self.settings_search.clone();
             if self.focus == Some(FocusId::Search) {

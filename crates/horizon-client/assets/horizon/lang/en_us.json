@@ -1349,7 +1349,7 @@
   "Sets distance, particles, shadows, sky and fog; changing one makes it Custom.": "Sets distance, particles, shadows, sky and fog; changing one makes it Custom.",
   "Full Stats": "Full Stats",
   "starling.credits.founders": "Minecraft Rust by Ankit Mehta (built on Starling)",
-  "starling.credits.horizon": "Built on Horizon by Ludovic Marie and the Horizon contributors, MIT License",
+  "starling.credits.horizon": "Fork of Horizon by Ludovic Marie and the Horizon contributors, MIT License",
   "starling.diagnostics.title": "Diagnostics",
   "starling.diagnostics.notice": "Reports stay on this device. Review before sharing.",
   "starling.diagnostics.export": "Export diagnostic ZIP",

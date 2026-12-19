@@ -180,7 +180,6 @@ impl StartupMenu {
             game.ui.options = std::mem::take(&mut self.options);
             game.ui.options.resource_error =
                 game.ui.options.resource_error.take().or(resource_error);
-            game.ui.options.offer_catalog();
             game.set_screen(Screen::Options);
             game.options_from_title = true;
             game.dragging = self.dragging;
@@ -1055,8 +1054,24 @@ impl Loading {
                 Event::NativeSettings(_)
                 | Event::NativeSetting(..)
                 | Event::HudEditor
-                | Event::OpenCatalog(_)
-                | Event::NativeGame(_) => {}
+                | Event::NativeGame(_)
+                | Event::TouchPresets
+                | Event::TouchTriggerKey(_)
+                | Event::OpenTouchKeyboard
+                | Event::OpenTouchCustomInput
+                | Event::OpenTouchLogs => {}
+                Event::TouchResetVisibility => {
+                    #[cfg(target_os = "android")]
+                    {
+                        self.settings.touch.apply_visibility_preset_all();
+                        let _ = self.settings.touch.save();
+                    }
+                }
+                Event::ForceKill => {
+                    #[cfg(target_os = "android")]
+                    let _ = self.settings.touch.save();
+                    std::process::exit(0);
+                }
                 // Saved by `Changed`; the game reads the native mods' set as it starts.
                 Event::ModToggled(_) => {}
                 // Options.createSoundSliderOptionInstance: the preview plays without a level,

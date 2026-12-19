@@ -815,7 +815,6 @@ impl Game<'_> {
         if self.files_offer_touch(t)
             || self.update_offer_touch(t)
             || self.native_builds_touch(t)
-            || self.catalog_touch(t)
         {
             return true;
         }
@@ -949,12 +948,6 @@ impl Game<'_> {
         self.keyboard_after_tap(t, p);
     }
 
-    /// The catalog is only on Android (`mod_catalog`): elsewhere Back has none to close.
-    #[cfg(not(target_os = "android"))]
-    fn catalog_back(&mut self) -> bool {
-        false
-    }
-
     /// Android's back key: Escape (pause, close a screen), or Done in the layout editor.
     pub(super) fn touch_back_key(&mut self, event: &KeyEvent) -> bool {
         #[cfg(target_os = "android")]
@@ -965,9 +958,7 @@ impl Game<'_> {
             return false;
         }
         if event.state == ElementState::Pressed && !event.repeat {
-            if self.catalog_back() {
-                // The catalog closes, and the page it was opened from stays.
-            } else if self.touch.editor.take().is_some() {
+            if self.touch.editor.take().is_some() {
                 self.save_touch_layout();
             } else {
                 let _ = self.touch_key_tap(KeyCode::Escape);
