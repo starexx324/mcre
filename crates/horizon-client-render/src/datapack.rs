@@ -322,7 +322,9 @@ pub const NEW_WORLD_PACKS: &str = "new-world-datapacks";
 /// Create World's temporary pack folder holding `game_dir`'s [`NEW_WORLD_PACKS`], and their ids,
 /// to show them selected in the Data Packs screen. `None` when there are none.
 pub fn seed_create_world(game_dir: &Path) -> Option<(PathBuf, Vec<String>)> {
-    let from = game_dir.join(NEW_WORLD_PACKS);
+    let custom = game_dir.join(NEW_WORLD_PACKS);
+    let shared = crate::logging::datapacks_dir(game_dir);
+    let from = if custom.is_dir() { custom } else { shared };
     let ids: Vec<String> = discover_folder(&from).into_iter().map(|p| p.id).collect();
     if ids.is_empty() {
         return None;
@@ -342,7 +344,12 @@ pub fn seed_create_world(game_dir: &Path) -> Option<(PathBuf, Vec<String>)> {
 /// A world about to be created without Create World (`--world`, the control socket) gets
 /// `game_dir`'s [`NEW_WORLD_PACKS`]. The game turns on every pack it finds in a world.
 pub fn install_new_world_packs(game_dir: &Path, world: &Path) -> Result<(), String> {
-    let from = game_dir.join(NEW_WORLD_PACKS);
+    let custom = game_dir.join(NEW_WORLD_PACKS);
+    let from = if custom.is_dir() {
+        custom
+    } else {
+        crate::logging::datapacks_dir(game_dir)
+    };
     let exists = |name: &str| world.join(name).exists();
     if !from.is_dir() || exists("level.dat") || exists("level.dat_old") {
         return Ok(());

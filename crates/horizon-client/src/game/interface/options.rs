@@ -184,22 +184,22 @@ impl Game<'_> {
             _ => Ok(None),
         }
     }
-    /// This player's `options.txt`: in the game folder, or in `--player-dir` when several
+    /// This player's `config/settings.json`: in the game folder, or in `--player-dir` when several
     /// players share one (`logging::set_player_dir`).
     pub(super) fn options_path() -> std::path::PathBuf {
         // Splitscreen's second player has its own options (`split::options_path`).
         if let Some(path) = super::split::options_path() {
             return path;
         }
-        horizon_client::logging::player_dir().join("options.txt")
+        horizon_client::logging::settings_file(&horizon_client::logging::player_dir())
     }
     /// The game folder (the working directory): what its players share, saves, packs, mods.
     pub(super) fn game_dir() -> std::path::PathBuf {
         std::env::current_dir().unwrap_or_default()
     }
-    /// `shaderpacks/` in the game folder.
+    /// `minecraft/shaderpacks/` in the game folder.
     pub(super) fn shader_packs_dir() -> std::path::PathBuf {
-        Self::game_dir().join(horizon_client::shader_pack_list::DIR)
+        horizon_client::logging::shaderpacks_dir(&Self::game_dir())
     }
     pub(super) fn gui_size(&self) -> (f32, f32) {
         let size = self
@@ -804,9 +804,8 @@ impl Game<'_> {
         // driver's is dropped, so HDR output is tried again.
         if let Some(driver) = self.renderer.as_ref().and_then(|r| r.hdr_driver())
             && self.settings.horizon.settle_failed_start(driver)
-            && let Some(dir) = Self::options_path().parent()
         {
-            self.settings.horizon.save(dir);
+            self.settings.save(&Self::options_path());
         }
         self.hold_fullbright();
         let s = &self.settings;
@@ -850,7 +849,8 @@ impl Game<'_> {
             let _ = r.set_gpu_culling(gpu_culling);
             r.update_output(
                 &s.horizon,
-                &Self::options_path().with_file_name(horizon_client::graphics::HDR_MARKER),
+                &horizon_client::logging::other_dir(&Self::player_dir())
+                    .join(horizon_client::graphics::HDR_MARKER),
             );
         }
         let mut volumes = s.volumes;

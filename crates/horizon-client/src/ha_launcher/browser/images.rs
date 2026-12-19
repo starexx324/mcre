@@ -36,7 +36,7 @@ pub const ROW: u32 = 80;
 pub const FRESH: std::time::Duration = std::time::Duration::from_secs(7 * 24 * 3600);
 
 fn dir(home: &Path) -> PathBuf {
-    home.join("mod-browser/images")
+    home.join("cache/browser/images")
 }
 
 /// Why `url` is never fetched.

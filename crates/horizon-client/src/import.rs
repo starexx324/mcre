@@ -183,12 +183,14 @@ pub fn install(path: &Path, name: &str, places: &Places) -> Result<Installed, St
     let mut made = None;
     let message = match kind {
         Kind::ResourcePack | Kind::DataPack | Kind::ShaderPack => {
-            let (folder, what) = match kind {
-                Kind::ResourcePack => ("resourcepacks", "Resource pack"),
-                Kind::DataPack => ("datapacks", "Data pack"),
-                _ => ("shaderpacks", "Shader pack"),
+            let (dir, what) = match kind {
+                Kind::ResourcePack => (
+                    crate::logging::resourcepacks_dir(&places.game),
+                    "Resource pack",
+                ),
+                Kind::DataPack => (crate::logging::datapacks_dir(&places.game), "Data pack"),
+                _ => (crate::logging::shaderpacks_dir(&places.game), "Shader pack"),
             };
-            let dir = places.game.join(folder);
             fs::create_dir_all(&dir).map_err(fail)?;
             if prefix.is_empty() {
                 // Packs are read from their zip.
@@ -205,14 +207,14 @@ pub fn install(path: &Path, name: &str, places: &Places) -> Result<Installed, St
             format!("{what} \"{title}\" added: {turn_on}")
         }
         Kind::World => {
-            let dir = places.game.join("saves");
+            let dir = crate::logging::worlds_dir(&places.game);
             fs::create_dir_all(&dir).map_err(fail)?;
             extract_into(path, &prefix, &unique(&dir, &title, ""), &["session.lock"])
                 .map_err(fail)?;
             format!("World \"{title}\" added to Singleplayer")
         }
         Kind::Mod => {
-            let dir = places.game.join("horizon-mods");
+            let dir = crate::logging::mods_dir(&places.game);
             fs::create_dir_all(&dir).map_err(fail)?;
             if prefix.is_empty() {
                 copy_file(path, &unique(&dir, &title, ".hmod")).map_err(fail)?;
@@ -228,10 +230,10 @@ pub fn install(path: &Path, name: &str, places: &Places) -> Result<Installed, St
             let bundle = horizon_mod_package::index::native::Any::read(path)
                 .map_err(|e| format!("{name} can't be added: {e}"))?;
             let id = bundle.id().to_owned();
-            let dir = places.game.join("horizon-native-mods");
+            let dir = crate::logging::other_dir(&places.game).join("native-mods");
             fs::create_dir_all(&dir).map_err(fail)?;
             copy_file(path, &dir.join(format!("{id}.hnmod"))).map_err(fail)?;
-            format!("Native mod \"{id}\" added: compile it in Options > Mods")
+            format!("Native mod \"{id}\" added")
         }
         Kind::GpuDriver => {
             let driver = crate::gpu_drivers::install_from_zip(path, &title)
@@ -249,7 +251,7 @@ pub fn install(path: &Path, name: &str, places: &Places) -> Result<Installed, St
             // The file as it came: the game lays out a legacy 64x32 one when it reads it.
             let bytes = fs::read(path).map_err(fail)?;
             crate::own_skin::decode(&bytes).map_err(|e| format!("{name} is not a skin: {e}"))?;
-            let dir = places.game.join(crate::own_skin::DIR);
+            let dir = crate::logging::skins_dir(&places.game);
             fs::create_dir_all(&dir).map_err(fail)?;
             let to = unique(&dir, &title, ".png");
             copy_file(path, &to).map_err(fail)?;
@@ -264,7 +266,7 @@ pub fn install(path: &Path, name: &str, places: &Places) -> Result<Installed, St
         Kind::Unknown => {
             return Err(format!(
                 "the game does not know what {name} is: it takes resource packs, shader packs, \
-                 worlds, mods and GPU drivers as .zip or .starling, and skins as .png"
+                 worlds, mods and GPU drivers as .zip or .mcrust, and skins as .png"
             ));
         }
     };

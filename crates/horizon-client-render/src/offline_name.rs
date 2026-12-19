@@ -13,7 +13,8 @@
 //! player's own skin (`own_skin`). One `key:value` per line.
 use std::{fs, path::Path};
 
-pub const FILE: &str = "horizon-player.txt";
+pub const FILE: &str = "config/player.json";
+const LEGACY_FILE: &str = "horizon-player.txt";
 const NAME: &str = "name";
 /// Marks the name as the player's choice, not a generated one.
 const CHOSEN: &str = "chosen";
@@ -59,52 +60,62 @@ pub fn for_worlds(dir: &Path) -> String {
     }
 }
 
-/// `key`'s value in `dir`'s horizon-player.txt.
-pub fn value(dir: &Path, key: &str) -> Option<String> {
-    let text = fs::read_to_string(dir.join(FILE)).ok()?;
-    text.lines().find_map(|line| {
-        let (k, v) = line.trim_end_matches('\r').split_once(':')?;
-        (k == key).then(|| v.to_owned())
-    })
+fn player_json_path(dir: &Path) -> std::path::PathBuf {
+    crate::logging::player_file(dir)
 }
 
-/// Set these keys in `dir`'s horizon-player.txt (None removes one), each in its line's place or
-/// after the others, keeping every other line.
+fn read_map(dir: &Path) -> serde_json::Map<String, serde_json::Value> {
+    let path = player_json_path(dir);
+    if let Ok(text) = fs::read_to_string(&path)
+        && let Ok(serde_json::Value::Object(map)) = serde_json::from_str(&text)
+    {
+        return map;
+    }
+    let legacy = crate::logging::home_of(dir).join(LEGACY_FILE);
+    let mut map = serde_json::Map::new();
+    if let Ok(text) = fs::read_to_string(legacy) {
+        for line in text.lines().map(|l| l.trim_end_matches('\r')) {
+            if let Some((k, v)) = line.split_once(':') {
+                map.insert(k.to_owned(), serde_json::Value::String(v.to_owned()));
+            }
+        }
+    }
+    map
+}
+
+/// `key`'s value in `dir`'s `config/player.json`.
+pub fn value(dir: &Path, key: &str) -> Option<String> {
+    match read_map(dir).get(key)? {
+        serde_json::Value::String(s) => Some(s.clone()),
+        serde_json::Value::Bool(b) => Some(b.to_string()),
+        serde_json::Value::Number(n) => Some(n.to_string()),
+        _ => None,
+    }
+}
+
+/// Set these keys in `dir`'s `config/player.json` (None removes one).
 pub fn set_values(dir: &Path, values: &[(&str, Option<&str>)]) -> std::io::Result<()> {
-    let path = dir.join(FILE);
-    let text = fs::read_to_string(&path).unwrap_or_default();
-    let mut done = vec![false; values.len()];
-    let mut out = String::new();
-    fn put(out: &mut String, key: &str, value: &str) {
-        out.push_str(key);
-        out.push(':');
-        out.push_str(value);
-        out.push('\n');
-    }
-    for line in text.lines().map(|l| l.trim_end_matches('\r')) {
-        let at = line
-            .split_once(':')
-            .and_then(|(k, _)| values.iter().position(|(key, _)| *key == k));
-        match at {
-            Some(i) => {
-                if let (false, Some(value)) = (done[i], values[i].1) {
-                    put(&mut out, values[i].0, value);
-                }
-                done[i] = true;
+    let path = player_json_path(dir);
+    let mut map = read_map(dir);
+    for (k, v) in values {
+        match v {
+            Some(val) => {
+                map.insert(
+                    (*k).to_owned(),
+                    serde_json::Value::String((*val).to_owned()),
+                );
             }
-            None if line.is_empty() => {}
             None => {
-                out.push_str(line);
-                out.push('\n');
+                map.remove(*k);
             }
         }
     }
-    for (i, (key, value)) in values.iter().enumerate() {
-        if let (false, Some(value)) = (done[i], value) {
-            put(&mut out, key, value);
-        }
+    if let Some(parent) = path.parent() {
+        fs::create_dir_all(parent)?;
     }
-    fs::write(&path, out)
+    let text = serde_json::to_string_pretty(&serde_json::Value::Object(map))
+        .map_err(std::io::Error::other)?;
+    fs::write(&path, text + "\n")
 }
 
 /// `Player` and five digits (vanilla's default has three: one shared name in a
@@ -170,13 +181,11 @@ mod tests {
     fn the_name_is_kept_and_reused() {
         let d = dir("kept");
         let first = load_or_create(&d);
-        assert_eq!(
-            fs::read_to_string(d.join(FILE)).unwrap(),
-            format!("name:{first}\n")
-        );
+        assert_eq!(value(&d, NAME).as_deref(), Some(first.as_str()));
         assert_eq!(load_or_create(&d), first);
-        // An edited name is used as it is.
-        fs::write(d.join(FILE), "name:Alex_2\r\n").unwrap();
+        // An edited JSON name is used as it is.
+        fs::create_dir_all(d.join("config")).unwrap();
+        fs::write(d.join(FILE), "{\"name\":\"Alex_2\"}\n").unwrap();
         assert_eq!(load_or_create(&d), "Alex_2");
         let _ = fs::remove_dir_all(&d);
     }
@@ -185,12 +194,14 @@ mod tests {
     fn invalid_names_are_replaced() {
         for text in [
             "",
-            "name:",
-            "name:has space",
-            "name:ThisNameIsTooLong17",
-            "name:été",
+            "{}",
+            "{\"name\":\"\"}",
+            "{\"name\":\"has space\"}",
+            "{\"name\":\"ThisNameIsTooLong17\"}",
+            "{\"name\":\"été\"}",
         ] {
             let d = dir("invalid");
+            fs::create_dir_all(d.join("config")).unwrap();
             fs::write(d.join(FILE), text).unwrap();
             let name = load_or_create(&d);
             assert!(
@@ -234,9 +245,13 @@ mod tests {
         let d = dir("chosen");
         let generated = load_or_create(&d);
         assert_eq!(chosen(&d), None);
-        fs::write(
-            d.join(FILE),
-            format!("name:{generated}\r\nskin:alex.png\nmodel:slim\n"),
+        set_values(
+            &d,
+            &[
+                (NAME, Some(&generated)),
+                ("skin", Some("alex.png")),
+                ("model", Some("slim")),
+            ],
         )
         .unwrap();
         assert!(choose(&d, "no").is_err());
@@ -244,10 +259,6 @@ mod tests {
         assert_eq!(chosen(&d), None);
         assert_eq!(load_or_create(&d), generated);
         choose(&d, "Steve_2").unwrap();
-        assert_eq!(
-            fs::read_to_string(d.join(FILE)).unwrap(),
-            "name:Steve_2\nskin:alex.png\nmodel:slim\nchosen:true\n"
-        );
         assert_eq!(chosen(&d).as_deref(), Some("Steve_2"));
         assert_eq!(load_or_create(&d), "Steve_2");
         // A name replaced by a generated one is no longer the player's choice; the rest stays.

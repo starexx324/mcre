@@ -317,7 +317,7 @@ fn round(v: f64) -> f64 {
 }
 
 fn folder() -> PathBuf {
-    horizon_client::logging::private_home().join("performance")
+    horizon_client::logging::crash_reports_dir(&horizon_client::logging::game_home())
 }
 
 /// This APK's version where it is a test build: a Starling Preview, never a release, started with
@@ -1667,7 +1667,7 @@ impl Game<'_> {
             self.titles.set_overlay(Text::literal(line), false);
         }
         if clean {
-            let saves = Self::game_dir().join("saves");
+            let saves = horizon_client::logging::worlds_dir(&Self::game_dir());
             let gone = delete_test_world(&saves);
             let late = now.duration_since(since) >= CALIBRATE_CLEANUP;
             if gone || late {

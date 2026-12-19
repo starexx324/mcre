@@ -11,13 +11,14 @@ use crate::offline_name;
 use std::io::Read;
 use std::path::Path;
 
-/// The folder beside options.txt holding the skins to choose from.
-pub const DIR: &str = "skins";
+/// The folder holding the skins to choose from.
+pub const DIR: &str = "minecraft/skins";
 const SKIN: &str = "skin";
 const MODEL: &str = "model";
-/// Each profile's choice, beside options.txt: `{"<profile key>": {"skin": "a.png", "model":
+/// Each profile's choice (`config/skins.json`): `{"<profile key>": {"skin": "a.png", "model":
 /// "slim"}}`, `skin` null for the profile's own (its account's, else the default one).
-pub const PROFILES: &str = "horizon-skins.json";
+pub const PROFILES: &str = "config/skins.json";
+const LEGACY_PROFILES: &str = "horizon-skins.json";
 /// The largest skin file read for an upload, as Horizon Android's import takes.
 const MAX_UPLOAD: u64 = 1024 * 1024;
 
@@ -124,15 +125,22 @@ fn profile_entry<'a>(
     entry.as_object_mut().unwrap()
 }
 
+fn profiles_path(dir: &Path) -> std::path::PathBuf {
+    crate::logging::skins_file(dir)
+}
+
 fn write_profiles(
     dir: &Path,
     all: &serde_json::Map<String, serde_json::Value>,
 ) -> std::io::Result<()> {
     let text = serde_json::to_string_pretty(all).map_err(std::io::Error::other)?;
-    std::fs::create_dir_all(dir)?;
-    let part = dir.join(format!("{PROFILES}.part"));
+    let target = profiles_path(dir);
+    if let Some(parent) = target.parent() {
+        std::fs::create_dir_all(parent)?;
+    }
+    let part = target.with_extension("json.part");
     std::fs::write(&part, text + "\n")?;
-    std::fs::rename(part, dir.join(PROFILES))
+    std::fs::rename(part, target)
 }
 
 /// Where the playing profile's skin can go besides this game (Skin Customization's account rows).
@@ -161,7 +169,13 @@ pub enum Upload {
 /// [`PROFILES`] as it is: empty when missing, too large or not an object of the profiles.
 fn read_profiles(dir: &Path) -> serde_json::Map<String, serde_json::Value> {
     let mut text = String::new();
-    let read = std::fs::File::open(dir.join(PROFILES))
+    let target = profiles_path(dir);
+    let source = if target.is_file() {
+        target
+    } else {
+        crate::logging::home_of(dir).join(LEGACY_PROFILES)
+    };
+    let read = std::fs::File::open(source)
         .and_then(|file| file.take(256 * 1024).read_to_string(&mut text));
     match read.ok().and_then(|_| serde_json::from_str(&text).ok()) {
         Some(serde_json::Value::Object(all)) => all,

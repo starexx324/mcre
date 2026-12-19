@@ -245,17 +245,14 @@ fn library_applies(library: &Value) -> bool {
     allowed
 }
 
-/// Fetch the pinned version's files into `root`, in the official launcher's layout: what is
-/// there already with the right hash is kept, so an interrupted download resumes. The version
-/// JSON must be one Starling pins; every other file is checked against the hash it lists.
-pub fn download(
+/// Collect every file required by `pins` and `wanted` under `root` and `assets_root`.
+fn collect_items(
     sources: &Sources,
     pins: &Pins,
     root: &Path,
+    assets_root: &Path,
     wanted: Wanted,
-    progress: &(dyn Fn(Progress) + Sync),
-    cancelled: &(dyn Fn() -> bool + Sync),
-) -> Result<Installed, String> {
+) -> Result<(Vec<Item>, PathBuf, Option<PathBuf>), String> {
     let v = &pins.version;
     let version_dir = root.join("versions").join(v);
     let manifest_path = version_dir.join(format!("{v}.json"));
@@ -281,7 +278,7 @@ pub fn download(
         };
         if sha1 != pinned {
             return Err(format!(
-                "The {v} version file lists another {key} jar than Starling pins."
+                "The {v} version file lists another {key} jar than expected."
             ));
         }
         Ok(Item {
@@ -329,7 +326,7 @@ pub fn download(
         ) else {
             return Err(format!("The {v} version file lists no asset index."));
         };
-        let index_path = root.join("assets/indexes").join(format!("{id}.json"));
+        let index_path = assets_root.join("indexes").join(format!("{id}.json"));
         let data = match std::fs::read(&index_path) {
             Ok(data) if sha1_hex(&data) == sha1 => data,
             _ => {
@@ -353,7 +350,7 @@ pub fn download(
             };
             items.push(Item {
                 url: format!("{}/{}/{hash}", sources.resources, &hash[..2]),
-                path: root.join("assets/objects").join(&hash[..2]).join(hash),
+                path: assets_root.join("objects").join(&hash[..2]).join(hash),
                 sha1: hash.into(),
                 size: object["size"].as_u64().unwrap_or(0),
             });
@@ -361,12 +358,80 @@ pub fn download(
         items.sort_by(|a, b| a.path.cmp(&b.path));
         items.dedup_by(|a, b| a.path == b.path);
     }
+    Ok((items, client_jar, server_jar))
+}
+
+/// Estimates remaining bytes to download for `pins` and `wanted` under `root` and `assets_root`.
+pub fn estimate_size_split(
+    sources: &Sources,
+    pins: &Pins,
+    root: &Path,
+    assets_root: &Path,
+    wanted: Wanted,
+) -> Result<u64, String> {
+    let (items, _, _) = collect_items(sources, pins, root, assets_root, wanted)?;
+    let remaining = items
+        .iter()
+        .filter(|item| {
+            std::fs::metadata(&item.path).is_err_and(|_| true)
+                || std::fs::metadata(&item.path).is_ok_and(|m| m.len() != item.size)
+        })
+        .map(|item| item.size)
+        .sum();
+    Ok(remaining)
+}
+
+/// Estimates remaining bytes to download for `pins` and `wanted` under `root`.
+pub fn estimate_size(
+    sources: &Sources,
+    pins: &Pins,
+    root: &Path,
+    wanted: Wanted,
+) -> Result<u64, String> {
+    estimate_size_split(sources, pins, root, &root.join("assets"), wanted)
+}
+
+/// Fetch the pinned version's files into `root` (`versions/`, `libraries/`) and `assets_root`
+/// (`indexes/`, `objects/`). What is there already with the right hash is kept, so an interrupted
+/// download resumes.
+pub fn download_split(
+    sources: &Sources,
+    pins: &Pins,
+    root: &Path,
+    assets_root: &Path,
+    wanted: Wanted,
+    progress: &(dyn Fn(Progress) + Sync),
+    cancelled: &(dyn Fn() -> bool + Sync),
+) -> Result<Installed, String> {
+    let (items, client_jar, server_jar) = collect_items(sources, pins, root, assets_root, wanted)?;
     fetch_all(items, progress, cancelled)?;
     Ok(Installed {
         root: root.to_path_buf(),
         client_jar,
         server_jar,
     })
+}
+
+/// Fetch the pinned version's files into `root`, in the official launcher's layout: what is
+/// there already with the right hash is kept, so an interrupted download resumes. The version
+/// JSON must be one pinned by the manifest; every other file is checked against the hash it lists.
+pub fn download(
+    sources: &Sources,
+    pins: &Pins,
+    root: &Path,
+    wanted: Wanted,
+    progress: &(dyn Fn(Progress) + Sync),
+    cancelled: &(dyn Fn() -> bool + Sync),
+) -> Result<Installed, String> {
+    download_split(
+        sources,
+        pins,
+        root,
+        &root.join("assets"),
+        wanted,
+        progress,
+        cancelled,
+    )
 }
 
 /// Every item, a few at a time; what is already there with its hash counts as done.

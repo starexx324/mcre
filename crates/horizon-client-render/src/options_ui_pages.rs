@@ -74,10 +74,7 @@ pub(super) fn tooltip(page: usize, r: usize) -> Option<Text> {
 /// What a button opening one of Horizon's pages says on hover.
 pub(super) fn horizon_page_tooltip(page: Page) -> Option<&'static str> {
     Some(match page {
-        Page::Horizon => "horizon.pages.settings.tooltip",
         Page::Studio => "horizon.pages.studio.tooltip",
-        Page::Graphics => "horizon.pages.graphics.tooltip",
-        Page::GraphicsAdvanced => "horizon.pages.graphics_advanced.tooltip",
         Page::Controller => "horizon.pages.controller.tooltip",
         Page::Extras => "horizon.pages.extras.tooltip",
         Page::Pvp => "horizon.pages.pvp.tooltip",
@@ -85,7 +82,6 @@ pub(super) fn horizon_page_tooltip(page: Page) -> Option<&'static str> {
         Page::SplitProfiles => "horizon.pages.split_profiles.tooltip",
         Page::ShaderPacks => "horizon.pages.shader_packs.tooltip",
         Page::GpuDrivers => "horizon.pages.gpu_drivers.tooltip",
-        Page::Mods => "horizon.pages.mods.tooltip",
         Page::SplitSetup => "horizon.pages.split_setup.tooltip",
         Page::Music => "horizon.pages.music.tooltip",
         _ => return None,
@@ -100,38 +96,14 @@ fn label_text(label: added::Label) -> Text {
 }
 
 impl OptionsUi {
-    /// Horizon Settings: its pages, then the pages crates registered for it.
-    pub(super) fn horizon_rows(&self, s: &Settings) -> Vec<Row> {
-        let open = |key: &str, page: Page| button(0.0, 0.0, 150.0, tr(key), Act::Push(page));
-        let mut rows: Vec<Row> = vec![
-            Row::Buttons(
-                open("horizon.pages.open.extras", Page::Extras),
-                Some(open("horizon.pages.open.pvp", Page::Pvp)),
-            ),
-            // No AI hides the AI Agent page and everything AI.
-            if s.extras.no_ai {
-                Row::Buttons(self.extra_button(s, crate::extras::Item::NoAi), None)
-            } else {
-                Row::Buttons(
-                    open("horizon.pages.open.agent", Page::Agent),
-                    Some(self.extra_button(s, crate::extras::Item::NoAi)),
-                )
-            },
-        ];
-        self.added_entries(&mut rows);
-        rows
-    }
-
-    /// The entries of the pages registered for Horizon Settings, two to a row like the engine's.
-    fn added_entries(&self, rows: &mut Vec<Row>) {
-        let mut entries = registered()
+    /// Pages crates registered specifically for the main options menu (`Place::HorizonSettings`).
+    pub(super) fn horizon_setting_pages() -> Vec<(usize, &'static str)> {
+        registered()
             .iter()
             .enumerate()
             .filter(|(_, page)| page.place() == added::Place::HorizonSettings)
-            .map(|(i, page)| button(0.0, 0.0, 150.0, tr(page.title()), Act::Push(Page::Added(i))));
-        while let Some(first) = entries.next() {
-            rows.push(Row::Buttons(first, entries.next()));
-        }
+            .map(|(i, page)| (i, page.title()))
+            .collect()
     }
 
     /// A registered page's rows, asked of it each time the page is drawn.
@@ -338,7 +310,7 @@ mod tests {
         let mut s = Settings::default();
         TEST_PAGES.set(Some(&PAGES));
         let mut ui = OptionsUi::default();
-        ui.show(Page::Horizon);
+        ui.show(Page::Main);
         press(&mut ui, &mut s, Act::Push(Page::Added(0)), false);
         assert_eq!(ui.page(), Page::Added(0));
         // Rows: the heading (0), the switch (1), the step (2), the key (3).

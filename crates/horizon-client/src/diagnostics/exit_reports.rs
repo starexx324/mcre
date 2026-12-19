@@ -167,7 +167,7 @@ pub(super) fn collect_now(
     env: &mut JNIEnv<'_>,
     activity: &JObject<'_>,
 ) -> Result<(), String> {
-    let dir = home.join("performance");
+    let dir = crate::logging::crash_reports_dir(home);
     std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
     let report = query(env, activity, &dir).map_err(|e| {
         let _ = env.exception_clear();
@@ -194,17 +194,20 @@ fn prune(dir: &Path) {
     }
 }
 pub fn collect(home: &Path) {
-    let dir = home.join("performance");
+    let dir = crate::logging::crash_reports_dir(home);
     if std::fs::create_dir_all(&dir).is_err() {
         return;
     }
     // Preserve raw details locally; the user-requested ZIP redacts text exports.
     for (source, name) in [
         (
-            crate::logging::player_dir().join("logs/latest.log"),
+            crate::logging::logs_dir(&crate::logging::game_home()).join("latest.log"),
             "previous-run.log",
         ),
-        (home.join("android-error.txt"), "previous-error.txt"),
+        (
+            crate::logging::crash_reports_dir(home).join("android-error.txt"),
+            "previous-error.txt",
+        ),
     ] {
         if let Ok(data) = crate::diagnostics::tail(&source, 256 * 1024) {
             let _ = std::fs::write(dir.join(name), data);

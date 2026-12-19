@@ -309,7 +309,7 @@ pub fn game_started(folder: &Path, home: &Path) {
     config.apply_experimental_to_game(folder);
     if config.record_performance || config.device.gpu_profile {
         if let Err(error) = crate::performance::start(
-            &horizon_client::logging::private_home(),
+            &horizon_client::logging::game_home(),
             serde_json::json!({
                 "renderer": config.renderer.label(),
                 "resolution_percent": config.game_render_scale(folder).percent(),

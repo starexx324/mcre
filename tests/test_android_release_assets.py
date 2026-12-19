@@ -28,12 +28,12 @@ class ReleaseAssets(unittest.TestCase):
                 apks[path] = abi.encode()
             with self.assertRaisesRegex(ValueError, "armeabi-v7a"):
                 release.prepare(root, "v0.2.3", visuals)
-            self.assertFalse((root / "StarlingVisuals.zip").exists())
+            self.assertFalse((root / "Visuals.zip").exists())
             armv7 = root / "starling-0.2.3-armeabi-v7a.apk"
             armv7.write_bytes(b"armv7 APK")
             apks[armv7] = b"armv7 APK"
             release.prepare(root, "v0.2.3", visuals)
-            with zipfile.ZipFile(root / "StarlingVisuals.zip") as archive:
+            with zipfile.ZipFile(root / "Visuals.zip") as archive:
                 self.assertEqual(archive.read("horizon-shaders.toml"), b"original pack metadata")
             for path, data in apks.items():
                 self.assertEqual(path.read_bytes(), data)

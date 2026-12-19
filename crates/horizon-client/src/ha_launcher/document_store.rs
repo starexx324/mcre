@@ -10,6 +10,11 @@ pub const ROOT: &str = "horizon";
 const DIRECTORY: &str = "vnd.android.document/directory";
 const MAX_CHILDREN: usize = 32768;
 const CONFIG_FILES: &[&str] = &[
+    "settings.json",
+    "player.json",
+    "servers.json",
+    "skins.json",
+    "debug-profile.json",
     "options.txt",
     "horizon-graphics.txt",
     "horizon-touch.json",
@@ -81,7 +86,11 @@ fn resolve(home: &Path, id: &str) -> io::Result<Document> {
     let mut parts = id.split('/');
     let first = parts.next().ok_or_else(invalid)?;
     let (base, label, reports) = if first == "reports" {
-        (home.join("performance"), "Reports", true)
+        (
+            crate::ha_launcher::client::logging::crash_reports_dir(home),
+            "Reports",
+            true,
+        )
     } else {
         let number = first.strip_prefix('p').ok_or_else(invalid)?;
         let profile: u32 = number.parse().map_err(|_| invalid())?;
@@ -94,15 +103,34 @@ fn resolve(home: &Path, id: &str) -> io::Result<Document> {
         } else {
             home.join("profiles").join(format!("profile-{profile}"))
         };
-        let (folder, label) = match parts.next() {
-            Some("mods") => ("horizon-mods", "Mods"),
-            Some("packs") => ("resourcepacks", "Resource Packs"),
-            Some("shaders") => ("shaderpacks", "Shader Packs"),
-            Some("worlds") => ("saves", "Worlds"),
-            Some("configuration") => ("", "Configuration"),
+        match parts.next() {
+            Some("mods") => (
+                crate::ha_launcher::client::logging::mods_dir(&root),
+                "Mods",
+                false,
+            ),
+            Some("packs") => (
+                crate::ha_launcher::client::logging::resourcepacks_dir(&root),
+                "Resource Packs",
+                false,
+            ),
+            Some("shaders") => (
+                crate::ha_launcher::client::logging::shaderpacks_dir(&root),
+                "Shader Packs",
+                false,
+            ),
+            Some("worlds") => (
+                crate::ha_launcher::client::logging::worlds_dir(&root),
+                "Worlds",
+                false,
+            ),
+            Some("configuration") => (
+                crate::ha_launcher::client::logging::config_dir(&root),
+                "Configuration",
+                false,
+            ),
             _ => return Err(invalid()),
-        };
-        (root.join(folder), label, false)
+        }
     };
     let tail: Vec<_> = parts.collect();
     let configuration = label == "Configuration";
@@ -536,13 +564,13 @@ pub const PROTECTED_SYSTEM_NAMES: &[&str] = &[
 
 pub const FM_ROOT_DIRS: &[(&str, &str)] = &[
     ("", "Root"),
-    ("saves", "Worlds"),
-    ("horizon-mods", "Mods"),
-    ("resourcepacks", "Packs"),
-    ("shaderpacks", "Shaders"),
-    ("controls", "Controls"),
-    ("screenshots", "Shots"),
-    ("performance", "Reports"),
+    ("minecraft/worlds", "Worlds"),
+    ("minecraft/mods", "Mods"),
+    ("minecraft/resourcepacks", "Packs"),
+    ("minecraft/shaderpacks", "Shaders"),
+    ("config/controls", "Controls"),
+    ("minecraft/screenshots", "Shots"),
+    ("diagnostic/reports", "Reports"),
 ];
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -579,7 +607,20 @@ pub fn is_protected_root_folder(rel_path: &str) -> bool {
     clean.is_empty()
         || matches!(
             clean,
-            "saves"
+            "minecraft"
+                | "minecraft/worlds"
+                | "minecraft/mods"
+                | "minecraft/resourcepacks"
+                | "minecraft/shaderpacks"
+                | "config"
+                | "config/controls"
+                | "minecraft/screenshots"
+                | "diagnostic"
+                | "diagnostic/reports"
+                | "diagnostic/logs"
+                | "cache"
+                | "other"
+                | "saves"
                 | "horizon-mods"
                 | "resourcepacks"
                 | "shaderpacks"

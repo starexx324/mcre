@@ -199,8 +199,8 @@ pub struct TouchControls {
     pub in_menu: bool,
     /// True when an inventory or container screen (`Screen::Inventory | Screen::Creative`) is open.
     pub in_inventory: bool,
-    /// True when `touch_ui::draw_goy_hud` renders GoyControl with `Ui::mobile` so `TouchControls::draw` skips duplicate boxy drawing.
-    pub goy_rendered_by_ui: bool,
+    /// True when `touch_ui::draw_classic_hud` renders Classic controls with `Ui::mobile` so `TouchControls::draw` skips duplicate boxy drawing.
+    pub classic_rendered_by_ui: bool,
     pub inventory_shift: bool,
     pub editor: Option<editor::Editor>,
     fingers: BTreeMap<u64, (Role, [f32; 2])>,
@@ -250,7 +250,7 @@ impl Default for TouchControls {
             inventory_shift: false,
             in_menu: false,
             in_inventory: false,
-            goy_rendered_by_ui: false,
+            classic_rendered_by_ui: false,
             editor: None,
             fingers: BTreeMap::new(),
             passthrough_fingers: BTreeSet::new(),
@@ -300,8 +300,11 @@ impl TouchControls {
     }
 
     pub fn update_visibility(&mut self, touch_active: bool, dt: f32) {
-        let target = if touch_active || self.editor.is_some() {
+        let global = self.settings.global_opacity.clamp(0.0, 1.0);
+        let target = if self.editor.is_some() {
             1.0
+        } else if touch_active {
+            global
         } else {
             0.0
         };
@@ -318,7 +321,9 @@ impl TouchControls {
             self.hud_opacity_scale = (self.hud_opacity_scale - step).clamp(0.0, 1.0);
         }
         set_current_hud_opacity_scale(self.hud_opacity_scale);
-        if self.hud_opacity_scale <= 0.001
+        if !touch_active
+            && self.editor.is_none()
+            && self.hud_opacity_scale <= 0.001
             && (!self.fingers.is_empty()
                 || !self.custom_fingers.is_empty()
                 || !self.latched_custom.is_empty())
@@ -504,7 +509,7 @@ impl TouchControls {
             return false;
         }
         if self.force_crosshair
-            && self.hud_opacity_scale > 0.01
+            && (self.hud_opacity_scale > 0.01 || self.settings.global_opacity <= 0.01)
             && matches!(c, Control::Attack | Control::Use)
             && self.settings.button_visibility[c as usize] == 0
         {
@@ -615,7 +620,7 @@ impl TouchControls {
                 Control::Pause | Control::Inventory | Control::Settings
             ) {
                 let [nx, ny, nw, nh] = p.rect(self.aspect());
-                if starling_utility(
+                if hud_utility(
                     b,
                     a,
                     control,
@@ -626,23 +631,23 @@ impl TouchControls {
                     continue;
                 }
             }
-            if (self.settings.control_style == ControlStyle::GoyControl || p.use_goy_style)
+            if (self.settings.control_style == ControlStyle::Classic || p.use_classic_style)
                 && control != Control::Move
             {
-                if self.goy_rendered_by_ui && self.editor.is_none() {
+                if self.classic_rendered_by_ui && self.editor.is_none() {
                     continue;
                 }
                 let [nx, ny, nw, nh] = p.rect(self.aspect());
                 let rect = [nx * w, ny * h, nw * w, nh * h];
                 let held = Self::button(control).is_some_and(|bt| state.held(bt));
                 let toggled = (self.latched_controls & (1 << (control as u16))) != 0;
-                draw_goy_static_button(b, a, rect, &p, control.name(), held, toggled, opacity);
+                draw_classic_static_button(b, a, rect, &p, control.name(), held, toggled, opacity);
                 continue;
             }
             if control == Control::Move
-                && (self.settings.control_style == ControlStyle::GoyControl || p.use_goy_style)
+                && (self.settings.control_style == ControlStyle::Classic || p.use_classic_style)
             {
-                if self.goy_rendered_by_ui && self.editor.is_none() {
+                if self.classic_rendered_by_ui && self.editor.is_none() {
                     continue;
                 }
                 let size = p.size * h;
@@ -655,7 +660,7 @@ impl TouchControls {
                 let mut js = self.settings.joystick_style;
                 js.base_opacity *= self.hud_opacity_scale.clamp(0.0, 1.0);
                 js.stick_opacity *= self.hud_opacity_scale.clamp(0.0, 1.0);
-                draw_goy_joystick(b, a, [x, y, size, size], &js, state.left);
+                draw_classic_joystick(b, a, [x, y, size, size], &js, state.left);
                 continue;
             }
             let p = self.placement(control);
@@ -940,7 +945,7 @@ impl TouchControls {
                 .fingers
                 .values()
                 .any(|(r, _)| matches!(r, Role::Move(_)));
-            let joy_zone_supported = self.settings.control_style == ControlStyle::GoyControl
+            let joy_zone_supported = self.settings.control_style == ControlStyle::Classic
                 || self.settings.mode != Mode::Dpad;
             if control.is_none() && !has_move && joy_zone_supported && self.visible(Control::Move) {
                 let zone_x = if self.settings.left_handed {
@@ -957,7 +962,7 @@ impl TouchControls {
                     }
                     JoystickMoveArea::FollowFinger
                         if (!self.dynamic_joystick()
-                            || self.settings.control_style == ControlStyle::GoyControl)
+                            || self.settings.control_style == ControlStyle::Classic)
                             && zone_x < 0.48
                             && point[1] > 0.25 =>
                     {
@@ -1585,7 +1590,7 @@ pub fn draw_single_mcpe_control(
     color: u32,
     pressed: bool,
 ) {
-    if starling_utility(
+    if hud_utility(
         b,
         a,
         control,
@@ -1720,9 +1725,9 @@ fn scale_alpha(c: u32, opacity: f32) -> u32 {
     (c & 0x00FF_FFFF) | (a << 24)
 }
 
-/// Renders a GoyControl Static Button in-game using HudBatch primitives.
+/// Renders a Classic Static Button in-game using HudBatch primitives.
 #[allow(clippy::too_many_arguments)]
-pub fn draw_goy_static_button(
+pub fn draw_classic_static_button(
     b: &mut HudBatch,
     a: &HudAtlas,
     [x, y, w, h]: [f32; 4],
@@ -1746,7 +1751,7 @@ pub fn draw_goy_static_button(
     } else {
         scale_alpha(p.stroke_color, opacity)
     };
-    // Flat 2D GoyControl button: no 3D drop shadow pass
+    // Flat 2D Classic button: no 3D drop shadow pass
     b.fill(a, x, y, w, h, fill_c);
     if p.stroke_size > 0.1 {
         let sm = p.stroke_margin;
@@ -1797,8 +1802,8 @@ fn disc(b: &mut HudBatch, a: &HudAtlas, center: [f32; 2], radius: f32, color: u3
     }
 }
 
-/// Renders the GoyControl customizable Joystick (Base analog area + Stick knob) using smooth circular geometry.
-pub fn draw_goy_joystick(
+/// Renders the Classic customizable Joystick (Base analog area + Stick knob) using smooth circular geometry.
+pub fn draw_classic_joystick(
     b: &mut HudBatch,
     a: &HudAtlas,
     [x, y, w, h]: [f32; 4],
@@ -1985,8 +1990,8 @@ fn line(
         );
     }
 }
-/// Starling utility plates, with monochrome glyphs matching the other controls.
-fn starling_utility(
+/// Utility plates, with monochrome glyphs matching the other controls.
+fn hud_utility(
     b: &mut HudBatch,
     a: &HudAtlas,
     c: Control,
@@ -2030,7 +2035,7 @@ mod tests {
             for left_handed in [false, true] {
                 let mut touch = TouchControls::default();
                 touch.viewport(1920, 1080);
-                touch.settings.control_style = ControlStyle::GoyControl;
+                touch.settings.control_style = ControlStyle::Classic;
                 touch.settings.mode = Mode::Crosshair;
                 touch.settings.left_handed = left_handed;
                 touch.settings.joystick_style.move_area = area;

@@ -81,10 +81,58 @@ pub fn lock() -> std::sync::MutexGuard<'static, ()> {
 pub fn load(path: &Path) -> Vec<ServerEntry> {
     load_all(path).0
 }
+fn is_json_path(path: &Path) -> bool {
+    path.extension().and_then(|e| e.to_str()) == Some("json")
+}
+
 /// ServerList.load: the shown entries (`serverList`) and the hidden ones
 /// (`hiddenServerList`, `hidden` set), each in the file's order.
 pub fn load_all(path: &Path) -> (Vec<ServerEntry>, Vec<ServerEntry>) {
     let (mut shown, mut hidden) = (Vec::new(), Vec::new());
+    if is_json_path(path) {
+        if let Ok(text) = std::fs::read_to_string(path)
+            && let Ok(root) = serde_json::from_str::<serde_json::Value>(&text)
+            && let Some(list) = root.get("servers").and_then(|v| v.as_array())
+        {
+            for rec in list {
+                let Some(name) = rec.get("name").and_then(|v| v.as_str()) else {
+                    continue;
+                };
+                let Some(ip) = rec.get("ip").and_then(|v| v.as_str()) else {
+                    continue;
+                };
+                let entry = ServerEntry {
+                    name: name.to_owned(),
+                    ip: ip.to_owned(),
+                    icon: rec.get("icon").and_then(|v| v.as_str()).map(str::to_owned),
+                    accept_textures: rec.get("acceptTextures").and_then(|v| v.as_bool()),
+                    accepted_code_of_conduct: rec
+                        .get("acceptedCodeOfConduct")
+                        .and_then(|v| v.as_i64())
+                        .map(|n| n as i32)
+                        .unwrap_or(0),
+                };
+                if rec.get("hidden").and_then(|v| v.as_bool()).unwrap_or(false) {
+                    hidden.push(entry);
+                } else {
+                    shown.push(entry);
+                }
+            }
+            return (shown, hidden);
+        }
+        // Migrate legacy servers.dat beside root if servers.json does not exist yet.
+        let legacy = path
+            .parent()
+            .and_then(|p| p.parent())
+            .map(|root| root.join("servers.dat"))
+            .filter(|p| p.is_file());
+        if let Some(legacy_path) = legacy {
+            let pair = load_all(&legacy_path);
+            let _ = save_all(path, &pair.0, &pair.1);
+            return pair;
+        }
+        return (shown, hidden);
+    }
     let Ok(bytes) = std::fs::read(path) else {
         return (shown, hidden);
     };
@@ -125,6 +173,32 @@ pub fn save_all(
     servers: &[ServerEntry],
     hidden: &[ServerEntry],
 ) -> std::io::Result<()> {
+    if is_json_path(path) {
+        if let Some(dir) = path.parent() {
+            std::fs::create_dir_all(dir)?;
+        }
+        let rec = |e: &ServerEntry, is_hidden: bool| {
+            serde_json::json!({
+                "name": e.name,
+                "ip": e.ip,
+                "icon": e.icon,
+                "acceptTextures": e.accept_textures,
+                "acceptedCodeOfConduct": e.accepted_code_of_conduct,
+                "hidden": is_hidden,
+            })
+        };
+        let payload = serde_json::json!({
+            "servers": servers
+                .iter()
+                .map(|e| rec(e, false))
+                .chain(hidden.iter().map(|e| rec(e, true)))
+                .collect::<Vec<_>>(),
+        });
+        let json = serde_json::to_string_pretty(&payload).map_err(std::io::Error::other)?;
+        let tmp = path.with_extension(format!("json_tmp.{}", std::process::id()));
+        std::fs::write(&tmp, json + "\n")?;
+        return std::fs::rename(tmp, path);
+    }
     let flagged = |entry: &ServerEntry, flag: bool| {
         let mut tag = entry.to_tag();
         if let Tag::Compound(c) = &mut tag {
@@ -154,12 +228,28 @@ pub fn add_hidden(path: &Path, entry: ServerEntry) -> std::io::Result<()> {
 /// Puts `entry` first, keeping every other entry and field as the file has them (the hidden
 /// ones too). A file that is there but can't be read is left as it is.
 pub fn prepend(path: &Path, entry: &ServerEntry) -> std::io::Result<()> {
+    if is_json_path(path) {
+        let (mut shown, hidden) = load_all(path);
+        shown.insert(0, entry.clone());
+        return save_all(path, &shown, &hidden);
+    }
     insert(path, entry, |_| None)
 }
 /// Removes every entry `matches` accepts (given its name and address), keeping the other
 /// entries and every field as the file has them (the hidden ones too). Whether any went; a
 /// missing file has none, and the file is only written when something went.
 pub fn remove_where(path: &Path, matches: impl Fn(&str, &str) -> bool) -> std::io::Result<bool> {
+    if is_json_path(path) {
+        let (mut shown, mut hidden) = load_all(path);
+        let before = shown.len() + hidden.len();
+        shown.retain(|s| !matches(&s.name, &s.ip));
+        hidden.retain(|s| !matches(&s.name, &s.ip));
+        if shown.len() + hidden.len() == before {
+            return Ok(false);
+        }
+        save_all(path, &shown, &hidden)?;
+        return Ok(true);
+    }
     let bytes = match std::fs::read(path) {
         Ok(bytes) => bytes,
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(false),

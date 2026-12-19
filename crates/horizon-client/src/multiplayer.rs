@@ -226,7 +226,7 @@ fn centered_x(width: f32, text_width: f32) -> f32 {
     half(width) - half(text_width)
 }
 
-/// The server list, beside `saves/`; with `--player-dir`, the player's own.
+/// The server list in `config/servers.json`.
 pub fn servers_file(saves: &Path) -> PathBuf {
     servers_file_of(crate::logging::player_dir_override(), saves)
 }
@@ -234,11 +234,18 @@ pub fn servers_file(saves: &Path) -> PathBuf {
 /// [`servers_file`] for a given `--player-dir`.
 fn servers_file_of(player: Option<&Path>, saves: &Path) -> PathBuf {
     if let Some(player) = player {
-        return player.join("servers.dat");
+        return crate::logging::servers_file(player);
     }
-    saves
-        .parent()
-        .map_or_else(|| PathBuf::from("servers.dat"), |p| p.join("servers.dat"))
+    let home = if saves
+        .file_name()
+        .is_some_and(|n| n == "worlds" || n == "saves")
+    {
+        let p = saves.parent().unwrap_or(saves);
+        crate::logging::home_of(p)
+    } else {
+        saves
+    };
+    crate::logging::servers_file(home)
 }
 /// `ServerData.validateIcon`: any PNG up to 1024x1024 is kept in
 /// servers.dat. Drawing still needs 64x64 (`FaviconTexture.upload`).
@@ -2147,14 +2154,14 @@ mod tests {
 
     #[test]
     fn servers_dat_is_beside_saves_or_in_the_player_dir() {
-        let saves = Path::new("/games/shared/saves");
+        let saves = Path::new("/games/shared/minecraft/worlds");
         assert_eq!(
             servers_file_of(None, saves),
-            Path::new("/games/shared/servers.dat")
+            Path::new("/games/shared/config/servers.json")
         );
         assert_eq!(
             servers_file_of(Some(Path::new("/games/players/alex")), saves),
-            Path::new("/games/players/alex/servers.dat")
+            Path::new("/games/players/alex/config/servers.json")
         );
     }
 

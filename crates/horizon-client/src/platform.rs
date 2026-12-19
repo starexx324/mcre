@@ -31,6 +31,8 @@ pub struct Hooks {
     /// the system's notification), or let that reason go: a phone may cut a background app's
     /// internet, or end it, while the player signs in in the browser.
     pub keep_working: fn(&str, &str, bool),
+    /// Post a standalone notification for download errors or available updates.
+    pub notify_alert: fn(i32, &str, &str),
 }
 
 static HOOKS: OnceLock<Hooks> = OnceLock::new();
@@ -70,6 +72,13 @@ pub fn clipboard_set(text: &str) -> Option<bool> {
 pub fn keep_working(reason: &str, line: &str, on: bool) {
     if let Some(h) = HOOKS.get() {
         (h.keep_working)(reason, line, on);
+    }
+}
+
+/// Posts a user notification for download errors or available updates.
+pub fn notify_alert(id: i32, title: &str, line: &str) {
+    if let Some(h) = HOOKS.get() {
+        (h.notify_alert)(id, title, line);
     }
 }
 

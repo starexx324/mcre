@@ -18,17 +18,35 @@ fn auto_window(system: Option<bool>) -> EffectiveOutput {
 /// Calibrate on the graphics screen's HDR page, clicked: whether calibration opened (its
 /// row is blocked without an offer, or with Auto and no positive report).
 fn calibrates(ui: &mut OptionsUi, s: &mut Settings, atlas: &HudAtlas) -> bool {
-    use crate::graphics_ui::{H, Item};
-    ui.graphics.show(crate::graphics_ui::Page::Hdr);
-    let (x, y) = ui
-        .graphics
-        .point_at(s, ui.size, Item::Horizon(H::HdrCalibrate));
-    ui.click(s, atlas, x, y, ui.size, ui.framebuffer, false, false);
+    let size = (ui.size.0, 3000.0);
+    let (widgets, ..) = ui.layout(s, size.0, size.1);
+    let w = widgets
+        .iter()
+        .find(|w| {
+            matches!(
+                &w.kind,
+                WKind::Button {
+                    act: Act::GfxHdrCalibrate,
+                    ..
+                }
+            )
+        })
+        .expect("HdrCalibrate button on Page::Video");
+    ui.click(
+        s,
+        atlas,
+        w.x + 1.0,
+        w.y + 1.0,
+        size,
+        ui.framebuffer,
+        false,
+        false,
+    );
     ui.page() == Page::HdrCalibration
 }
 
-/// Opening the graphics screen keeps the offer and report of the renderer the options are
-/// drawn for: the screen opens afresh, the output doesn't go with it.
+/// Opening the Video page keeps the offer and report of the renderer the options are
+/// drawn for: the output stays available across page navigation.
 #[test]
 fn opening_the_graphics_screen_keeps_the_offer_and_report() {
     let atlas = atlas();
@@ -47,16 +65,16 @@ fn opening_the_graphics_screen_keeps_the_offer_and_report() {
         (-1.0, -1.0),
         &mut |_, _| {},
     );
-    ui.show(Page::Graphics);
+    ui.show(Page::Video);
     assert!(calibrates(&mut ui, &mut s, &atlas));
     // And again, from another page and back.
     ui.back(&mut s);
     ui.back(&mut s);
-    ui.show(Page::Graphics);
+    ui.show(Page::Video);
     assert!(calibrates(&mut ui, &mut s, &atlas));
 }
 
-/// A report that changes while the graphics screen is open (Auto's system HDR turned on)
+/// A report that changes while Video Settings is open (Auto's system HDR turned on)
 /// shows on the next draw, with no setting applied.
 #[test]
 fn a_changed_report_shows_without_an_apply() {
@@ -68,7 +86,7 @@ fn a_changed_report_shows_without_an_apply() {
         ..Default::default()
     };
     let batch = || HudBatch::scratch([427, 240]);
-    ui.show(Page::Graphics);
+    ui.show(Page::Video);
     ui.draw_test_frame(
         &s,
         auto_window(Some(false)),
@@ -89,28 +107,26 @@ fn a_changed_report_shows_without_an_apply() {
     assert!(calibrates(&mut ui, &mut s, &atlas));
 }
 
-/// Shader packs, both kinds, are on the graphics screen's Shaders page: its Shader
-/// Packs... opens the pack list, listed afresh, and Done comes back to that page.
+/// Shader packs, both kinds, are on the Video page: its Shader
+/// Packs... opens the pack list, listed afresh, and Done comes back to Video.
 #[test]
 fn the_graphics_shaders_page_opens_the_shader_pack_list() {
-    use crate::graphics_ui::{H, Item};
     use winit::keyboard::KeyCode;
     let atlas = atlas();
     let mut s = Settings::default();
     let mut ui = OptionsUi {
-        size: (427.0, 240.0),
+        size: (427.0, 3000.0),
         ..Default::default()
     };
-    ui.show(Page::Graphics);
-    ui.graphics.show(crate::graphics_ui::Page::Shaders);
-    let packs = Item::Horizon(H::ShaderPacks);
+    ui.show(Page::Video);
+    let target = FocusId::Act(Act::Push(Page::ShaderPacks));
     assert!(
-        (0..40).any(|_| {
+        (0..200).any(|_| {
             ui.key(&mut s, &atlas, KeyCode::Tab, None);
-            ui.graphics.focused_row() == Some(packs)
+            ui.focus.as_ref() == Some(&target)
         }),
         "{:?}",
-        ui.graphics.focused()
+        ui.focus
     );
     let events = ui.key(&mut s, &atlas, KeyCode::Enter, None);
     assert_eq!(ui.page(), Page::ShaderPacks);
@@ -118,37 +134,28 @@ fn the_graphics_shaders_page_opens_the_shader_pack_list() {
     // The picked pack's own settings are read with the list.
     assert!(events.contains(&Event::OpenShaderOptions), "{events:?}");
     ui.back(&mut s);
-    assert_eq!(ui.page(), Page::Graphics);
-    assert_eq!(
-        ui.graphics.open_page(),
-        Some(crate::graphics_ui::Page::Shaders)
-    );
+    assert_eq!(ui.page(), Page::Video);
 }
 
 #[test]
 fn the_graphics_screens_wheel_scrolls_even_over_a_slider_being_changed() {
-    use crate::graphics_ui::{H, Item};
-    use winit::keyboard::KeyCode as K;
+    use crate::graphics_ui::H;
     let mut s = Settings::default();
     let mut ui = OptionsUi::default();
-    ui.show(Page::Graphics);
-    ui.graphics.show(crate::graphics_ui::Page::Performance);
+    ui.show(Page::Video);
     let size = (640.0, 360.0);
     s.horizon.chunk_updates = 16;
-    let chunk_updates = Item::Horizon(H::ChunkUpdates);
-    // Tab onto it: the arrows change it.
-    while ui.graphics.focused_row() != Some(chunk_updates) {
-        shell::Hosted::key(&mut ui.graphics, &mut s, K::Tab, None, false, size);
-    }
-    assert!(ui.graphics.changes_value());
-    let before = ui.graphics.scroll_amount();
+    ui.focus = Some(FocusId::Slider(Opt::Horizon(H::ChunkUpdates)));
+    ui.focus_from_keyboard = true;
+    ui.can_change_value = true;
+    let before = ui.scroll;
     ui.wheel(&mut s, size, (320.0, 150.0), [1920, 1080], -1.0);
     assert_eq!(s.horizon.chunk_updates, 16);
-    assert!(ui.graphics.scroll_amount() > before);
+    assert!(ui.scroll > before);
 }
 
-/// A window holding HDR output back (a start failed on its driver) shows it on the HDR page
-/// as soon as the graphics screen opens, with no setting applied: the row's line, and
+/// A window holding HDR output back (a start failed on its driver) shows it on the HDR section
+/// as soon as the Video screen opens: the row's tooltip/disabled state, and
 /// Calibrate blocked, where the same window not holding it back calibrates.
 #[test]
 fn a_held_hdr_start_shows_as_the_graphics_screen_opens() {
@@ -179,9 +186,9 @@ fn a_held_hdr_start_shows_as_the_graphics_screen_opens() {
             (-1.0, -1.0),
             &mut |_, _| {},
         );
-        ui.show(Page::Graphics);
+        ui.show(Page::Video);
         assert!(calibrates(&mut ui, &mut s, &atlas) != held, "held {held}");
-        assert_eq!(ui.graphics.screen.output.held, held);
+        assert_eq!(ui.output.held, held);
     }
 }
 

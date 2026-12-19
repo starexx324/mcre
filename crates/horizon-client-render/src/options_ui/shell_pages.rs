@@ -17,8 +17,6 @@ impl OptionsUi {
     /// through them, so no input path can miss one.
     pub(super) fn shell(&self) -> Option<&dyn shell::Hosted> {
         match self.page() {
-            Page::Extras => Some(&self.extras),
-            page if Self::graphics_page(page).is_some() => Some(&self.graphics),
             Page::ControllerRadial => Some(&self.radial),
             Page::ControllerRadialPick => Some(&self.radial_pick),
             page if Self::controller_page(page).is_some() => Some(&self.controller),
@@ -28,10 +26,7 @@ impl OptionsUi {
         }
     }
     pub(super) fn shell_mut(&mut self) -> Option<&mut dyn shell::Hosted> {
-        self.graphics.screen.output = self.output;
         match self.page() {
-            Page::Extras => Some(&mut self.extras),
-            page if Self::graphics_page(page).is_some() => Some(&mut self.graphics),
             Page::ControllerRadial => Some(&mut self.radial),
             Page::ControllerRadialPick => Some(&mut self.radial_pick),
             page if Self::controller_page(page).is_some() => Some(&mut self.controller),
@@ -65,9 +60,7 @@ impl OptionsUi {
             return;
         }
         // Every shell: the click may have changed the page.
-        let shells: [&mut dyn shell::Hosted; 7] = [
-            &mut self.extras,
-            &mut self.graphics,
+        let shells: [&mut dyn shell::Hosted; 5] = [
             &mut self.controller,
             &mut self.radial,
             &mut self.radial_pick,
@@ -84,10 +77,9 @@ impl OptionsUi {
             shell.clear_opened_focus();
         }
     }
-    /// The window's size, for the graphics and controller screens' rows that step an option
+    /// The window's size, for the controller screen's rows that step an option
     /// (`Opt::cycle`, which a fullscreen resolution needs): before each input that can press one.
     pub(super) fn shell_framebuffers(&mut self) {
-        self.graphics.screen.framebuffer = self.framebuffer;
         self.controller.screen.framebuffer = self.framebuffer;
     }
     /// Who and what Controller Settings is about: the game sets it before each draw.

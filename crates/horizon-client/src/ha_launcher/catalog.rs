@@ -248,6 +248,13 @@ impl Config {
             config.renderer = RendererMode::Vulkan;
         }
         let legacy = std::fs::read(config.game_home(home).join("horizon-touch.json"))
+            .or_else(|_| {
+                std::fs::read(
+                    crate::ha_launcher::client::touch::Settings::touch_config_file(
+                        &config.game_home(home),
+                    ),
+                )
+            })
             .ok()
             .and_then(|bytes| serde_json::from_slice::<serde_json::Value>(&bytes).ok())
             .unwrap_or_default();
@@ -404,8 +411,8 @@ impl Config {
             }
         }
         settings.save(&options_path);
-        let touch_path = game.join("horizon-touch.json");
-        let mut touch_cfg = crate::ha_launcher::client::touch::Settings::load_from(&touch_path);
+        let touch_path = crate::ha_launcher::client::touch::Settings::touch_config_file(&game);
+        let mut touch_cfg = crate::ha_launcher::client::touch::Settings::load_home(&game);
         touch_cfg.disable_game_animations = self.disable_game_animations;
         touch_cfg.resolution_scale_percent = settings.horizon.resolution_scale.clamp(25, 100);
         let _ = touch_cfg.save_to(&touch_path);
@@ -2007,18 +2014,18 @@ impl Catalog {
                         &self.config.custom_profile_name,
                     );
                     self.config.custom_profile_name = clean.clone();
-                    let mut touch = crate::ha_launcher::client::touch::Settings::load_from(
-                        &game_home.join("horizon-touch.json"),
-                    );
+                    let mut touch =
+                        crate::ha_launcher::client::touch::Settings::load_home(&game_home);
                     touch.active_profile = clean.clone();
                     let _ = touch.save_profile(&game_home, &clean);
-                    self.status =
-                        format!("Saved controls as '{clean}' in controlmap/{clean}.json.");
+                    self.status = format!(
+                        "Saved controls as '{clean}' in {}/{clean}.json.",
+                        touch.control_style.storage_subdir()
+                    );
                 } else if self.editing == Some("profile_desc") {
                     let game_home = self.config.game_home(home);
-                    let mut touch = crate::ha_launcher::client::touch::Settings::load_from(
-                        &game_home.join("horizon-touch.json"),
-                    );
+                    let mut touch =
+                        crate::ha_launcher::client::touch::Settings::load_home(&game_home);
                     let name = self.config.custom_profile_name.trim().to_owned();
                     let desc = self.config.custom_profile_desc.trim().to_owned();
                     if self.config.preset_edit_mode == "edit" && !touch.is_default_preset() {

@@ -67,8 +67,8 @@ impl Kind {
     /// and a data pack put in a world instead.
     pub fn folder(self) -> Option<&'static str> {
         match self {
-            Kind::ResourcePack => Some("resourcepacks"),
-            Kind::Shader => Some("shaderpacks"),
+            Kind::ResourcePack => Some("minecraft/resourcepacks"),
+            Kind::Shader => Some("minecraft/shaderpacks"),
             Kind::Modpack | Kind::Mod | Kind::DataPack => None,
         }
     }

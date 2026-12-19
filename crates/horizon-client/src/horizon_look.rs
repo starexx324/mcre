@@ -49,10 +49,10 @@ pub(crate) fn give() {
             control_large: theme::CONTROL_LARGE,
         },
         fonts: Some(Fonts {
-            regular: theme::fonts::GEIST_REGULAR,
-            medium: theme::fonts::GEIST_MEDIUM,
-            semibold: theme::fonts::GEIST_SEMIBOLD,
-            mono: theme::fonts::GEIST_MONO,
+            regular: theme::fonts::MONOCRAFT_REGULAR,
+            medium: theme::fonts::MONOCRAFT_REGULAR,
+            semibold: theme::fonts::MONOCRAFT_SEMIBOLD,
+            mono: theme::fonts::MONOCRAFT_REGULAR,
         }),
     });
 }

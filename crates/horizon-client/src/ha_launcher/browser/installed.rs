@@ -9,7 +9,7 @@ use serde::{Deserialize, Serialize};
 use std::fs;
 use std::path::{Path, PathBuf};
 
-const MANIFEST: &str = "mod-browser.json";
+const MANIFEST: &str = "cache/browser/installed.json";
 /// How deep required dependencies are followed.
 const MAX_DEPTH: usize = 4;
 

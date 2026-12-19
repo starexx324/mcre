@@ -149,13 +149,18 @@ impl OptionsUi {
                     tr("options.online"),
                     Act::Push(Page::Online),
                 ));
-                let entries = [
+                let mut tail = vec![("options.credits_and_attribution", Some(Page::Credits))];
+                if !horizon_extras() {
+                    tail.insert(0, ("options.telemetry", None));
+                }
+                let tail = with_diagnostics(tail);
+
+                let base: [(&str, Option<Page>); 8] = [
                     // Everywhere for the layers and Main Hand; `skin_page` adds the name and skin.
                     ("options.accountSettings", Some(Page::Skin)),
                     ("options.sounds", Some(Page::Sound)),
-                    // Video Settings... opens Horizon's graphics screen, which holds every
-                    // video option, as Sodium's replaces vanilla's.
-                    ("options.video", Some(Page::Graphics)),
+                    // Video Settings... opens Minecraft's standard Video page with all graphics options.
+                    ("options.video", Some(Page::Video)),
                     ("options.controls", Some(Page::Controls)),
                     (
                         "options.language",
@@ -167,42 +172,61 @@ impl OptionsUi {
                         (!self.split_guest).then_some(Page::Packs),
                     ),
                     ("options.accessibility", Some(Page::Accessibility)),
-                    // Vanilla's Telemetry Data and Credits slots: Horizon's
-                    // settings and its mods, as a mod adds its button here.
-                    // Credits & Attribution (WinScreen's credits) follows them.
-                    ("horizon.pages.open.horizon_settings", Some(Page::Horizon)),
-                    // Starling's Mods page (`open_at`).
-                    ("horizon.pages.open.mods", Some(Page::NativeGame)),
-                    ("options.credits_and_attribution", Some(Page::Credits)),
                 ];
-                // horizon-extras: without it, vanilla's last row instead of Horizon Settings and
-                // Mods: Telemetry Data (greyed: nothing is sent) and Credits & Attribution.
-                let plain;
-                let entries: &[_] = if horizon_extras() {
-                    &entries
-                } else {
-                    plain = [
-                        &entries[..entries.len() - 3],
-                        &[
-                            ("options.telemetry", None),
-                            ("options.credits_and_attribution", Some(Page::Credits)),
-                        ],
-                    ]
-                    .concat();
-                    &plain
-                };
-                let entries = with_diagnostics(entries);
-                let items: Vec<_> = entries
+                let mut buttons: Vec<Widget> = base
                     .into_iter()
-                    .map(|(key, page)| (key, page.map_or(Act::None, Act::Push)))
+                    .map(|(key, page)| {
+                        let b = button(0.0, 0.0, 150.0, tr(key), page.map_or(Act::None, Act::Push));
+                        if page.is_none() { inactive(b) } else { b }
+                    })
                     .collect();
-                let rows = items.len().div_ceil(2) as f32;
-                let gy = (61.0 + 30.0f32).min(h - 33.0 - rows * 24.0);
-                for (i, (key, act)) in items.into_iter().enumerate() {
-                    let x = cx - 158.0 + 4.0 + (i % 2) as f32 * 158.0;
-                    let y = gy + (i / 2) as f32 * 24.0;
-                    let b = button(x, y, 150.0, tr(key), act.clone());
-                    out.push(if act == Act::None { inactive(b) } else { b });
+                if horizon_extras() {
+                    for (key, page) in [
+                        ("horizon.pages.open.extras", Page::Extras),
+                        ("horizon.pages.open.pvp", Page::Pvp),
+                    ] {
+                        buttons.push(button(0.0, 0.0, 150.0, tr(key), Act::Push(page)));
+                    }
+                    buttons.push(self.extra_button(s, crate::extras::Item::NoAi));
+                    if !s.extras.no_ai {
+                        buttons.push(button(
+                            0.0,
+                            0.0,
+                            150.0,
+                            tr("horizon.pages.open.agent"),
+                            Act::Push(Page::Agent),
+                        ));
+                    }
+                    for (i, title) in Self::horizon_setting_pages() {
+                        buttons.push(button(
+                            0.0,
+                            0.0,
+                            150.0,
+                            tr(title),
+                            Act::Push(Page::Added(i)),
+                        ));
+                    }
+                }
+                for (key, page) in tail {
+                    let b = button(0.0, 0.0, 150.0, tr(key), page.map_or(Act::None, Act::Push));
+                    buttons.push(if page.is_none() { inactive(b) } else { b });
+                }
+
+                let rows = buttons.len().div_ceil(2) as f32;
+                let step = if rows <= 5.0 {
+                    24.0
+                } else {
+                    ((h - 82.0) / rows).floor().clamp(20.0, 24.0)
+                };
+                let gy = if rows <= 5.0 {
+                    (61.0 + 30.0f32).min(h - 33.0 - rows * 24.0)
+                } else {
+                    (h - 30.0 - rows * step).max(52.0)
+                };
+                for (i, mut b) in buttons.into_iter().enumerate() {
+                    b.x = cx - 158.0 + 4.0 + (i % 2) as f32 * 158.0;
+                    b.y = gy + (i / 2) as f32 * step;
+                    out.push(b);
                 }
                 out.push(done(h - 27.0));
                 top = 0.0;
@@ -341,22 +365,6 @@ impl OptionsUi {
                 });
                 let row_left = cx - 170.0;
                 let scrollbar_x = row_left + 340.0 + 6.0 + 2.0;
-                // VideoSettingsScreen.addTitle: a changed graphics API needs a restart.
-                if page == Page::Video && s.horizon.api != s.startup_api {
-                    out.push(Widget {
-                        x: 0.0,
-                        y: 15.0,
-                        w,
-                        h: 9.0,
-                        kind: WKind::Text {
-                            text: tr("options.restartRequired"),
-                            color: rgba(223, 80, 80, 255),
-                            centered: true,
-                        },
-                        list: false,
-                        row: 0,
-                    });
-                }
                 let list_start = out.len();
                 let mut y = top + 2.0 - self.scroll;
                 let mut last_category = "";
@@ -684,7 +692,26 @@ impl OptionsUi {
                     });
                 let pair_w = (list_w - 10.0) / 2.0;
                 if matches!(page, Page::Video | Page::Controls | Page::ModBrowser) {
-                    top = 38.0;
+                    top = if page == Page::Video && s.horizon.api != s.startup_api {
+                        50.0
+                    } else {
+                        38.0
+                    };
+                }
+                if page == Page::Video && s.horizon.api != s.startup_api {
+                    out.push(Widget {
+                        x: 0.0,
+                        y: 39.0,
+                        w,
+                        h: 9.0,
+                        kind: WKind::Text {
+                            text: tr("options.restartRequired"),
+                            color: rgba(223, 80, 80, 255),
+                            centered: true,
+                        },
+                        list: false,
+                        row: 0,
+                    });
                 }
                 out.push(Widget {
                     x: 0.0,
@@ -811,14 +838,29 @@ impl OptionsUi {
                             y += 5.0;
                         }
                         Row::Big(opt) => {
-                            out.push(option_widget(s, opt, list_left, y + 2.0, list_w));
+                            out.push(option_widget_with(
+                                s,
+                                &self.output,
+                                opt,
+                                list_left,
+                                y + 2.0,
+                                list_w,
+                            ));
                             y += 25.0;
                         }
                         Row::Pair(a, b) => {
-                            out.push(option_widget(s, a, list_left, y + 2.0, pair_w));
+                            out.push(option_widget_with(
+                                s,
+                                &self.output,
+                                a,
+                                list_left,
+                                y + 2.0,
+                                pair_w,
+                            ));
                             if let Some(b) = b {
-                                out.push(option_widget(
+                                out.push(option_widget_with(
                                     s,
+                                    &self.output,
                                     b,
                                     list_left + pair_w + 10.0,
                                     y + 2.0,
@@ -940,8 +982,8 @@ impl OptionsUi {
                     Page::Accessibility => {
                         Some(("options.accessibility.link", Act::AccessibilityHelp))
                     }
-                    // Starling's Mods page.
-                    Page::NativeGame => Some(("horizon.mods.open_folder", Act::OpenModFolder)),
+                    // Mods page removed.
+                    Page::NativeGame => None,
                     Page::Skin if self.viewing_wardrobe_capes() => {
                         Some(("starling.wardrobe.open_folder", Act::OpenWardrobeFolder))
                     }

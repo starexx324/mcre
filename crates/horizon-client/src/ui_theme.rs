@@ -15,30 +15,56 @@ use crate::hud::{HudAtlas, HudBatch, Rect};
 use ab_glyph::{Font as _, FontRef, PxScale, ScaleFont as _};
 use std::{cell::RefCell, collections::HashMap, path::Path};
 
-/// A Horizon-only preference from `horizon.txt` beside `options.txt`
-/// (`key:value` lines), so vanilla's options file stays exactly as vanilla
-/// writes it.
+/// Reads a preference from `config/settings.json` (`preferences`), falling back to `horizon.txt`.
 pub fn preference(dir: &Path, key: &str) -> Option<String> {
+    let settings = horizon_client_render::logging::settings_file(dir);
+    if let Ok(raw) = std::fs::read_to_string(&settings)
+        && let Ok(val) = serde_json::from_str::<serde_json::Value>(&raw)
+        && let Some(v) = val.get("preferences").and_then(|p| p.get(key))
+    {
+        return match v {
+            serde_json::Value::String(s) => Some(s.clone()),
+            serde_json::Value::Bool(b) => Some(b.to_string()),
+            serde_json::Value::Number(n) => Some(n.to_string()),
+            _ => None,
+        };
+    }
     let text = std::fs::read_to_string(dir.join("horizon.txt")).ok()?;
     text.lines().find_map(|l| {
         let (k, v) = l.split_once(':')?;
         (k.trim() == key).then(|| v.trim().to_owned())
     })
 }
-/// Set (or with None remove) one preference, keeping the others.
+/// Set (or with None remove) one preference inside `config/settings.json` (`preferences`).
 pub(crate) fn set_preference(dir: &Path, key: &str, value: Option<&str>) {
-    let text = std::fs::read_to_string(dir.join("horizon.txt")).unwrap_or_default();
-    let mut lines: Vec<String> = text
-        .lines()
-        .filter(|l| l.split_once(':').is_none_or(|(k, _)| k.trim() != key))
-        .map(str::to_owned)
-        .collect();
-    if let Some(v) = value {
-        lines.push(format!("{key}:{v}"));
+    let settings = horizon_client_render::logging::settings_file(dir);
+    if let Some(parent) = settings.parent() {
+        let _ = std::fs::create_dir_all(parent);
     }
-    let mut out = lines.join("\n");
-    out.push('\n');
-    let _ = std::fs::write(dir.join("horizon.txt"), out);
+    let mut doc: serde_json::Value = std::fs::read_to_string(&settings)
+        .ok()
+        .and_then(|s| serde_json::from_str(&s).ok())
+        .unwrap_or_else(|| serde_json::json!({}));
+    if !doc.is_object() {
+        doc = serde_json::json!({});
+    }
+    let prefs = doc
+        .as_object_mut()
+        .unwrap()
+        .entry("preferences")
+        .or_insert_with(|| serde_json::json!({}));
+    if !prefs.is_object() {
+        *prefs = serde_json::json!({});
+    }
+    let map = prefs.as_object_mut().unwrap();
+    if let Some(v) = value {
+        map.insert(key.to_owned(), serde_json::Value::String(v.to_owned()));
+    } else {
+        map.remove(key);
+    }
+    if let Ok(text) = serde_json::to_string_pretty(&doc) {
+        let _ = std::fs::write(&settings, text + "\n");
+    }
 }
 
 /// The overlays' palette (`menu_style`) in the HUD's colour encoding, plus the
@@ -131,13 +157,16 @@ pub enum Face {
 }
 #[cfg(not(test))]
 const TEST_FONTS: Option<horizon_client_render::menu_style::Fonts> = None;
+pub const MOJANG_LOGO_PNG: &[u8] =
+    include_bytes!("../assets/horizon/textures/gui/mojangstudios.png");
+
 #[cfg(test)]
 const TEST_FONTS: Option<horizon_client_render::menu_style::Fonts> =
     Some(horizon_client_render::menu_style::Fonts {
-        regular: horizon_theme::fonts::GEIST_REGULAR,
-        medium: horizon_theme::fonts::GEIST_MEDIUM,
-        semibold: horizon_theme::fonts::GEIST_SEMIBOLD,
-        mono: horizon_theme::fonts::GEIST_MONO,
+        regular: horizon_theme::fonts::MONOCRAFT_REGULAR,
+        medium: horizon_theme::fonts::MONOCRAFT_REGULAR,
+        semibold: horizon_theme::fonts::MONOCRAFT_SEMIBOLD,
+        mono: horizon_theme::fonts::MONOCRAFT_REGULAR,
     });
 struct Fonts {
     faces: [FontRef<'static>; 4],
@@ -848,12 +877,7 @@ fn wordmark(atlas: &HudAtlas, batch: &mut HudBatch) {
     let small = (size * 0.25).clamp(micro(), 18.0);
     let block = size * 1.45 + small * 0.6 + small * 1.5;
     let top = (ui.h - block) / 2.0;
-    // Starling's name on its own app (Android), Horizon's everywhere else.
-    let (name, tagline) = if cfg!(target_os = "android") {
-        ("Starling", "Minecraft on Android, in Rust")
-    } else {
-        ("Horizon", "Rust based minecraft client")
-    };
+    let (name, tagline) = ("Minecraft Rust", "Minecraft Java Edition in Rust");
     ui.text_centered(Face::Semibold, size, ui.w / 2.0, top, BOOT_TEXT, name);
     ui.text_centered(
         Face::Mono,

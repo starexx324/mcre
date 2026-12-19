@@ -792,6 +792,7 @@ impl PadSettings {
     pub fn save(&self, dir: &Path) {
         let path = dir.join(FILE);
         if *self != Self::default() || path.exists() {
+            let _ = fs::create_dir_all(dir);
             let _ = fs::write(path, self.serialize());
         }
     }

@@ -330,7 +330,7 @@ mod tests {
         assert_eq!(update_for_abi(&preview, "0.2.2", "arm64-v8a"), None);
         let release = json!({"tag_name": "v0.8.0", "assets": [
             asset("starling-preview-0.8.0-arm64-v8a.apk"),
-            asset("StarlingVisuals.zip"),
+            asset("Visuals.zip"),
             asset("starling-0.8.0-arm64-v8a.apk"),
         ]});
         let update = update_for_abi(&release, "0.2.2", "arm64-v8a").unwrap();

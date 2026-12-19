@@ -119,7 +119,7 @@ impl CustomButton {
     }
     pub fn label(&self) -> String {
         if !self.custom_label.trim().is_empty() {
-            return self.custom_label.trim().to_owned();
+            return self.custom_label.clone();
         }
         let tokens = self.active_tokens();
         if tokens.is_empty() {
@@ -237,7 +237,7 @@ impl TouchControls {
         }
         false
     }
-    /// Handles touch input for `visible_in_menu` GoyControl buttons & auxiliary controls while any
+    /// Handles touch input for `visible_in_menu` Classic buttons & auxiliary controls while any
     /// menu (Main Title Menu, Inventory, Container, Pause, Options) is open.
     pub fn menu_update(&mut self, id: u64, point: [f32; 2], started: bool, ended: bool) -> bool {
         if self.custom_fingers.contains_key(&id) || (started && self.custom_at(point).is_some()) {
@@ -514,9 +514,9 @@ impl TouchControls {
                 continue;
             }
             let p = self.custom_placement(i);
-            let is_goy =
-                self.settings.control_style == layout::ControlStyle::GoyControl || p.use_goy_style;
-            if is_goy && self.goy_rendered_by_ui && self.editor.is_none() {
+            let is_classic =
+                self.settings.control_style == layout::ControlStyle::Classic || p.use_classic_style;
+            if is_classic && self.classic_rendered_by_ui && self.editor.is_none() {
                 continue;
             }
             let [nx, ny, nw, nh] = p.rect(self.aspect());
@@ -533,8 +533,8 @@ impl TouchControls {
             if opacity <= 0.001 {
                 continue;
             }
-            if is_goy {
-                draw_goy_static_button(b, a, rect, &p, &button.label(), held, toggled, opacity);
+            if is_classic {
+                draw_classic_static_button(b, a, rect, &p, &button.label(), held, toggled, opacity);
             } else {
                 text_button(
                     b,

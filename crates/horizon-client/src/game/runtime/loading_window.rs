@@ -9,7 +9,11 @@ use std::borrow::Cow;
 #[cfg(target_os = "android")]
 fn start_marker(previous: Option<&Renderer>) -> Option<std::path::PathBuf> {
     previous.is_none().then(|| {
-        let marker = Game::options_path().with_file_name(horizon_client::graphics::RENDERER_MARKER);
+        let marker =
+            horizon_client::logging::other_dir(&Game::player_dir()).join(horizon_client::graphics::RENDERER_MARKER);
+        if let Some(parent) = marker.parent() {
+            let _ = std::fs::create_dir_all(parent);
+        }
         let _ = std::fs::write(&marker, "the renderer was starting\n");
         horizon_client::graphics::note_start_marker(&marker);
         marker
@@ -673,7 +677,7 @@ pub(super) fn start_game<'a>(
                 // Start after the window is handed over, so --world uses the
                 // same responsive initialization path as the title screen.
                 let title = game
-                    .new_title(std::env::current_dir()?.join("saves"))
+                    .new_title(horizon_client::logging::worlds_dir(&std::env::current_dir()?))
                     .with_user(|| game.options.player_name());
                 game.show_title(title);
                 game.pending_entry = Some(PendingWorldEntry::Local {
@@ -688,7 +692,7 @@ pub(super) fn start_game<'a>(
         None if handoff => {}
         None => {
             let mut title = game
-                .new_title(std::env::current_dir()?.join("saves"))
+                .new_title(horizon_client::logging::worlds_dir(&std::env::current_dir()?))
                 .with_user(|| game.options.player_name());
             title.last_server = game.settings.file.string("lastServer");
             title.skip_multiplayer_warning = game.settings.file.bool("skipMultiplayerWarning");

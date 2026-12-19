@@ -54,13 +54,15 @@ pub struct TouchUi {
     pub gyro_sensitivity_dragging: bool,
     /// The global button scale slider of the Buttons tab is being dragged.
     pub button_scale_dragging: bool,
+    /// The global controls opacity slider of the Buttons tab is being dragged.
+    pub controls_opacity_dragging: bool,
     /// Step state for the Floating Menu "Send Custom Input" picker modal.
     pub custom_input_picker: crate::android_controls::PickerStep,
     /// Horizontal scroll offset for the Floating Menu custom keyboard picker.
     pub custom_kb_scroll_x: f32,
     /// Active drag state `(touch_id, last_x, moved)` for the Floating Menu custom keyboard picker.
     pub custom_kb_drag: Option<(u64, f32, bool)>,
-    pub goy_mode: bool,
+    pub classic_mode: bool,
     pub virtual_mouse: bool,
     pub virtual_mouse_available: bool,
     pub keyboard_button: bool,
@@ -71,8 +73,8 @@ pub struct TouchUi {
     pub cursor_initialized: bool,
     /// Last observed playable viewport `(width, height)` in GUI coordinates for proportional resize handling.
     pub last_viewport: Option<(f32, f32)>,
-    /// Manual in-game virtual pointer override when toggled via GoyControl's `mouse.virtual.toggle` button.
-    pub goy_in_game_mouse: bool,
+    /// Manual in-game virtual pointer override when toggled via Classic's `mouse.virtual.toggle` button.
+    pub classic_in_game_mouse: bool,
     pub open_anim: Cell<f32>,
     pub tab_anim: Cell<f32>,
     pub last_anim_tick: Cell<Option<Instant>>,
@@ -121,10 +123,11 @@ impl Default for TouchUi {
             resolution_scale_dragging: false,
             gyro_sensitivity_dragging: false,
             button_scale_dragging: false,
+            controls_opacity_dragging: false,
             custom_input_picker: crate::android_controls::PickerStep::None,
             custom_kb_scroll_x: 0.0,
             custom_kb_drag: None,
-            goy_mode: false,
+            classic_mode: false,
             virtual_mouse: false,
             virtual_mouse_available: false,
             keyboard_button: false,
@@ -132,7 +135,7 @@ impl Default for TouchUi {
             pointer_off: false,
             cursor_initialized: false,
             last_viewport: None,
-            goy_in_game_mouse: false,
+            classic_in_game_mouse: false,
             open_anim: Cell::new(0.0),
             tab_anim: Cell::new(1.0),
             last_anim_tick: Cell::new(None),
@@ -200,6 +203,8 @@ pub enum InGameMenuAction {
     StepGyroSensitivity(i32),
     SetButtonScale(f32),
     StepButtonScale(i32),
+    SetControlsOpacity(f32),
+    StepControlsOpacity(i32),
     TriggerKey(KeyCode),
     OpenKeyboard,
     /// Kill the game process now (no save, no shutdown sequence).
@@ -557,7 +562,7 @@ impl TouchUi {
     /// - When the Floating Menu is open, returns true.
     /// - In MCPE mode: hidden when MCPE gameplay controls are visible; automatically visible
     ///   when MCPE controls are hidden (menus, inventory, HUD hidden, or all controls hidden).
-    /// - In GoyControl mode: visible in menus or when toggled on in-game via `mouse.virtual.toggle`.
+    /// - In Classic mode: visible in menus or when toggled on in-game via `mouse.virtual.toggle`.
     pub fn compute_virtual_mouse_visibility(
         &mut self,
         controls: &crate::android_controls::TouchControls,
@@ -580,7 +585,7 @@ impl TouchUi {
             return false;
         }
         if !controls.settings.virtual_mouse_enabled {
-            self.goy_in_game_mouse = false;
+            self.classic_in_game_mouse = false;
             return false;
         }
         // The Mouse button is an explicit hide override, including after
@@ -593,7 +598,7 @@ impl TouchUi {
         }
         // Gameplay requires an explicit press too. Losing capture or hiding the HUD
         // must never resurrect a menu cursor.
-        self.goy_in_game_mouse
+        self.classic_in_game_mouse
     }
 
     /// Captures a physical or soft-keyboard `KeyCode` when the `Send Custom Input` picker modal is open.
@@ -715,6 +720,8 @@ impl TouchUi {
         self.pointer_size_dragging = false;
         self.mouse_speed_dragging = false;
         self.resolution_scale_dragging = false;
+        self.button_scale_dragging = false;
+        self.controls_opacity_dragging = false;
         self.custom_kb_drag = None;
         self.hub_scroll_drag = None;
     }
@@ -888,7 +895,7 @@ impl TouchUi {
             56.
         };
         if menu
-            && !self.goy_mode
+            && !self.classic_mode
             && self.keyboard_button
             && (3.0..23.0).contains(&p[1])
             && (right - 56.0..right).contains(&p[0])
@@ -896,14 +903,14 @@ impl TouchUi {
             return Some(Action::Keyboard);
         }
         if menu
-            && !self.goy_mode
+            && !self.classic_mode
             && self.virtual_mouse_available
             && (3.0..23.0).contains(&p[1])
             && (w - 112.0..w - 56.0).contains(&p[0])
         {
             return Some(Action::VirtualMouse);
         }
-        if !self.goy_mode {
+        if !self.classic_mode {
             if menu && self.virtual_mouse {
                 for ([x, y, width, height], right) in mouse_button_rects(w, h) {
                     if (x..x + width).contains(&p[0]) && (y..y + height).contains(&p[1]) {
@@ -919,7 +926,7 @@ impl TouchUi {
             p[0] + if self.hub_visible { 0. } else { 36. },
             p[1] - self.utility_offset_y,
         ];
-        if (self.expanded || !self.goy_mode) && (3.0..23.0).contains(&p[1]) {
+        if (self.expanded || !self.classic_mode) && (3.0..23.0).contains(&p[1]) {
             if (39.0..72.0).contains(&p[0]) {
                 return Some(Action::More);
             }
@@ -955,7 +962,7 @@ impl TouchUi {
         None
     }
     pub fn draw(&self, b: &mut HudBatch, a: &HudAtlas, menu: bool) {
-        if menu && !self.goy_mode && self.keyboard_button {
+        if menu && !self.classic_mode && self.keyboard_button {
             let right = b.width
                 - if self.virtual_mouse_available {
                     115.
@@ -964,7 +971,7 @@ impl TouchUi {
                 };
             button(b, a, "Keys", right - 56., 3., 56.);
         }
-        if menu && !self.goy_mode && self.virtual_mouse_available {
+        if menu && !self.classic_mode && self.virtual_mouse_available {
             button(
                 b,
                 a,
@@ -978,7 +985,8 @@ impl TouchUi {
                 56.,
             );
         }
-        if menu && !self.goy_mode && crate::android_controls::current_hud_opacity_scale() > 0.01 {
+        if menu && !self.classic_mode && crate::android_controls::current_hud_opacity_scale() > 0.01
+        {
             button(b, a, "Back", b.width - 53.0, 3.0, 50.0);
             if self.virtual_mouse {
                 let [lmb, rmb] = mouse_button_rects(b.width, b.height);
@@ -987,7 +995,7 @@ impl TouchUi {
             }
         }
         if !self.expanded {
-            if !self.goy_mode && crate::android_controls::current_hud_opacity_scale() > 0.01 {
+            if !self.classic_mode && crate::android_controls::current_hud_opacity_scale() > 0.01 {
                 button(
                     b,
                     a,
@@ -1320,7 +1328,7 @@ fn draw_input_picker_modal(
             } else if mcpe_exclusive {
                 "Exclusive binding: Keyboard OR Mouse (selecting one clears the other)."
             } else {
-                "Each GoyControl button can trigger up to 3 Keyboard or Mouse events simultaneously."
+                "Each Classic button can trigger up to 3 Keyboard or Mouse events simultaneously."
             };
             ui.text(
                 Face::SemiBold,
@@ -1553,9 +1561,9 @@ fn draw_input_picker_modal(
     }
 }
 
-/// Renders the live GoyControl HUD (Analog Joystick + Static Buttons) in-game and in menus
+/// Renders the live Classic HUD (Analog Joystick + Static Buttons) in-game and in menus
 /// using the exact same `Ui::mobile` TrueType & rounded-shape pipeline as `draw_hud_editor`.
-pub fn draw_goy_hud(
+pub fn draw_classic_hud(
     tc: &crate::android_controls::TouchControls,
     b: &mut HudBatch,
     a: &HudAtlas,
@@ -1572,13 +1580,13 @@ pub fn draw_goy_hud(
     if tc.editor.is_some() || tc.hud_opacity_scale <= 0.001 {
         return;
     }
-    let is_goy_system = tc.settings.control_style == ControlStyle::GoyControl;
-    let has_goy_move = is_goy_system || tc.placement(Control::Move).use_goy_style;
-    let has_goy_custom = is_goy_system
+    let is_classic_system = tc.settings.control_style == ControlStyle::Classic;
+    let has_classic_move = is_classic_system || tc.placement(Control::Move).use_classic_style;
+    let has_classic_custom = is_classic_system
         || (0..tc.settings.custom_buttons.len()).any(|i| {
-            tc.custom_visible_for_state(i, in_menu) && tc.custom_placement(i).use_goy_style
+            tc.custom_visible_for_state(i, in_menu) && tc.custom_placement(i).use_classic_style
         });
-    if !has_goy_move && !has_goy_custom {
+    if !has_classic_move && !has_classic_custom {
         return;
     }
     let hud_scale = tc.hud_opacity_scale.clamp(0.0, 1.0);
@@ -1587,8 +1595,8 @@ pub fn draw_goy_hud(
     let text_c = color::hex(0xF4EFFA, 255);
     let state = tc.state();
 
-    // 1. GoyControl Analog Joystick (Control::Move)
-    if has_goy_move && tc.visible_for_state(Control::Move, in_menu) {
+    // 1. Classic Analog Joystick (Control::Move)
+    if has_classic_move && tc.visible_for_state(Control::Move, in_menu) {
         let p = tc.placement(Control::Move);
         let mut p_draw = p;
         if tc.settings.mode != crate::android_controls::Mode::Dpad
@@ -1623,13 +1631,13 @@ pub fn draw_goy_hud(
         }
     }
 
-    // 2. Custom GoyControl Static Buttons (MCPE custom buttons are drawn by `TouchControls::draw_custom` via `text_button`)
+    // 2. Custom Classic Static Buttons (MCPE custom buttons are drawn by `TouchControls::draw_custom` via `text_button`)
     for (i, custom) in tc.settings.custom_buttons.iter().enumerate() {
         if !tc.custom_visible_for_state(i, in_menu) {
             continue;
         }
         let p = tc.custom_placement(i);
-        if !is_goy_system && !p.use_goy_style {
+        if !is_classic_system && !p.use_classic_style {
             continue;
         }
         let [nx, ny, nw, nh] = p.rect(tc.aspect());
@@ -1666,7 +1674,7 @@ pub fn draw_goy_hud(
         let fill_c = color::with_alpha(raw_fill, alpha);
         let stroke_c = color::with_alpha(raw_stroke, alpha);
         let shadow_c = color::with_alpha(p.shadow_color, alpha);
-        ui.goy_box(
+        ui.classic_box(
             rx,
             ry,
             rw,
@@ -1763,7 +1771,7 @@ impl TouchUi {
         settings: &mut crate::android_controls::Settings,
     ) -> Option<InGameMenuAction> {
         use crate::android_controls::ControlStyle;
-        self.goy_mode = settings.control_style == ControlStyle::GoyControl;
+        self.classic_mode = settings.control_style == ControlStyle::Classic;
         if !settings.show_control_hub {
             self.floating_menu = false;
             self.floating_drag = None;
@@ -1781,7 +1789,7 @@ impl TouchUi {
         };
 
         let gui_unit = ui.batch.scale / ui.density;
-        let (btn_x, btn_y, btn_w, btn_h) = if self.goy_mode {
+        let (btn_x, btn_y, btn_w, btn_h) = if self.classic_mode {
             let (bw, bh) = (48.0, 42.0);
             (
                 (settings.floating_menu_pos[0] * w).clamp(6.0, (w - bw - 6.0).max(6.0)),
@@ -1804,7 +1812,7 @@ impl TouchUi {
         {
             match phase {
                 TouchPhase::Moved => {
-                    if !self.goy_mode {
+                    if !self.classic_mode {
                         return Some(InGameMenuAction::Close);
                     }
                     let nx = (p[0] - offset[0]).clamp(6.0, (w - btn_w - 6.0).max(6.0));
@@ -1843,6 +1851,7 @@ impl TouchUi {
                             self.mouse_speed_dragging = false;
                             self.gyro_sensitivity_dragging = false;
                             self.button_scale_dragging = false;
+                            self.controls_opacity_dragging = false;
                             self.hub_scroll_drag = None;
                         }
                     }
@@ -1881,6 +1890,7 @@ impl TouchUi {
                     self.resolution_scale_dragging = false;
                     self.gyro_sensitivity_dragging = false;
                     self.button_scale_dragging = false;
+                    self.controls_opacity_dragging = false;
                     self.hub_scroll_drag = Some((id, start[1], self.hub_scroll, true));
                 }
                 TouchPhase::Moved if delta[0].abs() > 6.0 => {
@@ -1894,6 +1904,7 @@ impl TouchUi {
                     self.resolution_scale_dragging = false;
                     self.gyro_sensitivity_dragging = false;
                     self.button_scale_dragging = false;
+                    self.controls_opacity_dragging = false;
                     return Some(if phase == TouchPhase::Ended {
                         tap.clone()
                     } else {
@@ -2002,6 +2013,23 @@ impl TouchUi {
                 }
                 TouchPhase::Ended | TouchPhase::Cancelled => {
                     self.button_scale_dragging = false;
+                    return Some(InGameMenuAction::Close);
+                }
+                _ => {}
+            }
+        }
+
+        // Handle ongoing global controls opacity slider drag on Tab 3
+        if self.controls_opacity_dragging {
+            match phase {
+                TouchPhase::Moved => {
+                    let sl_x = cx + 14.0;
+                    let sl_w = (cw - 28.0).max(40.0);
+                    let t = ((p[0] - sl_x) / sl_w).clamp(0.0, 1.0);
+                    return Some(InGameMenuAction::SetControlsOpacity(t));
+                }
+                TouchPhase::Ended | TouchPhase::Cancelled => {
+                    self.controls_opacity_dragging = false;
                     return Some(InGameMenuAction::Close);
                 }
                 _ => {}
@@ -2324,6 +2352,7 @@ impl TouchUi {
                 self.mouse_speed_dragging = false;
                 self.gyro_sensitivity_dragging = false;
                 self.button_scale_dragging = false;
+                self.controls_opacity_dragging = false;
                 self.custom_input_picker = crate::android_controls::PickerStep::None;
                 self.custom_kb_drag = None;
                 self.hub_scroll_drag = None;
@@ -2451,7 +2480,7 @@ impl TouchUi {
                 }
             }
 
-            // Check if touch started on the Global Button Scale slider track in Tab 3 (Buttons)
+            // Check if touch started on the Global Button Scale or Controls Opacity sliders in Tab 3 (Buttons)
             if self.hub_tab == 3 && inside(content_pane) {
                 let body_y = body_top - self.hub_scroll;
                 let scale_card_y = body_y + 18.0;
@@ -2462,6 +2491,15 @@ impl TouchUi {
                     let t = ((p[0] - sl_x) / sl_w).clamp(0.0, 1.0);
                     self.slider_gesture =
                         Some((id, p, InGameMenuAction::SetButtonScale(0.50 + t * 1.50)));
+                    return Some(InGameMenuAction::Close);
+                }
+                let opacity_card_y = body_y + 72.0;
+                if inside([cx, opacity_card_y, cw, 50.0]) {
+                    self.controls_opacity_dragging = true;
+                    let sl_x = cx + 14.0;
+                    let sl_w = (cw - 28.0).max(40.0);
+                    let t = ((p[0] - sl_x) / sl_w).clamp(0.0, 1.0);
+                    self.slider_gesture = Some((id, p, InGameMenuAction::SetControlsOpacity(t)));
                     return Some(InGameMenuAction::Close);
                 }
             }
@@ -2527,7 +2565,7 @@ impl TouchUi {
                 let half_w = (cw - 10.0) * 0.5;
                 if inside([cx, act_y, half_w, 44.0]) {
                     let next_style = if settings.control_style == ControlStyle::Mcpe {
-                        ControlStyle::GoyControl
+                        ControlStyle::Classic
                     } else {
                         ControlStyle::Mcpe
                     };
@@ -2553,7 +2591,7 @@ impl TouchUi {
                     return Some(InGameMenuAction::SetControlStyle(ControlStyle::Mcpe));
                 }
                 if inside([cx + half_w + 10.0, mode_y, half_w, 46.0]) {
-                    return Some(InGameMenuAction::SetControlStyle(ControlStyle::GoyControl));
+                    return Some(InGameMenuAction::SetControlStyle(ControlStyle::Classic));
                 }
 
                 // Customize Controls | Control Presets
@@ -2645,10 +2683,10 @@ impl TouchUi {
                 }
             }
             3 => {
-                if inside([cx, body_y + 234., cw, 46.]) {
+                if inside([cx, body_y + 288., cw, 46.]) {
                     return Some(InGameMenuAction::ToggleOffhandButton);
                 }
-                if inside([cx, body_y + 288., cw, 46.]) {
+                if inside([cx, body_y + 342., cw, 46.]) {
                     return Some(InGameMenuAction::ToggleShieldButton);
                 }
                 // Tab 3: Buttons & Layout Options
@@ -2661,13 +2699,20 @@ impl TouchUi {
                     let t = ((p[0] - sl_x) / sl_w).clamp(0.0, 1.0);
                     return Some(InGameMenuAction::SetButtonScale(0.50 + t * 1.50));
                 }
-                if inside([cx, body_y + 18.0 + step, cw, row_h]) {
-                    return Some(InGameMenuAction::ToggleLeftHanded);
+                let opacity_y = body_y + 72.0;
+                if inside([cx, opacity_y, cw, 50.0]) {
+                    let sl_x = cx + 14.0;
+                    let sl_w = (cw - 28.0).max(40.0);
+                    let t = ((p[0] - sl_x) / sl_w).clamp(0.0, 1.0);
+                    return Some(InGameMenuAction::SetControlsOpacity(t));
                 }
                 if inside([cx, body_y + 18.0 + step * 2.0, cw, row_h]) {
-                    return Some(InGameMenuAction::ToggleSprintMode);
+                    return Some(InGameMenuAction::ToggleLeftHanded);
                 }
                 if inside([cx, body_y + 18.0 + step * 3.0, cw, row_h]) {
+                    return Some(InGameMenuAction::ToggleSprintMode);
+                }
+                if inside([cx, body_y + 18.0 + step * 4.0, cw, row_h]) {
                     return Some(InGameMenuAction::ToggleInventoryControls);
                 }
             }
@@ -2730,7 +2775,7 @@ impl TouchUi {
         Some(InGameMenuAction::Close)
     }
 
-    /// Draws the Floating Menu Button (MCPE stone-slate `H` button vs GoyControl `=` bubble) and
+    /// Draws the Floating Menu Button (MCPE stone-slate `H` button vs Classic `=` bubble) and
     /// the redesigned Horizon Control Hub with smooth motion, generous spacing, scrollable content pane,
     /// and authoritative Virtual Mouse & gameplay settings.
     pub fn draw_floating_menu(
@@ -2909,7 +2954,7 @@ impl TouchUi {
         let mode_badge_txt = if settings.control_style == ControlStyle::Mcpe {
             "MCPE Controls"
         } else {
-            "GoyControl HUD"
+            "Classic HUD"
         };
         let badge_w = 104.0;
         let badge_r = [dx + dw - 188.0, dy + 11.0, badge_w, 26.0];
@@ -2962,7 +3007,7 @@ impl TouchUi {
             0 => 502.0,
             1 => 430.0,
             2 => 470.0,
-            3 => 350.0,
+            3 => 404.0,
             _ => 340.0,
         };
         let max_scroll = (content_height - body_h).max(0.0);
@@ -3257,7 +3302,7 @@ impl TouchUi {
                 let is_mcpe = settings.control_style == ControlStyle::Mcpe;
                 for (i, (title, sub, sel)) in [
                     ("MCPE (Default)", "Vanilla touch controls", is_mcpe),
-                    ("GoyControl", "Custom layout & keybinds", !is_mcpe),
+                    ("Classic", "Custom layout & keybinds", !is_mcpe),
                 ]
                 .into_iter()
                 .enumerate()
@@ -3479,7 +3524,7 @@ impl TouchUi {
                     &mut ui,
                     body_y + 18.0 + step * 2.0,
                     "Virtual Mouse Button",
-                    "Authoritative toggle for MCPE and GoyControl menus",
+                    "Authoritative toggle for MCPE and Classic menus",
                     Some(settings.virtual_mouse_enabled),
                     None,
                 );
@@ -3689,7 +3734,7 @@ impl TouchUi {
             3 => {
                 draw_toggle_row(
                     &mut ui,
-                    body_y + 234.,
+                    body_y + 288.,
                     "Offhand Button",
                     "Show the swap-hands button",
                     Some(settings.offhand_button),
@@ -3697,7 +3742,7 @@ impl TouchUi {
                 );
                 draw_toggle_row(
                     &mut ui,
-                    body_y + 288.,
+                    body_y + 342.,
                     "Separate Shield Button",
                     "Off uses crouching to raise the shield",
                     Some(settings.shield_button),
@@ -3710,7 +3755,7 @@ impl TouchUi {
                     cx,
                     body_y,
                     muted_c,
-                    "BUTTON SIZING, HANDEDNESS & BEHAVIOR",
+                    "BUTTON SIZING, OPACITY & BEHAVIOR",
                 );
                 let step = 54.0;
                 let scale_y = body_y + 18.0;
@@ -3765,9 +3810,60 @@ impl TouchUi {
                 let sc_thumb_x = sc_sl_x + sc_sl_w * sc_frac;
                 ui.rounded(sc_thumb_x - 7.0, sc_sl_y - 4.0, 14.0, 14.0, 7.0, accent_hi);
                 ui.border(sc_thumb_x - 7.0, sc_sl_y - 4.0, 14.0, 14.0, 7.0, text_c);
+
+                let opacity_y = body_y + 72.0;
+                ui.rounded(cx, opacity_y, cw, 50.0, 11.0, card_bg);
+                ui.border(cx, opacity_y, cw, 50.0, 11.0, border_c);
+                ui.text(
+                    Face::SemiBold,
+                    10.8,
+                    cx + 14.0,
+                    opacity_y + 6.0,
+                    text_c,
+                    "Controls Opacity",
+                );
+                let op_frac = settings.global_opacity.clamp(0.0, 1.0);
+                let op_pct = format!("{:.0}%", op_frac * 100.0);
+                ui.rounded(
+                    cx + cw - sc_pill_w - 12.0,
+                    opacity_y + 6.0,
+                    sc_pill_w,
+                    18.0,
+                    6.0,
+                    card_sel,
+                );
+                ui.border(
+                    cx + cw - sc_pill_w - 12.0,
+                    opacity_y + 6.0,
+                    sc_pill_w,
+                    18.0,
+                    6.0,
+                    accent,
+                );
+                ui.centered_fit(
+                    Face::SemiBold,
+                    9.4,
+                    [cx + cw - sc_pill_w - 12.0, opacity_y + 6.0, sc_pill_w, 18.0],
+                    accent_hi,
+                    &op_pct,
+                );
+                let op_sl_y = opacity_y + 33.0;
+                ui.rounded(sc_sl_x, op_sl_y, sc_sl_w, 6.0, 3.0, sidebar_bg);
+                ui.rounded(
+                    sc_sl_x,
+                    op_sl_y,
+                    (sc_sl_w * op_frac).max(0.0),
+                    6.0,
+                    3.0,
+                    accent,
+                );
+                let op_thumb_x = sc_sl_x + sc_sl_w * op_frac;
+                ui.rounded(op_thumb_x - 7.0, op_sl_y - 4.0, 14.0, 14.0, 7.0, accent_hi);
+                ui.border(op_thumb_x - 7.0, op_sl_y - 4.0, 14.0, 14.0, 7.0, text_c);
+
                 draw_toggle_row(
                     &mut ui,
-                    body_y + 18.0 + step,
+                    body_y + 18.0 + step * 2.0,
                     "Left-Handed Layout",
                     "Mirror movement and action buttons horizontally",
                     Some(settings.left_handed),
@@ -3775,7 +3871,7 @@ impl TouchUi {
                 );
                 draw_toggle_row(
                     &mut ui,
-                    body_y + 18.0 + step * 2.0,
+                    body_y + 18.0 + step * 3.0,
                     "Toggle Sprint",
                     "Latch sprint on tap instead of holding",
                     Some(settings.sprint_toggle || settings.toggle_sprint),
@@ -3783,7 +3879,7 @@ impl TouchUi {
                 );
                 draw_toggle_row(
                     &mut ui,
-                    body_y + 18.0 + step * 3.0,
+                    body_y + 18.0 + step * 4.0,
                     "Inventory Walk Controls",
                     "Keep movement controls active while inventory is open",
                     Some(settings.inventory_controls),
@@ -3975,7 +4071,7 @@ impl TouchUi {
                 mdy + 27.0,
                 muted_c,
                 &format!(
-                    "Independent presets stored in controls/{}/",
+                    "Independent presets stored in {}/",
                     settings.control_style.storage_subdir()
                 ),
             );
@@ -4635,10 +4731,10 @@ pub fn draw_hud_editor(
 
     let _ = (gui_to_dp, muted_c, profile_name);
 
-    // 3. Draw Built-in Controls (MCPE Style or GoyControl Joystick)
+    // 3. Draw Built-in Controls (MCPE Style or Classic Joystick)
     let mut selected_rect_and_title: Option<([f32; 4], String)> = None;
     for c in Control::ALL {
-        if tc.settings.control_style == ControlStyle::GoyControl && c != Control::Move {
+        if tc.settings.control_style == ControlStyle::Classic && c != Control::Move {
             continue;
         }
         let vis = tc.visible(c);
@@ -4655,10 +4751,10 @@ pub fn draw_hud_editor(
             0.35
         };
 
-        if (tc.settings.control_style == ControlStyle::GoyControl || p.use_goy_style)
+        if (tc.settings.control_style == ControlStyle::Classic || p.use_classic_style)
             && c == Control::Move
         {
-            // Draw GoyControl Customizable Joystick (Base Area + Inner Stick) identically to in-game
+            // Draw Classic Customizable Joystick (Base Area + Inner Stick) identically to in-game
             let js = &tc.settings.joystick_style;
             let side = rw.min(rh);
             let jx = rx + (rw - side) * 0.5;
@@ -4683,11 +4779,11 @@ pub fn draw_hud_editor(
             if js.stick_stroke > 0.1 {
                 ui.stroke_rounded(kx, ky, kside, kside, kr, js.stick_stroke, stick_stroke);
             }
-        } else if tc.settings.control_style == ControlStyle::GoyControl || p.use_goy_style {
+        } else if tc.settings.control_style == ControlStyle::Classic || p.use_classic_style {
             let fill_c = color::with_alpha(p.button_color, alpha);
             let stroke_c = color::with_alpha(p.stroke_color, alpha);
             let shadow_c = color::with_alpha(p.shadow_color, alpha);
-            ui.goy_box(
+            ui.classic_box(
                 rx,
                 ry,
                 rw,
@@ -4737,7 +4833,7 @@ pub fn draw_hud_editor(
         }
     }
 
-    // 4. Draw Custom Buttons in BOTH MCPE and GoyControl modes!
+    // 4. Draw Custom Buttons in BOTH MCPE and Classic modes!
     for (i, custom) in tc.settings.custom_buttons.iter().enumerate() {
         let p = tc.custom_placement(i);
         let [nx, ny, nw, nh] = p.rect(tc.aspect());
@@ -4746,11 +4842,11 @@ pub fn draw_hud_editor(
         let alpha = p.opacity.clamp(0.25, 1.0);
         let label = custom.label();
 
-        if tc.settings.control_style == ControlStyle::GoyControl || p.use_goy_style {
+        if tc.settings.control_style == ControlStyle::Classic || p.use_classic_style {
             let fill_c = color::with_alpha(p.button_color, alpha);
             let stroke_c = color::with_alpha(p.stroke_color, alpha);
             let shadow_c = color::with_alpha(p.shadow_color, alpha);
-            ui.goy_box(
+            ui.classic_box(
                 rx,
                 ry,
                 rw,
@@ -5040,7 +5136,7 @@ pub fn draw_hud_editor(
                 )
             } else {
                 (
-                    format!("GoyControl Button — {lbl}"),
+                    format!("Classic Button — {lbl}"),
                     "Customize visual style, icon badge, geometry, stroke & events",
                 )
             }
@@ -5223,10 +5319,10 @@ pub fn draw_hud_editor(
                         12.0,
                         st_cyan,
                     );
-                    let st_lbl = if tc.settings.control_style == ControlStyle::GoyControl
-                        || p_move.use_goy_style
+                    let st_lbl = if tc.settings.control_style == ControlStyle::Classic
+                        || p_move.use_classic_style
                     {
-                        "● Style: Custom GoyControl Stick ⌄"
+                        "● Style: Custom Classic Stick ⌄"
                     } else {
                         "● Style: Default MCPE Stick ⌄"
                     };
@@ -5661,8 +5757,8 @@ pub fn draw_hud_editor(
                         st_text,
                         "BUTTON STYLE, ICON BADGE & OPACITY",
                     );
-                    let is_goy =
-                        tc.settings.control_style == ControlStyle::GoyControl || p.use_goy_style;
+                    let is_classic =
+                        tc.settings.control_style == ControlStyle::Classic || p.use_classic_style;
                     let st_pill_w = 216.0f32.min(ww * 0.46);
                     let st_pill_r = [wx + ww - st_pill_w - 12.0, body_y - 2.0, st_pill_w, 24.0];
                     ui.rounded(
@@ -5681,8 +5777,8 @@ pub fn draw_hud_editor(
                         12.0,
                         st_cyan,
                     );
-                    let st_lbl = if is_goy {
-                        "● Style: Static (GoyControl) ⌄"
+                    let st_lbl = if is_classic {
+                        "● Style: Static (Classic) ⌄"
                     } else {
                         "● Style: Default (MCPE) ⌄"
                     };
@@ -5741,7 +5837,7 @@ pub fn draw_hud_editor(
                     let bh_p = (38.0 * p.height_ratio.clamp(0.6, 1.35)).clamp(24.0, 48.0);
                     let bx_p = prev_r[0] + (prev_r[2] - bw_p) * 0.5;
                     let by_p = prev_r[1] + (prev_r[3] - bh_p) * 0.5;
-                    ui.goy_box(
+                    ui.classic_box(
                         bx_p,
                         by_p,
                         bw_p,
@@ -5948,7 +6044,7 @@ pub fn draw_hud_editor(
                     let bh_p = (38.0 * p.height_ratio.clamp(0.6, 1.35)).clamp(24.0, 48.0);
                     let bx_p = prev_r[0] + (prev_r[2] - bw_p) * 0.5;
                     let by_p = prev_r[1] + (prev_r[3] - bh_p) * 0.5;
-                    ui.goy_box(
+                    ui.classic_box(
                         bx_p,
                         by_p,
                         bw_p,
@@ -6412,7 +6508,7 @@ pub fn draw_hud_editor(
             "Default layout cannot be overwritten. Please create a new preset below.".to_owned()
         } else {
             format!(
-                "Update '{}' in controls/{}/",
+                "Update '{}' in {}/",
                 tc.settings.preset_name,
                 tc.settings.control_style.storage_subdir()
             )
@@ -6571,7 +6667,7 @@ pub fn draw_hud_editor(
             dy + 42.0,
             accent,
             &format!(
-                "1. {} PRESET ACTIONS (STORAGE: controls/{}/)",
+                "1. {} PRESET ACTIONS (STORAGE: {}/)",
                 tc.settings.control_style.section_title().to_uppercase(),
                 tc.settings.control_style.storage_subdir()
             ),
@@ -6712,7 +6808,7 @@ pub fn draw_hud_editor(
     ui.finish();
 }
 
-/// Handles touch input for the MCPE + GoyControl Editor (`draw_hud_editor`).
+/// Handles touch input for the MCPE + Classic Editor (`draw_hud_editor`).
 /// Returns `true` when the user completes saving or discarding to exit the editor.
 fn apply_props_slider(
     tc: &mut crate::android_controls::TouchControls,
@@ -7332,8 +7428,8 @@ pub fn touch_hud_editor(
                         let st_pill_w = 216.0f32.min(ww * 0.46);
                         if inside([wx + ww - st_pill_w - 12.0, body_y - 2.0, st_pill_w, 24.0]) {
                             push_undo_snapshot(&mut ed, &tc.settings);
-                            tc.settings.layouts[mode_idx][slot].use_goy_style =
-                                !tc.settings.layouts[mode_idx][slot].use_goy_style;
+                            tc.settings.layouts[mode_idx][slot].use_classic_style =
+                                !tc.settings.layouts[mode_idx][slot].use_classic_style;
                             let _ = tc.settings.save();
                             tc.clicked = true;
                             return false;
@@ -7563,7 +7659,9 @@ pub fn touch_hud_editor(
                     let st_pill_w = 216.0f32.min(ww * 0.46);
                     if inside([wx + ww - st_pill_w - 12.0, body_y - 2.0, st_pill_w, 24.0]) {
                         push_undo_snapshot(&mut ed, &tc.settings);
-                        mutate_placement(tc, &ed, &|pl| pl.use_goy_style = !pl.use_goy_style);
+                        mutate_placement(tc, &ed, &|pl| {
+                            pl.use_classic_style = !pl.use_classic_style
+                        });
                         let _ = tc.settings.save();
                         tc.clicked = true;
                         return false;
@@ -7600,13 +7698,10 @@ pub fn touch_hud_editor(
                                     });
                                 }
                                 _ => {
-                                    if let Some(idx) = ed.selected_custom {
-                                        if let Some(btn) = tc.settings.custom_buttons.get_mut(idx) {
-                                            btn.custom_label.clear();
-                                        }
+                                    if ed.selected_custom.is_some() {
                                         ed.editing_label = true;
                                         ed.keyboard_request = true;
-                                        ed.status_msg = Some("Type the label, then press Enter. Empty = default name.".into());
+                                        ed.status_msg = Some("Type the label (spaces/symbols/Unicode allowed), then press Enter.".into());
                                     }
                                 }
                             }
@@ -7795,12 +7890,12 @@ pub fn touch_hud_editor(
                                 if ed.selected_custom.is_none() {
                                     push_undo_snapshot(&mut ed, &tc.settings);
                                     let idx = tc.settings.custom_buttons.len();
-                                    let is_goy =
-                                        tc.settings.control_style == ControlStyle::GoyControl;
+                                    let is_classic =
+                                        tc.settings.control_style == ControlStyle::Classic;
                                     let mut nb = CustomButton::new("key.mouse.left".into(), idx);
                                     nb.custom_label = format!("BTN {}", idx + 1);
                                     for m in 0..3 {
-                                        nb.layouts[m].use_goy_style = is_goy;
+                                        nb.layouts[m].use_classic_style = is_classic;
                                     }
                                     tc.settings.custom_buttons.push(nb);
                                     ed.selected_custom = Some(idx);
@@ -7920,7 +8015,7 @@ pub fn touch_hud_editor(
                 let cur_name = tc.settings.preset_name.clone();
                 let cur_desc = tc.settings.preset_description.clone();
                 let active_mcpe = tc.settings.active_mcpe_preset.clone();
-                let active_goy = tc.settings.active_goy_preset.clone();
+                let active_classic = tc.settings.active_classic_preset.clone();
                 let fresh = crate::android_controls::Settings::default_for_style(cur_style);
                 tc.settings.layouts = fresh.layouts;
                 tc.settings.custom_buttons = fresh.custom_buttons;
@@ -7930,7 +8025,7 @@ pub fn touch_hud_editor(
                 tc.settings.preset_name = cur_name;
                 tc.settings.preset_description = cur_desc;
                 tc.settings.active_mcpe_preset = active_mcpe;
-                tc.settings.active_goy_preset = active_goy;
+                tc.settings.active_classic_preset = active_classic;
                 clamp_editor_custom_selection(&mut ed, &tc.settings);
                 ed.status_msg = Some(format!(
                     "Reset editor canvas to {} Default layout.",
@@ -8042,22 +8137,22 @@ pub fn touch_hud_editor(
                             ed.menu_open = false;
                         }
                         3 => {
-                            // + Add Button (supported in BOTH MCPE and GoyControl modes!)
+                            // + Add Button (supported in BOTH MCPE and Classic modes!)
                             if tc.settings.custom_buttons.len() < 32 {
                                 push_undo_snapshot(&mut ed, &tc.settings);
                                 let idx = tc.settings.custom_buttons.len();
-                                let is_goy = tc.settings.control_style == ControlStyle::GoyControl;
+                                let is_classic = tc.settings.control_style == ControlStyle::Classic;
                                 let mut nb = CustomButton::new("key.mouse.left".into(), idx);
                                 nb.custom_label = format!("BTN {}", idx + 1);
                                 for m in 0..3 {
-                                    nb.layouts[m].use_goy_style = is_goy;
+                                    nb.layouts[m].use_classic_style = is_classic;
                                 }
                                 tc.settings.custom_buttons.push(nb);
                                 ed.selected_custom = Some(idx);
                                 ed.selected = None;
                                 ed.props_open = true;
                                 ed.props_tab = 2;
-                                if !is_goy {
+                                if !is_classic {
                                     ed.picker_step = PickerStep::AskInputType { event_slot: 0 };
                                 }
                                 let _ = tc.settings.save();
@@ -8126,7 +8221,7 @@ pub fn touch_hud_editor(
             }
         }
 
-        // 7. Hit-test Custom Buttons (in both MCPE and GoyControl modes) & Built-in Controls for Selection + Move Drag
+        // 7. Hit-test Custom Buttons (in both MCPE and Classic modes) & Built-in Controls for Selection + Move Drag
         for i in (0..tc.settings.custom_buttons.len()).rev() {
             let pl = tc.custom_placement(i);
             let r = pl.rect(aspect);
@@ -8146,7 +8241,7 @@ pub fn touch_hud_editor(
         }
 
         for &c in Control::ALL.iter().rev() {
-            if tc.settings.control_style == ControlStyle::GoyControl && c != Control::Move {
+            if tc.settings.control_style == ControlStyle::Classic && c != Control::Move {
                 continue;
             }
             let vis = tc.visible(c);
@@ -8427,7 +8522,7 @@ mod tests {
             Some(Action::LatchF3)
         ));
         ui.expanded = false;
-        ui.goy_mode = true;
+        ui.classic_mode = true;
         assert!(ui.action(400.0, 240.0, [10.0, 10.0], false).is_none());
     }
 
@@ -8561,8 +8656,8 @@ mod tests {
         // Returning to the world with a keypad must not resurrect the cursor.
         assert!(!ui.compute_virtual_mouse_visibility(&controls, false, false, false, true));
         assert!(!ui.compute_virtual_mouse_visibility(&controls, false, true, false, false));
-        controls.settings.control_style = crate::android_controls::ControlStyle::GoyControl;
-        ui.goy_in_game_mouse = true;
+        controls.settings.control_style = crate::android_controls::ControlStyle::Classic;
+        ui.classic_in_game_mouse = true;
         assert!(!ui.compute_virtual_mouse_visibility(&controls, false, false, false, false));
         assert!(matches!(
             ui.action(427., 267., [330., 13.], true),

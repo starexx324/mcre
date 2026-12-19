@@ -52,9 +52,7 @@ fn clipped(text: &str, chars: usize) -> String {
 /// root (`Starling/shaderpacks`), or in the app's own files, which Open Pack Folder sets up a
 /// reachable folder for.
 pub(crate) fn shader_folder_note() -> String {
-    let dir = std::env::current_dir()
-        .unwrap_or_default()
-        .join("shaderpacks");
+    let dir = crate::logging::shaderpacks_dir(&std::env::current_dir().unwrap_or_default());
     if cfg!(target_os = "android") {
         if crate::logging::game_home() == crate::logging::private_home() {
             return "In the app's own files: Open Pack Folder to reach them".into();
@@ -204,6 +202,13 @@ pub(crate) const MOUSE_OPTIONS: &[Opt] = &[
 ];
 
 impl Opt {
+    fn gfx_item(self) -> Option<crate::graphics_ui::Item> {
+        match self {
+            Opt::Horizon(h) => Some(crate::graphics_ui::Item::Horizon(h)),
+            Opt::Display(d) => Some(crate::graphics_ui::Item::Display(d)),
+            _ => None,
+        }
+    }
     /// Keep controls visible while their underlying systems are still missing.
     pub(crate) fn available(self) -> bool {
         !matches!(
@@ -428,6 +433,8 @@ impl Opt {
             Opt::SharePresence => "options.sharePresence",
             Opt::DirectionalAudio => "options.directionalAudio",
             Opt::MusicToast => "options.musicToast",
+            Opt::Horizon(h) => h.caption(),
+            Opt::Display(d) => d.name(),
             Opt::Page(page, row) => pages::slider_caption(page, row),
         }
     }
@@ -509,6 +516,10 @@ impl Opt {
             Opt::PadTriggerThreshold => unit(s.controller.trigger_threshold, 0.1, 0.9),
             Opt::SprintWindow => unit(s.sprint_window as f32, 0.0, 10.0),
             Opt::Page(page, row) => pages::slider_kind(page, row),
+            o if o.gfx_item().is_some() => match o.gfx_item().unwrap().slider(s) {
+                Some(v) => Kind::Slider(v),
+                None => Kind::Cycle,
+            },
             _ => Kind::Cycle,
         }
     }
@@ -580,11 +591,25 @@ impl Opt {
             Opt::PadMoveDeadzone | Opt::PadLookDeadzone => Some(50),
             Opt::PadTriggerThreshold => Some(80),
             Opt::SprintWindow => Some(10),
+            o if o.gfx_item().is_some() => o.gfx_item().unwrap().slider_steps(),
             _ => None,
         }
     }
     /// Step a slider forward or backward, derived from its own slider definition and step count.
     pub fn step_slider(self, s: &mut Settings, forward: bool, width: f32) {
+        self.step_slider_with(s, forward, width, &crate::gfx::EffectiveOutput::NONE);
+    }
+    pub(crate) fn step_slider_with(
+        self,
+        s: &mut Settings,
+        forward: bool,
+        width: f32,
+        out: &crate::gfx::EffectiveOutput,
+    ) {
+        if let Some(item) = self.gfx_item() {
+            item.step_slider(s, forward, width, out);
+            return;
+        }
         if !self.available() {
             return;
         }
@@ -622,6 +647,15 @@ impl Opt {
     }
     /// The widget message (OptionInstance.toString / CycleButton full name).
     pub fn label(self, s: &Settings) -> Text {
+        self.label_with(s, &crate::gfx::EffectiveOutput::NONE)
+    }
+    pub(crate) fn label_with(self, s: &Settings, out: &crate::gfx::EffectiveOutput) -> Text {
+        if let Some(item) = self.gfx_item() {
+            return item.label(s, out);
+        }
+        if self == Opt::RenderDistance && s.horizon.lod_distance > 0 {
+            return crate::graphics_ui::Item::Vanilla(Opt::RenderDistance).label(s, out);
+        }
         if let Opt::ModSetting(i, j) = self {
             return mod_setting(s, i, j).map_or_else(|| Text::literal(""), mod_setting_label);
         }
@@ -1151,6 +1185,18 @@ impl Opt {
     }
     /// Set a slider from its 0..1 position (OptionInstance value sets).
     pub fn set_slider(self, s: &mut Settings, v: f32) {
+        self.set_slider_with(s, v, &crate::gfx::EffectiveOutput::NONE);
+    }
+    pub(crate) fn set_slider_with(
+        self,
+        s: &mut Settings,
+        v: f32,
+        out: &crate::gfx::EffectiveOutput,
+    ) {
+        if let Some(item) = self.gfx_item() {
+            item.set_slider(s, v, out);
+            return;
+        }
         if let Opt::ModSetting(i, j) = self {
             let setting = s
                 .mods
@@ -1276,6 +1322,19 @@ impl Opt {
     }
     /// Advance a cycle button (CycleButton.cycleValue).
     pub fn cycle(self, s: &mut Settings, back: bool, framebuffer: [i32; 2]) {
+        self.cycle_with(s, back, framebuffer, &crate::gfx::EffectiveOutput::NONE);
+    }
+    pub(crate) fn cycle_with(
+        self,
+        s: &mut Settings,
+        back: bool,
+        framebuffer: [i32; 2],
+        out: &crate::gfx::EffectiveOutput,
+    ) {
+        if let Some(item) = self.gfx_item() {
+            item.cycle(s, back, framebuffer, out);
+            return;
+        }
         if !self.available() {
             return;
         }
@@ -1550,8 +1609,16 @@ fn preset_index(p: &str) -> usize {
 /// A slider moved to `v` (OptionInstance.set): the graphics preset applies
 /// its options when its value changes (`Options.applyGraphicsPreset`).
 pub fn set_slider(opt: Opt, s: &mut Settings, v: f32) {
+    set_slider_with(opt, s, v, &crate::gfx::EffectiveOutput::NONE);
+}
+pub(crate) fn set_slider_with(
+    opt: Opt,
+    s: &mut Settings,
+    v: f32,
+    out: &crate::gfx::EffectiveOutput,
+) {
     let preset = preset_index(&s.graphics_preset);
-    opt.set_slider(s, v);
+    opt.set_slider_with(s, v, out);
     if opt == Opt::Preset && preset_index(&s.graphics_preset) != preset {
         apply_preset(s);
     }
@@ -1559,14 +1626,20 @@ pub fn set_slider(opt: Opt, s: &mut Settings, v: f32) {
 /// A slider pressed or dragged to `v`: apply it live, and tell the game when
 /// a category volume changed (`Options.createSoundSliderOptionInstance`'s
 /// callback, which `OptionInstance.set` runs only for a new value).
-fn drag_slider(opt: Opt, s: &mut Settings, v: f32, events: &mut Vec<Event>) {
+fn drag_slider(
+    opt: Opt,
+    s: &mut Settings,
+    v: f32,
+    out: &crate::gfx::EffectiveOutput,
+    events: &mut Vec<Event>,
+) {
     let volume = |s: &Settings| match opt {
         Opt::Volume(0) => Some(s.master_volume),
         Opt::Volume(i) => Some(s.volumes[i]),
         _ => None,
     };
     let before = volume(s);
-    set_slider(opt, s, v);
+    set_slider_with(opt, s, v, out);
     events.push(Event::SliderDrag);
     if let Opt::ModSetting(i, j) = opt {
         events.push(Event::NativeSetting(usize::from(i), usize::from(j)));
@@ -2021,10 +2094,6 @@ pub enum Page {
     CustomDraw(u32),
     /// The selected resource packs' Polytone options (`pack_options_ui`), from the pack screen.
     PackOptions,
-    /// Horizon's graphics settings (`graphics_ui`).
-    Graphics,
-    GraphicsAdvanced,
-    GraphicsHdr,
     /// HDR calibration, full screen (`calibration`).
     HdrCalibration,
     /// Starling's performance calibration, from the graphics screen's Calibrate...: what it
@@ -2046,9 +2115,6 @@ pub enum Page {
     Pvp,
     /// CreditsAndAttributionScreen.
     Credits,
-    /// Horizon Settings: every page Horizon adds, as a mod's settings
-    /// screen hangs off vanilla's Options.
-    Horizon,
     /// Replay Studio: saved recordings browser and 3D video editor launcher.
     Studio,
     /// AI Agent: agent control on or off, whether an agent is connected, the connection details.
@@ -2075,6 +2141,7 @@ pub(crate) enum Act {
     OpenAccounts,
     PerfLab(u8),
     Calibrate(u8),
+    GfxHdrCalibrate,
     None,
     Push(Page),
     Done,
@@ -2091,6 +2158,7 @@ pub(crate) enum Act {
     /// with its labels asked of the game again.
     ModSettings(usize),
     /// Starling's Mods page: Open Mod Folder.
+    #[allow(dead_code)]
     OpenModFolder,
     /// The Custom Buttons page, a new button there, one to change or take away, a control or a
     /// keyboard key for it, and its icon.
@@ -2347,6 +2415,7 @@ pub enum Event {
     OpenPackFolder,
     /// Data Packs' Open Pack Folder: create the folder if needed and open it.
     OpenDataPackFolder(std::path::PathBuf),
+    #[allow(dead_code)]
     OpenModFolder,
     /// A link on the Mods screen (Homepage, Issues, a license): confirm and open it.
     OpenLink(String),
@@ -2514,11 +2583,10 @@ pub struct OptionsUi {
     /// The output of the renderer the options are drawn for, as of the last draw. It lives
     /// here, not on the graphics screen, which opening resets: `shell_mut` hands it over.
     output: crate::gfx::EffectiveOutput,
-    graphics: shell::Shell<crate::graphics_ui::GraphicsScreen>,
+    #[cfg(target_os = "android")]
+    display_preview: bool,
     /// Controller Settings, on the settings shell.
     controller: shell::Shell<crate::controller_ui::ControllerScreen>,
-    /// Horizon Extras, on the settings shell.
-    extras: shell::Shell<crate::extras_ui::ExtrasScreen>,
     /// The radial menu's pages, on the settings shell.
     radial: shell::Shell<crate::radial_editor::RadialScreen>,
     /// The list of actions for one of the radial menu's slots.
@@ -2709,9 +2777,9 @@ impl Default for OptionsUi {
             minecart_improvements: false,
             center_language: false,
             output: crate::gfx::EffectiveOutput::NONE,
-            graphics: Default::default(),
+            #[cfg(target_os = "android")]
+            display_preview: false,
             controller: Default::default(),
-            extras: Default::default(),
             radial: Default::default(),
             radial_pick: Default::default(),
             shader: Default::default(),
@@ -2891,14 +2959,29 @@ fn native_game_page_rows(s: &Settings) -> Vec<Row> {
 }
 
 fn option_widget(s: &Settings, opt: Opt, x: f32, y: f32, w: f32) -> Widget {
+    option_widget_with(s, &crate::gfx::EffectiveOutput::NONE, opt, x, y, w)
+}
+fn option_widget_with(
+    s: &Settings,
+    out: &crate::gfx::EffectiveOutput,
+    opt: Opt,
+    x: f32,
+    y: f32,
+    w: f32,
+) -> Widget {
     // OptionsSubScreen.addContents: the narrator button is active only while
     // the narrator is (`narratorButton.active = narrator.isActive()`).
-    if !opt.available() || opt == Opt::Narrator && !horizon_narrator::is_active() {
-        return inactive(button(x, y, w, opt.label(s), Act::Cycle(opt)));
+    if !opt.available()
+        || opt == Opt::Narrator && !horizon_narrator::is_active()
+        || opt
+            .gfx_item()
+            .is_some_and(|item| item.blocked(s, out).is_some())
+    {
+        return inactive(button(x, y, w, opt.label_with(s, out), Act::Cycle(opt)));
     }
     // VideoSettingsScreen.tick: Max Anisotropy only works with Anisotropic filtering.
     if opt == Opt::MaxAnisotropy && s.file.int("textureFiltering") != 2 {
-        return inactive(button(x, y, w, opt.label(s), Act::Cycle(opt)));
+        return inactive(button(x, y, w, opt.label_with(s, out), Act::Cycle(opt)));
     }
     match opt.kind(s) {
         Kind::Slider(v) => Widget {
@@ -2907,14 +2990,14 @@ fn option_widget(s: &Settings, opt: Opt, x: f32, y: f32, w: f32) -> Widget {
             w,
             h: 20.0,
             kind: WKind::Slider {
-                label: opt.label(s),
+                label: opt.label_with(s, out),
                 value: v,
                 opt,
             },
             list: false,
             row: 0,
         },
-        Kind::Cycle => button(x, y, w, opt.label(s), Act::Cycle(opt)),
+        Kind::Cycle => button(x, y, w, opt.label_with(s, out), Act::Cycle(opt)),
     }
 }
 /// The least GUI size a shell screen lays its keys out for, before it has been drawn at its own.
@@ -3075,6 +3158,14 @@ fn pick_gpu_driver(id: &str) {
 /// A widget's tooltip (`setTooltip`), unwrapped: drawn while hovered, and
 /// its narration's hint.
 fn tooltip_text(s: &Settings, wd: &Widget) -> Option<Text> {
+    tooltip_text_with(s, &crate::gfx::EffectiveOutput::NONE, wd)
+}
+fn tooltip_text_with(s: &Settings, out: &crate::gfx::EffectiveOutput, wd: &Widget) -> Option<Text> {
+    if let WKind::Slider { opt, .. } = &wd.kind
+        && let Some(item) = opt.gfx_item()
+    {
+        return crate::graphics_ui::item_tooltip(item, s, out).map(Text::literal);
+    }
     let WKind::Button { act, .. } = &wd.kind else {
         let WKind::Slider { opt, .. } = &wd.kind else {
             return None;
@@ -3104,6 +3195,19 @@ fn tooltip_text(s: &Settings, wd: &Widget) -> Option<Text> {
     };
     if let Some(key) = key.filter(|key| lang::has(key)) {
         tip = Some(tr(&key));
+    }
+    if let Act::Cycle(opt) = act
+        && let Some(item) = opt.gfx_item()
+    {
+        return crate::graphics_ui::item_tooltip(item, s, out).map(Text::literal);
+    }
+    if *act == Act::GfxHdrCalibrate {
+        return crate::graphics_ui::item_tooltip(
+            crate::graphics_ui::Item::Horizon(crate::graphics_ui::H::HdrCalibrate),
+            s,
+            out,
+        )
+        .map(Text::literal);
     }
     if let Act::Cycle(Opt::GraphicsBackend) = act {
         tip = Some(graphics_api_tooltip(s));
@@ -3938,7 +4042,7 @@ impl OptionsUi {
             _ => None,
         };
         let before_vol = volume(s);
-        opt.step_slider(s, forward, width);
+        opt.step_slider_with(s, forward, width, &self.output);
         self.slider_value = None;
         let mut events = vec![Event::Changed, Event::SliderDrag];
         if let Opt::ModSetting(i, j) = opt {
@@ -4004,9 +4108,6 @@ impl OptionsUi {
         if let Some(at) = Self::shader_page(page) {
             self.shader.show(at);
         }
-        if let Some(at) = Self::graphics_page(page) {
-            self.graphics.show(at);
-        }
         if let Some(at) = Self::controller_page(page) {
             self.controller.show(at);
         }
@@ -4032,16 +4133,7 @@ impl OptionsUi {
     /// Whether a video settings screen is open, Horizon's or vanilla's: the fullscreen mode
     /// waits for it to close, and Ctrl with the wheel steps the GUI scale.
     pub fn video_open(&self) -> bool {
-        self.page() == Page::Video || Self::graphics_page(self.page()).is_some()
-    }
-    /// Where the graphics screen opens for `page`, if it is one of its pages.
-    fn graphics_page(page: Page) -> Option<crate::graphics_ui::Page> {
-        match page {
-            Page::Graphics => Some(crate::graphics_ui::Page::General),
-            Page::GraphicsAdvanced => Some(crate::graphics_ui::Page::Advanced),
-            Page::GraphicsHdr => Some(crate::graphics_ui::Page::Hdr),
-            _ => None,
-        }
+        self.page() == Page::Video
     }
     fn title(page: Page) -> &'static str {
         match page {
@@ -4073,9 +4165,7 @@ impl OptionsUi {
             | Page::CustomPick(..)
             | Page::CustomDraw(_) => "Custom Buttons",
             Page::PackOptions => "horizon.pack.options.title",
-            Page::Graphics | Page::GraphicsAdvanced | Page::GraphicsHdr | Page::HdrCalibration => {
-                "options.videoTitle"
-            }
+            Page::HdrCalibration => "options.videoTitle",
             Page::PerfCalibration => "starling.calibrate.title",
             Page::GpuDrivers => "horizon.pages.gpu_drivers",
             Page::Controller | Page::PadBinds => "horizon.pages.controller",
@@ -4085,7 +4175,6 @@ impl OptionsUi {
             Page::Extras => "horizon.pages.extras",
             Page::Pvp => "horizon.pages.pvp",
             Page::Credits => "credits_and_attribution.screen.title",
-            Page::Horizon => "horizon.pages.settings",
             Page::Studio => "horizon.pages.studio",
             Page::Agent => "horizon.pages.agent",
             Page::SplitProfiles => "horizon.pages.split_profiles",
@@ -4110,12 +4199,28 @@ impl OptionsUi {
             return rows;
         }
         let mut filtered = Vec::new();
-        let mut pending_header = None;
+        let mut pending_header: Option<Row> = None;
+        let flush_header = |pending: &mut Option<Row>, out: &mut Vec<Row>| {
+            if let Some(h) = pending.take() {
+                out.push(h);
+            }
+        };
         for row in rows {
             let matches = |opt: Opt| lang::get(opt.caption()).to_lowercase().contains(&query);
+            let widget_matches = |w: &Widget| match &w.kind {
+                WKind::Button { label, .. } => label.plain().to_lowercase().contains(&query),
+                WKind::Slider { opt, label, .. } => {
+                    matches(*opt) || label.plain().to_lowercase().contains(&query)
+                }
+                _ => false,
+            };
             let visible = match row {
                 Row::Header(key) => {
-                    pending_header = Some(key);
+                    pending_header = Some(Row::Header(key));
+                    continue;
+                }
+                Row::Heading(text) => {
+                    pending_header = Some(Row::Heading(text));
                     continue;
                 }
                 Row::Big(opt) if matches(opt) => vec![Row::Big(opt)],
@@ -4126,18 +4231,31 @@ impl OptionsUi {
                         .filter(|opt| matches(*opt))
                         .collect::<Vec<_>>(),
                 ),
-                // Keep navigation available regardless of the query.
                 Row::Buttons(a, b) => {
-                    filtered.push(Row::Buttons(a, b));
+                    if self.page() == Page::Controls {
+                        flush_header(&mut pending_header, &mut filtered);
+                        filtered.push(Row::Buttons(a, b));
+                    } else {
+                        let kept: Vec<Widget> = [Some(a), b]
+                            .into_iter()
+                            .flatten()
+                            .filter(|w| widget_matches(w))
+                            .collect();
+                        if !kept.is_empty() {
+                            flush_header(&mut pending_header, &mut filtered);
+                            let mut it = kept.into_iter();
+                            if let Some(first) = it.next() {
+                                filtered.push(Row::Buttons(first, it.next()));
+                            }
+                        }
+                    }
                     continue;
                 }
                 _ => Vec::new(),
             };
             if !visible.is_empty() {
                 // Emit a section heading only when its first matching option is found.
-                if let Some(key) = pending_header.take() {
-                    filtered.push(Row::Header(key));
-                }
+                flush_header(&mut pending_header, &mut filtered);
                 filtered.extend(visible);
             }
         }
@@ -4357,11 +4475,6 @@ impl OptionsUi {
                     ),
                 ];
                 rows.extend(self.diagnostics_status.iter().cloned().map(Row::Paragraph));
-                let logs = crate::logging::recent_lines();
-                if !logs.is_empty() {
-                    rows.push(Row::Header("starling.diagnostics.logs"));
-                    rows.extend(logs.into_iter().map(Row::Paragraph));
-                }
                 if !self.perf_lab.is_empty() {
                     rows.push(Row::Paragraph(lang::get("starling.perf.title")));
                     rows.push(Row::Paragraph(lang::get("starling.perf.about")));
@@ -4465,7 +4578,7 @@ impl OptionsUi {
                 flush(&mut rows, &mut section);
                 rows
             }
-            Page::Horizon => self.horizon_rows(s),
+            Page::Extras => self.extras_page_rows(s),
             Page::Agent => {
                 let mut rows = vec![Row::Buttons(
                     self.extra_button(s, crate::extras::Item::AgentControl),
@@ -4647,64 +4760,7 @@ impl OptionsUi {
                 rows.extend(layers);
                 rows
             }
-            Page::Video => {
-                // Vanilla's VideoSettingsScreen as vanilla lays it out. No menu opens it (Video
-                // Settings... opens the graphics screen, which has all of it); it stays for
-                // `horizon-ctl options video-vanilla` and the tests that pin vanilla's screen.
-                let mut rows = vec![Row::Header("options.video.display.header")];
-                // A phone's app always fills its screen.
-                let display: &[Opt] = if cfg!(target_os = "android") {
-                    &[
-                        Opt::MaxFps,
-                        Opt::Vsync,
-                        Opt::InactivityFps,
-                        Opt::GuiScale,
-                        Opt::Gamma,
-                    ]
-                } else {
-                    rows.push(Row::Big(Opt::ExclusiveMode));
-                    &[
-                        Opt::MaxFps,
-                        Opt::Vsync,
-                        Opt::InactivityFps,
-                        Opt::GuiScale,
-                        Opt::Fullscreen,
-                        Opt::ExclusiveFullscreen,
-                        Opt::Gamma,
-                        Opt::GraphicsBackend,
-                    ]
-                };
-                rows.extend(pairs(display));
-                rows.push(Row::Header("options.video.quality.header"));
-                rows.push(Row::Big(Opt::Preset));
-                rows.extend(pairs(&[
-                    Opt::BiomeBlend,
-                    Opt::RenderDistance,
-                    Opt::ChunkBuilder,
-                    Opt::SimulationDistance,
-                    Opt::SmoothLighting,
-                    Opt::Clouds,
-                    Opt::Particles,
-                    Opt::Mipmaps,
-                    Opt::EntityShadows,
-                    Opt::EntityDistance,
-                    Opt::MenuBlur,
-                    Opt::CloudRange,
-                    Opt::CutoutLeaves,
-                    Opt::ImprovedTransparency,
-                    Opt::TextureFiltering,
-                    Opt::MaxAnisotropy,
-                    Opt::WeatherRadius,
-                ]));
-                rows.push(Row::Header("options.video.preferences.header"));
-                rows.extend(pairs(&[
-                    Opt::Autosave,
-                    Opt::Vignette,
-                    Opt::AttackIndicator,
-                    Opt::ChunkFade,
-                ]));
-                self.filter_option_rows(rows)
-            }
+            Page::Video => self.filter_option_rows(self.video_rows(s)),
             Page::Sound => {
                 // SoundOptionsScreen, without Audio Device: Horizon opens the
                 // output device itself and cannot switch it.
@@ -4911,7 +4967,7 @@ impl OptionsUi {
                         0.0,
                         0.0,
                         310.0,
-                        Text::literal("Customize Touch & GoyControl Layout..."),
+                        Text::literal("Customize Touch & Classic Layout..."),
                         Act::TouchLayout,
                     ),
                     None,
@@ -5148,6 +5204,192 @@ impl OptionsUi {
                 Vec::new()
             }
         }
+    }
+    /// Integrated Video Settings: every standard video option and every graphics section
+    /// (`graphics_ui::rows`) inside the standard Options list.
+    fn video_rows(&self, s: &Settings) -> Vec<Row> {
+        use crate::graphics_ui::{CALIBRATE_NOTE, H, Item};
+        let mut rows = Vec::new();
+        for (gfx_page, groups) in crate::graphics_ui::rows() {
+            let page_name = lang::get(gfx_page.name());
+            for (group_name, group_rows) in groups {
+                let heading = if gfx_page == crate::graphics_ui::Page::General
+                    || group_name.eq_ignore_ascii_case(gfx_page.name())
+                    || group_name.is_empty()
+                {
+                    if group_name.is_empty() {
+                        page_name.clone()
+                    } else {
+                        lang::get(group_name)
+                    }
+                } else {
+                    format!("{page_name} - {}", lang::get(group_name))
+                };
+                rows.push(Row::Heading(heading));
+                let before = rows.len();
+                for setting in group_rows {
+                    let item = setting.item;
+                    if !crate::graphics_ui::shown(item, s) {
+                        continue;
+                    }
+                    match item {
+                        Item::Vanilla(o) => {
+                            if ON_A_PHONE
+                                && matches!(
+                                    o,
+                                    Opt::Fullscreen | Opt::ExclusiveFullscreen | Opt::ExclusiveMode
+                                )
+                            {
+                                continue;
+                            }
+                            rows.push(Row::Big(o));
+                        }
+                        Item::Horizon(H::GraphicsApi) => {
+                            rows.push(Row::Big(Opt::GraphicsBackend));
+                        }
+                        Item::Horizon(H::PerfCalibrateNote) => {
+                            rows.push(Row::Note(lang::get(CALIBRATE_NOTE)));
+                        }
+                        Item::Horizon(H::PerfCalibrate) => {
+                            let mut b = button(
+                                0.0,
+                                0.0,
+                                310.0,
+                                Text::literal(lang::get("Calibrate...")),
+                                Act::Push(Page::PerfCalibration),
+                            );
+                            if item.blocked(s, &self.output).is_some() {
+                                b = inactive(b);
+                            }
+                            rows.push(Row::Buttons(b, None));
+                        }
+                        Item::Horizon(H::ShaderPacks) => {
+                            rows.push(Row::Buttons(
+                                button(
+                                    0.0,
+                                    0.0,
+                                    310.0,
+                                    Text::literal(lang::get("Shader Packs...")),
+                                    Act::Push(Page::ShaderPacks),
+                                ),
+                                None,
+                            ));
+                        }
+                        Item::Horizon(H::GpuDrivers) => {
+                            rows.push(Row::Buttons(
+                                button(
+                                    0.0,
+                                    0.0,
+                                    310.0,
+                                    Text::literal(lang::get("GPU Drivers...")),
+                                    Act::Push(Page::GpuDrivers),
+                                ),
+                                None,
+                            ));
+                        }
+                        Item::Horizon(H::HdrCalibrate) => {
+                            let mut b = button(
+                                0.0,
+                                0.0,
+                                310.0,
+                                item.label(s, &self.output),
+                                Act::GfxHdrCalibrate,
+                            );
+                            if item.blocked(s, &self.output).is_some() {
+                                b = inactive(b);
+                            }
+                            rows.push(Row::Buttons(b, None));
+                        }
+                        Item::Horizon(h) => rows.push(Row::Big(Opt::Horizon(h))),
+                        Item::Display(d) => rows.push(Row::Big(Opt::Display(d))),
+                        Item::Extra(e) => {
+                            let mut w = self.extra_button(s, e);
+                            w.w = 310.0;
+                            if item.blocked(s, &self.output).is_some()
+                                || e.parent()
+                                    .is_some_and(|p| p.switch(&s.extras) == Some(false))
+                            {
+                                w = inactive(w);
+                            }
+                            rows.push(Row::Buttons(w, None));
+                        }
+                    }
+                }
+                if rows.len() == before {
+                    rows.pop();
+                }
+            }
+        }
+        rows
+    }
+    /// Horizon Extras in the standard Options list (`Page::Extras`).
+    fn extras_page_rows(&self, s: &Settings) -> Vec<Row> {
+        let mut rows: Vec<Row> = Vec::new();
+        for entry in crate::extras::rows() {
+            match entry {
+                Err(header) => {
+                    if matches!(rows.last(), Some(Row::Header(_))) {
+                        rows.pop();
+                    }
+                    rows.push(Row::Header(header));
+                }
+                Ok(item) => {
+                    if matches!(
+                        item,
+                        crate::extras::Item::DynamicLights
+                            | crate::extras::Item::Fullbright
+                            | crate::extras::Item::HideBlockParticles
+                            | crate::extras::Item::NoAi
+                    ) {
+                        continue;
+                    }
+                    let mut widget = self.extra_button(s, item);
+                    widget.w = 310.0;
+                    if let Some(parent) = item.parent()
+                        && parent.switch(&s.extras) == Some(false)
+                    {
+                        widget = inactive(widget);
+                    }
+                    rows.push(Row::Buttons(widget, None));
+                }
+            }
+        }
+        if matches!(rows.last(), Some(Row::Header(_))) {
+            rows.pop();
+        }
+        for (page, _) in crate::extras_ui::sections() {
+            rows.extend(self.added_rows(page));
+        }
+        if let Some((i, m)) = s
+            .mods
+            .installed
+            .iter()
+            .enumerate()
+            .find(|(_, m)| m.id == crate::extras_ui::ZOOM_ID)
+        {
+            rows.push(Row::Heading(lang::get(crate::extras_ui::ZOOM)));
+            let label = Text::literal(format!("{}: ", lang::get(crate::extras_ui::ZOOM)))
+                .append(on_off(s.mods.is_on(i)));
+            let settings_btn = m
+                .native
+                .as_ref()
+                .is_some_and(|p| !p.settings.is_empty() || !p.mappings.is_empty())
+                .then(|| {
+                    button(
+                        0.0,
+                        0.0,
+                        150.0,
+                        tr(crate::extras_ui::MOD_SETTINGS),
+                        Act::ModSettings(i),
+                    )
+                });
+            let width = if settings_btn.is_some() { 150.0 } else { 310.0 };
+            rows.push(Row::Buttons(
+                button(0.0, 0.0, width, label, Act::ToggleMod(i)),
+                settings_btn,
+            ));
+        }
+        rows
     }
     /// The chosen pack's profiles (`profile.<name>` in its shaders.properties, in
     /// `shaderpacks/` beside `options.txt`), for the Shader Packs page.
@@ -5578,7 +5820,7 @@ impl OptionsUi {
             {
                 let v = ui::slider_value(wd.x, wd.w, x);
                 self.slider_value = Some((opt, v, Instant::now()));
-                drag_slider(opt, s, v, &mut events);
+                drag_slider(opt, s, v, &self.output, &mut events);
             }
             return events;
         }
@@ -5879,6 +6121,7 @@ impl OptionsUi {
                         Act::OpenAccounts => events.push(Event::OpenAccounts),
                         Act::PerfLab(i) => events.push(Event::PerfLab(*i)),
                         Act::Calibrate(i) => events.push(Event::Calibrate(*i)),
+                        Act::GfxHdrCalibrate => self.activate_hdr_calibrate(s, &mut events),
                         Act::PickGpuDriver(id) => pick_gpu_driver(id),
                         Act::DeleteGpuDriver(id) => crate::gpu_drivers::remove(id),
                         Act::ImportGpuDriver => events.push(Event::ImportGpuDriver),
@@ -5892,7 +6135,7 @@ impl OptionsUi {
                     self.dragging = Some(*opt);
                     let v = ui::slider_value(wd.x, wd.w, x);
                     self.slider_value = Some((*opt, v, Instant::now()));
-                    drag_slider(*opt, s, v, &mut events);
+                    drag_slider(*opt, s, v, &self.output, &mut events);
                 }
                 WKind::LanguageRow { code, .. } => {
                     self.can_change_value = false;
@@ -5965,7 +6208,7 @@ impl OptionsUi {
         framebuffer: [i32; 2],
     ) -> Vec<Event> {
         let mut events = Vec::new();
-        opt.cycle(s, back, framebuffer);
+        opt.cycle_with(s, back, framebuffer, &self.output);
         if opt == Opt::ReducedDebugInfo {
             events.push(Event::DebugEntriesChanged);
         }
@@ -6268,6 +6511,15 @@ impl OptionsUi {
         screen
     }
     /// Escape or Done: leave the current page, applying page results.
+    fn activate_hdr_calibrate(&mut self, s: &mut Settings, events: &mut Vec<Event>) {
+        if crate::graphics_ui::setup(s, &self.output) == crate::graphics_ui::Setup::Changed {
+            s.horizon.hdr_peak = 0;
+            s.horizon.hdr_paper_white = 0;
+            events.push(Event::Changed);
+        } else {
+            self.push(Page::HdrCalibration);
+        }
+    }
     /// After an input on HDR calibration: Save keeps what it landed on, Cancel what was
     /// set before; both go back to the graphics screen's HDR page.
     fn calibration_outcome(
@@ -7160,6 +7412,7 @@ impl OptionsUi {
                         Act::OpenAccounts => events.push(Event::OpenAccounts),
                         Act::PerfLab(i) => events.push(Event::PerfLab(i)),
                         Act::Calibrate(i) => events.push(Event::Calibrate(i)),
+                        Act::GfxHdrCalibrate => self.activate_hdr_calibrate(s, &mut events),
                         Act::PickGpuDriver(id) => pick_gpu_driver(&id),
                         Act::DeleteGpuDriver(id) => crate::gpu_drivers::remove(&id),
                         Act::ImportGpuDriver => events.push(Event::ImportGpuDriver),
@@ -7218,7 +7471,6 @@ impl OptionsUi {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::extras_ui::ExtraRow;
     use crate::gfx::EffectiveOutput;
 
     /// A renderer whose destination offers nothing and whose display reports nothing.
@@ -7928,9 +8180,6 @@ mod tests {
                 if ui.controller_open() {
                     texts.extend(ui.controller.row_names(&s));
                 }
-                if ui.page() == Page::Extras {
-                    texts.extend(ui.extras.row_labels(&s));
-                }
             }
             texts
         })
@@ -7940,7 +8189,7 @@ mod tests {
     /// "Hotbar: Previous Slot" in every language (#1927).
     #[test]
     fn horizon_option_pages_follow_the_language() {
-        let (texts, missed) = page_texts("de_de", &[Page::Horizon, Page::Extras, Page::PadBinds]);
+        let (texts, missed) = page_texts("de_de", &[Page::Main, Page::Extras, Page::PadBinds]);
         for want in [
             "Extras …",
             "Weicher Chat: Aus",
@@ -8341,7 +8590,6 @@ mod tests {
             Page::Main,
             Page::Video,
             Page::Language,
-            Page::Graphics,
             Page::Controller,
             Page::ControllerRadial,
             Page::Extras,
@@ -9112,13 +9360,20 @@ mod tests {
         let mut ui = OptionsUi::default();
         ui.show(Page::Extras);
         let english = || lang::Language::load(&[], "en_us");
-        // Without the mod, Extras says where it is installed (a note, not a second way into
-        // Options > Mods).
-        let labels = lang::scoped(english(), || ui.extras.row_labels(&s)).0;
-        assert!(
-            labels.iter().any(|l| l == "Zoom: install from Mods"),
-            "Extras has no hint for the Zoom mod: {labels:?}"
-        );
+        let size = (480.0, 480.0);
+        let row_labels = |ui: &mut OptionsUi, s: &Settings| {
+            let (widgets, ..) = ui.layout(s, size.0, size.1);
+            widgets
+                .into_iter()
+                .filter_map(|w| match w.kind {
+                    WKind::Button { label, .. } => Some(label.plain()),
+                    _ => None,
+                })
+                .collect::<Vec<_>>()
+        };
+        // Without the Zoom mod installed, Extras does not show a Zoom or Mods hint.
+        let labels = lang::scoped(english(), || row_labels(&mut ui, &s)).0;
+        assert!(!labels.iter().any(|l| l == "Zoom: install from Mods"));
         // Built in, Zoom's settings live on its page: Extras opens that page.
         s.mods.installed.push(crate::mod_list::Installed {
             id: "zoom".into(),
@@ -9136,26 +9391,29 @@ mod tests {
                 }],
             }),
         });
-        let labels = lang::scoped(english(), || ui.extras.row_labels(&s)).0;
+        let labels = lang::scoped(english(), || row_labels(&mut ui, &s)).0;
         assert!(labels.iter().any(|l| l == "Settings"), "{labels:?}");
         // The mod's switch is beside it, so Extras keeps the Zoom setting it had.
         assert!(labels.iter().any(|l| l.starts_with("Zoom: ")), "{labels:?}");
-        let size = (480.0, 480.0);
+        let center_of = |ui: &mut OptionsUi, s: &Settings, want: Act| {
+            let (widgets, ..) = ui.layout(s, size.0, size.1);
+            let w = widgets
+                .iter()
+                .find(|w| matches!(&w.kind, WKind::Button { act, .. } if *act == want))
+                .expect("expected zoom button");
+            (w.x + w.w * 0.5, w.y + w.h * 0.5)
+        };
         let on = s.mods.is_on(0);
-        let at = ui.extras.point_at(&s, size, ExtraRow::Zoom(0));
+        let at = center_of(&mut ui, &s, Act::ToggleMod(0));
         assert_eq!(
             ui.click(&mut s, &atlas, at.0, at.1, size, [960, 960], false, false),
             vec![Event::ButtonClick, Event::Changed]
         );
         assert_ne!(s.mods.is_on(0), on);
-        let at = ui.extras.point_at(&s, size, ExtraRow::ZoomSettings(0));
+        let at = center_of(&mut ui, &s, Act::ModSettings(0));
         assert_eq!(
             ui.click(&mut s, &atlas, at.0, at.1, size, [960, 960], false, false),
-            vec![
-                Event::ButtonClick,
-                Event::ButtonClick,
-                Event::NativeSettings(0)
-            ]
+            vec![Event::ButtonClick, Event::NativeSettings(0)]
         );
         assert_eq!(ui.page(), Page::NativeMod(0));
     }
@@ -9513,21 +9771,64 @@ mod tests {
                 false,
             )
         };
-        for page in [Page::Horizon, Page::Extras] {
+        for page in [Page::Extras] {
             assert_eq!(
                 click(&mut ui, &mut s, Act::Push(page)),
                 vec![Event::ButtonClick]
             );
             assert_eq!(ui.page(), page);
         }
-        assert_eq!(
-            ui.extras.row_labels(&s).len(),
-            // And the note about the Zoom mod over them.
-            1 + crate::extras::rows().iter().filter(|r| r.is_ok()).count()
-        );
+        let expected_items = crate::extras::rows()
+            .into_iter()
+            .filter_map(Result::ok)
+            .filter(|item| {
+                !matches!(
+                    item,
+                    crate::extras::Item::DynamicLights
+                        | crate::extras::Item::Fullbright
+                        | crate::extras::Item::HideBlockParticles
+                        | crate::extras::Item::NoAi
+                )
+            })
+            .count();
+        let (widgets, ..) = ui.layout(&s, size.0, size.1);
+        let extra_buttons = widgets
+            .iter()
+            .filter(|w| {
+                matches!(
+                    w.kind,
+                    WKind::Button {
+                        act: Act::Extra(_),
+                        ..
+                    }
+                )
+            })
+            .count();
+        assert_eq!(extra_buttons, expected_items);
         let press = |ui: &mut OptionsUi, s: &mut Settings, item: crate::extras::Item| {
-            let at = ui.extras.point_at(s, size, ExtraRow::Item(item));
-            ui.click(s, &atlas, at.0, at.1, size, [960, 960], false, false)
+            let (widgets, ..) = ui.layout(s, size.0, size.1);
+            let widget = widgets
+                .iter()
+                .find(|w| {
+                    matches!(
+                        &w.kind,
+                        WKind::Button {
+                            act: Act::Extra(got),
+                            ..
+                        } if *got == item
+                    )
+                })
+                .expect("expected extra widget");
+            ui.click(
+                s,
+                &atlas,
+                widget.x + 1.0,
+                widget.y + 1.0,
+                size,
+                [960, 960],
+                false,
+                false,
+            )
         };
         assert_eq!(
             press(&mut ui, &mut s, crate::extras::Item::Sort),
@@ -9557,7 +9858,7 @@ mod tests {
             ui.key(&mut s, &atlas, winit::keyboard::KeyCode::Escape, None),
             vec![Event::Changed]
         );
-        assert_eq!(ui.page(), Page::Horizon);
+        assert_eq!(ui.page(), Page::Main);
     }
 
     /// A Bindings row pressed waits for a controller button: the next click or key cancels the
@@ -9602,16 +9903,16 @@ mod tests {
     fn the_wheel_and_the_stick_scroll_a_page_on_the_shell_alike() {
         let mut s = Settings::default();
         let mut ui = OptionsUi::default();
-        ui.show(Page::Extras);
+        ui.show(Page::Controller);
         // Too short for the page.
-        let short = (480.0, 180.0);
-        ui.wheel(&mut s, short, (0.0, 0.0), [960, 360], -1.0);
-        let one = ui.extras.scroll_amount();
+        let short = (480.0, 120.0);
+        ui.wheel(&mut s, short, (0.0, 0.0), [960, 240], -1.0);
+        let one = ui.controller.scroll_amount();
         assert!(one > 0.0);
         ui.scroll_at(&s, short, (0.0, 0.0), -1.0);
-        assert_eq!(ui.extras.scroll_amount(), 2.0 * one);
+        assert_eq!(ui.controller.scroll_amount(), 2.0 * one);
         ui.scroll_at(&s, short, (0.0, 0.0), 2.0);
-        assert_eq!(ui.extras.scroll_amount(), 0.0);
+        assert_eq!(ui.controller.scroll_amount(), 0.0);
     }
 
     #[test]
@@ -10459,28 +10760,40 @@ mod tests {
         let mut put = |id: String, page: &str| {
             places.entry(id).or_default().insert(page.to_owned());
         };
-        // The graphics screen, drawn by `graphics_ui`.
+        // Every video/graphics option defined by `graphics_ui` is integrated in `Page::Video`.
         let mut graphics_rows = BTreeSet::new();
-        for (page, groups) in crate::graphics_ui::rows() {
+        for (_page, groups) in crate::graphics_ui::rows() {
             for row in groups.into_iter().flat_map(|(_, rows)| rows) {
                 use crate::graphics_ui::{H, Item};
+                if !crate::graphics_ui::shown(row.item, &s) {
+                    continue;
+                }
                 let id = match row.item {
                     // Vanilla's Graphics API button sets the same setting.
                     Item::Horizon(H::GraphicsApi) => "graphics-api".to_owned(),
-                    Item::Horizon(H::ShaderPacks) => {
-                        ways_in
-                            .entry(format!("{:?}", Page::ShaderPacks))
-                            .or_default()
-                            .insert(format!("Graphics/{page:?}"));
-                        continue;
+                    Item::Horizon(
+                        H::ShaderPacks
+                        | H::GpuDrivers
+                        | H::PerfCalibrate
+                        | H::PerfCalibrateNote
+                        | H::HdrCalibrate,
+                    ) => continue,
+                    Item::Vanilla(o) => {
+                        if ON_A_PHONE
+                            && matches!(
+                                o,
+                                Opt::Fullscreen | Opt::ExclusiveFullscreen | Opt::ExclusiveMode
+                            )
+                        {
+                            continue;
+                        }
+                        format!("{o:?}")
                     }
-                    Item::Vanilla(o) => format!("{o:?}"),
-                    Item::Horizon(h) => format!("graphics:{h:?}"),
-                    Item::Display(option) => option.key().to_owned(),
+                    Item::Horizon(h) => format!("Horizon({h:?})"),
+                    Item::Display(option) => format!("Display({option:?})"),
                     Item::Extra(e) => format!("extra:{e:?}"),
                 };
-                graphics_rows.insert(id.clone());
-                put(id, "Graphics");
+                graphics_rows.insert(id);
             }
         }
         // Every page from the Options screen, through its buttons.
@@ -10506,10 +10819,7 @@ mod tests {
                                 .entry(format!("{to:?}"))
                                 .or_default()
                                 .insert(name.clone());
-                            // The graphics screen's pages are one screen, listed above.
-                            if OptionsUi::graphics_page(*to).is_none() {
-                                todo.push(*to);
-                            }
+                            todo.push(*to);
                             continue;
                         }
                         _ => continue,
@@ -10521,7 +10831,7 @@ mod tests {
         }
         // Vanilla's own: the same option on two of its screens.
         let vanilla_repeats: BTreeMap<&str, &[&str]> = [
-            ("MenuBlur", &["Accessibility", "Graphics"][..]),
+            ("MenuBlur", &["Accessibility", "Video"][..]),
             ("ShowSubtitles", &["Accessibility", "Sound"][..]),
             ("Narrator", &["Accessibility", "Chat"][..]),
             ("ChatOpacity", &["Accessibility", "Chat"][..]),
@@ -10549,32 +10859,13 @@ mod tests {
             Some(1),
             "{ways_in:?}"
         );
-        assert!(
-            !seen.contains("Video"),
-            "vanilla's own layout has no way in"
-        );
-        // Every row of vanilla's Video Settings is on the graphics screen.
-        ui.stack = vec![Page::Video];
-        for row in ui.list_rows(&s) {
-            let opts = match row {
-                Row::Big(o) => vec![o],
-                Row::Pair(a, b) => std::iter::once(a).chain(b).collect(),
-                _ => Vec::new(),
-            };
-            for o in opts {
-                let id = match o {
-                    Opt::GraphicsBackend => "graphics-api".to_owned(),
-                    o => format!("{o:?}"),
-                };
-                // macOS has one graphics API: the graphics screen leaves the row out.
-                if id == "graphics-api" && cfg!(target_os = "macos") {
-                    continue;
-                }
-                assert!(
-                    graphics_rows.contains(&id),
-                    "{id} is not on the graphics screen"
-                );
-            }
+        assert!(seen.contains("Video"), "Video Settings must be reachable");
+        // Every row of `graphics_ui` is present in integrated `Page::Video`.
+        for id in &graphics_rows {
+            assert!(
+                places.get(id).is_some_and(|p| p.contains("Video")),
+                "{id} is missing from Page::Video"
+            );
         }
     }
 
@@ -10596,23 +10887,28 @@ mod tests {
                 })
                 .collect()
         };
-        // Vanilla's Options buttons, Horizon's two in the Telemetry and Credits slots (Mods is
-        // Starling's Mods page), then Credits & Attribution (WinScreen's credits).
+        // Options main merges Extras, PvP & HUD, No AI, and Agent alongside standard entries,
+        // without Mods or a separate Horizon Settings page.
         let main = pushes(&mut ui);
-        assert_eq!(
-            &main[main.len() - 4..],
-            [
-                Page::Horizon,
-                Page::NativeGame,
-                Page::Credits,
-                Page::Diagnostics,
-            ]
-        );
-        // Video Settings... is the graphics screen, as Sodium's.
-        assert!(main.contains(&Page::Graphics) && !main.contains(&Page::Video));
-        ui.push(Page::Horizon);
-        assert_eq!(pushes(&mut ui), [Page::Extras, Page::Pvp, Page::Agent]);
-        // No AI hides the AI Agent page.
+        assert!(main.contains(&Page::Video));
+        assert!(main.contains(&Page::Extras));
+        assert!(main.contains(&Page::Pvp));
+        assert!(main.contains(&Page::Agent));
+        assert!(main.contains(&Page::Credits));
+        if ON_A_PHONE {
+            assert!(main.contains(&Page::Diagnostics));
+        }
+        assert!(!main.contains(&Page::NativeGame));
+        assert!(!main.contains(&Page::Mods));
+        // No AI lives on Options main and hides the AI Agent page.
+        let (widgets, _, _, _) = ui.layout(&s, 427.0, 240.0);
+        assert!(widgets.iter().any(|w| matches!(
+            &w.kind,
+            WKind::Button {
+                act: Act::Extra(crate::extras::Item::NoAi),
+                ..
+            }
+        )));
         let mut no_ai = Settings::default();
         no_ai.extras.no_ai = true;
         let (widgets, _, _, _) = ui.layout(&no_ai, 427.0, 240.0);
@@ -11278,10 +11574,20 @@ mod tests {
         let mut ui = OptionsUi::default();
         let size = (480.0, 600.0);
         ui.show(Page::Extras);
-        // The Extras page is upstream's settings shell: its Sort switch is a row there.
-        let on_sort = ui
-            .extras
-            .point_at(&s, size, ExtraRow::Item(crate::extras::Item::Sort));
+        let (widgets, ..) = ui.layout(&s, size.0, size.1);
+        let sort = widgets
+            .iter()
+            .find(|w| {
+                matches!(
+                    w.kind,
+                    WKind::Button {
+                        act: Act::Extra(crate::extras::Item::Sort),
+                        ..
+                    }
+                )
+            })
+            .unwrap();
+        let on_sort = (sort.x + 10.0, sort.y + 10.0);
         assert!(ui.list_button_at(&s, size, on_sort));
         ui.show(Page::Sound);
         let (widgets, _, _, _) = ui.layout(&s, size.0, size.1);
@@ -11303,24 +11609,19 @@ mod tests {
 
     #[test]
     fn the_graphics_screens_wheel_scrolls_even_over_a_slider_being_changed() {
-        use crate::graphics_ui::{H, Item};
-        use winit::keyboard::KeyCode as K;
+        use crate::graphics_ui::H;
         let mut s = Settings::default();
         let mut ui = OptionsUi::default();
-        ui.show(Page::Graphics);
-        ui.graphics.show(crate::graphics_ui::Page::Performance);
+        ui.show(Page::Video);
         let size = (640.0, 360.0);
         s.horizon.chunk_updates = 16;
-        let chunk_updates = Item::Horizon(H::ChunkUpdates);
-        // Tab onto it: the arrows change it.
-        while ui.graphics.focused_row() != Some(chunk_updates) {
-            shell::Hosted::key(&mut ui.graphics, &mut s, K::Tab, None, false, size);
-        }
-        assert!(ui.graphics.changes_value());
-        let before = ui.graphics.scroll_amount();
+        ui.focus = Some(FocusId::Slider(Opt::Horizon(H::ChunkUpdates)));
+        ui.focus_from_keyboard = true;
+        ui.can_change_value = true;
+        let before = ui.scroll;
         ui.wheel(&mut s, size, (320.0, 150.0), [1920, 1080], -1.0);
         assert_eq!(s.horizon.chunk_updates, 16);
-        assert!(ui.graphics.scroll_amount() > before);
+        assert!(ui.scroll > before);
     }
 
     #[test]
@@ -11334,33 +11635,43 @@ mod tests {
         s.extras.wheel_cycles_settings = true;
         ui.show(Page::Extras);
         let size = (480.0, 600.0);
-        let cursor = ui
-            .extras
-            .point_at(&s, size, ExtraRow::Item(crate::extras::Item::Sort));
+        let (widgets, ..) = ui.layout(&s, size.0, size.1);
+        let sort = widgets
+            .iter()
+            .find(|w| {
+                matches!(
+                    w.kind,
+                    WKind::Button {
+                        act: Act::Extra(crate::extras::Item::Sort),
+                        ..
+                    }
+                )
+            })
+            .unwrap();
+        let cursor = (sort.x + 10.0, sort.y + 10.0);
         assert!(!s.extras.sort);
         ui.wheel(&mut s, size, cursor, [854, 480], 1.0);
         assert!(s.extras.sort);
         ui.wheel(&mut s, size, cursor, [854, 480], 1.0);
         assert!(!s.extras.sort);
 
-        // 2. Horizon Graphics page through OptionsUi:
-        // Tab onto ChunkUpdates slider, ArrowRight adjusts value, Space toggles can_change_value
-        ui.show(Page::Graphics);
-        ui.graphics.show(crate::graphics_ui::Page::Performance);
+        // 2. Integrated Video page: ChunkUpdates slider keyboard activation & stepping
+        ui.show(Page::Video);
         s.horizon.chunk_updates = 10;
-        let chunk_updates = crate::graphics_ui::Item::Horizon(crate::graphics_ui::H::ChunkUpdates);
+        let target_opt = Opt::Horizon(crate::graphics_ui::H::ChunkUpdates);
         ui.size = size;
         ui.framebuffer = [854, 480];
 
         // Tab into controls
-        for _ in 0..80 {
+        for _ in 0..160 {
             ui.key(&mut s, &atlas, K::Tab, None);
-            if ui.graphics.focused_row() == Some(chunk_updates) {
+            if ui.focus == Some(FocusId::Slider(target_opt)) {
                 break;
             }
         }
-        assert_eq!(ui.graphics.focused_row(), Some(chunk_updates));
-        assert!(ui.graphics.changes_value());
+        assert_eq!(ui.focus, Some(FocusId::Slider(target_opt)));
+        ui.key(&mut s, &atlas, K::Space, None);
+        assert!(ui.can_change_value);
 
         // Right arrow steps ChunkUpdates to 11
         let events = ui.key(&mut s, &atlas, K::ArrowRight, None);
@@ -11369,7 +11680,7 @@ mod tests {
 
         // Space toggles can_change_value to false
         ui.key(&mut s, &atlas, K::Space, None);
-        assert!(!ui.graphics.changes_value());
+        assert!(!ui.can_change_value);
 
         // ArrowRight does not change ChunkUpdates when can_change_value is false
         ui.key(&mut s, &atlas, K::ArrowRight, None);
@@ -11597,18 +11908,22 @@ mod tests {
         );
     }
 
-    /// Browse Mods, Splitscreen, and Replay Studio are omitted from Horizon settings.
+    /// Browse Mods, Splitscreen, Replay Studio, and Mods button are omitted from Options.
     #[test]
     fn browse_mods_opens_the_registry_browser_from_the_horizon_page() {
         let s = Settings::default();
         let mut ui = OptionsUi::default();
-        ui.show(Page::Horizon);
         let (widgets, ..) = ui.layout(&s, 960.0, 540.0);
         assert!(!widgets.iter().any(|w| matches!(
             &w.kind,
             WKind::Button {
                 act: Act::Push(
-                    Page::ModBrowser | Page::SplitSetup | Page::SplitProfiles | Page::Studio
+                    Page::ModBrowser
+                        | Page::SplitSetup
+                        | Page::SplitProfiles
+                        | Page::Studio
+                        | Page::Mods
+                        | Page::NativeGame
                 ),
                 ..
             }

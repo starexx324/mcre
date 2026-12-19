@@ -22,12 +22,47 @@ pub const INDEX_URL: &str = "https://horizon-rust.github.io/horizon-mods/index.j
 pub const GAME: &str = horizon_core::version::VERSION_ID;
 /// The registry's pages on the website, `<SITE>/<id>`.
 pub const SITE: &str = "https://playhorizon.dev/mods";
-/// The last index fetched, beside `options.txt`: the launcher keeps its own copy there too.
-pub const CACHE: &str = "mod-browser/horizon-index.json";
-/// What the launcher's browser installed (`installed::MANIFEST`).
-pub const MANIFEST: &str = "mod-browser.json";
+/// The last index fetched, stored in `cache/index.json` with no prefix.
+pub const CACHE: &str = "cache/index.json";
+/// What the browser installed.
+pub const MANIFEST: &str = "cache/browser/installed.json";
 /// Where a download waits for its checks.
-const DOWNLOADS: &str = "mod-browser/downloads";
+const DOWNLOADS: &str = "cache/browser/downloads";
+
+/// Strips any `horizon-`, `horizon:`, or `minecraft:` prefix from keys and IDs inside `index.json`.
+fn strip_index_prefixes(val: &mut serde_json::Value) {
+    match val {
+        serde_json::Value::String(s) => {
+            for prefix in ["horizon-", "horizon:", "minecraft:"] {
+                if let Some(rest) = s.strip_prefix(prefix) {
+                    *s = rest.to_owned();
+                    break;
+                }
+            }
+        }
+        serde_json::Value::Array(arr) => {
+            for item in arr {
+                strip_index_prefixes(item);
+            }
+        }
+        serde_json::Value::Object(map) => {
+            let entries = std::mem::take(map);
+            for (mut k, mut v) in entries {
+                for prefix in ["horizon-", "horizon:", "minecraft:"] {
+                    if let Some(rest) = k.strip_prefix(prefix) {
+                        k = rest.to_owned();
+                        break;
+                    }
+                }
+                if !matches!(k.as_str(), "url" | "page" | "checksum" | "sha256") {
+                    strip_index_prefixes(&mut v);
+                }
+                map.insert(k, v);
+            }
+        }
+        _ => {}
+    }
+}
 /// Larger than any index should be.
 const MAX_INDEX: u64 = 16 << 20;
 /// The game asks the registry by this name.
@@ -66,7 +101,14 @@ pub fn load_index(home: &Path, at: &str) -> Result<Index, String> {
             if let Some(dir) = cache.parent() {
                 let _ = fs::create_dir_all(dir);
             }
-            let _ = fs::write(&cache, text);
+            let cleaned = serde_json::from_str::<serde_json::Value>(&text)
+                .ok()
+                .and_then(|mut val| {
+                    strip_index_prefixes(&mut val);
+                    serde_json::to_string_pretty(&val).ok()
+                })
+                .unwrap_or(text);
+            let _ = fs::write(&cache, cleaned);
             Ok(index)
         }
         Err(e) => {
@@ -309,7 +351,10 @@ impl Installed {
 
     fn save(&self, home: &Path) -> Result<(), String> {
         let path = home.join(MANIFEST);
-        let part = home.join(format!(".{MANIFEST}.part"));
+        if let Some(parent) = path.parent() {
+            fs::create_dir_all(parent).map_err(|e| format!("{}: {e}", parent.display()))?;
+        }
+        let part = path.with_extension("json.part");
         let text = serde_json::to_string_pretty(&serde_json::json!({ "entries": self.entries }))
             .map_err(|e| e.to_string())?;
         fs::write(&part, text).map_err(|e| format!("{}: {e}", part.display()))?;

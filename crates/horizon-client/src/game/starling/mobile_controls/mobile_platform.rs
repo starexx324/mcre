@@ -16,12 +16,18 @@ pub fn active() -> bool {
     MIRROR.lock().unwrap_or_else(|e| e.into_inner()).active
 }
 pub fn show(text: &str) {
+    show_with_limit(text, 256);
+}
+pub fn show_unlimited(text: &str) {
+    show_with_limit(text, 0);
+}
+fn show_with_limit(text: &str, max_chars: i32) {
     let mut m = MIRROR.lock().unwrap_or_else(|e| e.into_inner());
     m.active = true;
     m.generation += 1;
     m.text = text.to_owned();
     let len = text.chars().count() as i32;
-    crate::android::text_mirror(true, text, len, len, 256, 6 << 8, m.generation);
+    crate::android::text_mirror(true, text, len, len, max_chars, 6 << 8, m.generation);
 }
 pub fn hide() {
     let mut m = MIRROR.lock().unwrap_or_else(|e| e.into_inner());

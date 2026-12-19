@@ -1156,7 +1156,11 @@ impl Graphics {
         let mut g: Self = fs::read_to_string(dir.join(FILE))
             .map(|t| Self::parse(&t))
             .unwrap_or_default();
-        g.blue_map.servers = match fs::read_to_string(dir.join(crate::bluemap::SERVERS_FILE)) {
+        let other = crate::logging::other_dir(dir);
+        let bluemap_path = other.join(crate::bluemap::SERVERS_FILE);
+        g.blue_map.servers = match fs::read_to_string(&bluemap_path)
+            .or_else(|_| fs::read_to_string(dir.join(crate::bluemap::SERVERS_FILE)))
+        {
             Ok(text) => crate::bluemap::Settings::parse_servers(&text),
             Err(e) if e.kind() == std::io::ErrorKind::NotFound => Vec::new(),
             Err(e) => {
@@ -1164,7 +1168,11 @@ impl Graphics {
                 Vec::new()
             }
         };
-        let marker = dir.join(HDR_MARKER);
+        let marker = if other.join(HDR_MARKER).exists() {
+            other.join(HDR_MARKER)
+        } else {
+            dir.join(HDR_MARKER)
+        };
         if let Ok(text) = fs::read_to_string(&marker)
             && fs::remove_file(&marker).is_ok()
             && g.hdr != HdrMode::Off
@@ -1175,7 +1183,8 @@ impl Graphics {
                 "the last start ended before HDR output showed a frame; HDR output stays off with that graphics driver until the HDR mode is changed (graphics option hdrFailedStart, in {FILE})"
             );
         }
-        let driver_died = fs::remove_file(dir.join(RENDERER_MARKER)).is_ok();
+        let driver_died = fs::remove_file(other.join(RENDERER_MARKER)).is_ok()
+            || fs::remove_file(dir.join(RENDERER_MARKER)).is_ok();
         // The pipelines the driver compiled before (`gfx::vulkan_pipeline_cache`) go too: data a
         // driver dies reading would otherwise end every start that goes back to Vulkan.
         #[cfg(target_os = "android")]

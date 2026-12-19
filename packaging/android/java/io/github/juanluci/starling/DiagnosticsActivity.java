@@ -41,9 +41,10 @@ public final class DiagnosticsActivity extends Activity {
      * marker of a start that died in the driver goes too, or that start would turn the choice back
      * into OpenGL ES (graphics.rs `RENDERER_MARKER`, `after_driver_crash`).
      */
-    private static final String GRAPHICS_FILE = "horizon-graphics.txt";
+    private static final String GRAPHICS_FILE = "config/settings.json";
+    private static final String LEGACY_GRAPHICS_FILE = "horizon-graphics.txt";
     private static final String GRAPHICS_KEY = "graphicsApi:";
-    private static final String RENDERER_MARKER = "horizon-renderer-pending";
+    private static final String RENDERER_MARKER = "other/horizon-renderer-pending";
     private static final String[] APIS = {"auto", "vulkan", "opengl"};
     private static final int[] API_LABELS = {
         R.string.diagnostics_api_auto, R.string.diagnostics_api_vulkan, R.string.diagnostics_api_opengl,
@@ -89,8 +90,8 @@ public final class DiagnosticsActivity extends Activity {
         super.onCreate(saved);
         recovery = getIntent().getBooleanExtra(StartupRecovery.RECOVERY, false);
         intro = recovery ? R.string.diagnostics_recovery_intro : R.string.diagnostics_intro;
-        regular = Typeface.createFromAsset(getAssets(), "diagnostic-fonts/Geist-Regular.ttf");
-        semibold = Typeface.createFromAsset(getAssets(), "diagnostic-fonts/Geist-SemiBold.ttf");
+        regular = Typeface.createFromAsset(getAssets(), "fonts/Monocraft.ttf");
+        semibold = Typeface.createFromAsset(getAssets(), "fonts/Monocraft-SemiBold.ttf");
         FrameLayout backdrop = new FrameLayout(this);
         backdrop.setBackgroundColor(color(R.color.starling_page));
         backdrop.setPadding(dp(24), dp(24), dp(24), dp(24));
@@ -160,9 +161,9 @@ public final class DiagnosticsActivity extends Activity {
         backdrop.addView(page, card);
         setContentView(backdrop);
         if (recovery) StartupRecovery.offered(this);
-        File[] files = new File(getFilesDir(), "performance").listFiles();
+        File[] files = new File(gameFolder(), "diagnostic/reports").listFiles();
         if (files != null) for (File file : files) {
-            if (file.isFile() && file.getName().matches("starling-diagnostics-[0-9]+\\.zip")
+            if (file.isFile() && file.getName().matches("(starling-)?diagnostics-[0-9]+\\.zip")
                     && (latest == null || latest.compareTo(file.getName()) < 0)) latest = file.getName();
         }
     }
@@ -198,7 +199,20 @@ public final class DiagnosticsActivity extends Activity {
     }
     /** `graphicsApi` in the game folder's settings file; Auto without one, as the game reads it. */
     private String graphicsApi() {
-        File file = new File(gameFolder(), GRAPHICS_FILE);
+        File jsonFile = new File(gameFolder(), GRAPHICS_FILE);
+        try (BufferedReader in = new BufferedReader(new InputStreamReader(new FileInputStream(jsonFile), StandardCharsets.UTF_8))) {
+            StringBuilder sb = new StringBuilder();
+            for (String line = in.readLine(); line != null; line = in.readLine()) sb.append(line).append('\n');
+            org.json.JSONObject root = new org.json.JSONObject(sb.toString());
+            org.json.JSONObject gfx = root.optJSONObject("graphics");
+            if (gfx != null) {
+                String api = gfx.optString("graphicsApi", "").trim();
+                if (!api.isEmpty()) return api;
+            }
+        } catch (Exception ignored) {
+            // Fall through to legacy graphics file or default.
+        }
+        File file = new File(gameFolder(), LEGACY_GRAPHICS_FILE);
         try (BufferedReader in = new BufferedReader(new InputStreamReader(new FileInputStream(file), StandardCharsets.UTF_8))) {
             for (String line = in.readLine(); line != null; line = in.readLine()) {
                 if (line.startsWith(GRAPHICS_KEY)) return line.substring(GRAPHICS_KEY.length()).trim();
@@ -211,32 +225,30 @@ public final class DiagnosticsActivity extends Activity {
     private void showApi(String api) {
         for (int i = 0; i < APIS.length; i++) style(apiButtons[i], APIS[i].equals(api));
     }
-    /** Writes `api` as the settings file's `graphicsApi` (every other line kept) and drops the marker. */
+    /** Writes `api` as `graphics.graphicsApi` into `config/settings.json` and drops the marker. */
     private void chooseApi(String api) {
         File folder = gameFolder();
         File file = new File(folder, GRAPHICS_FILE);
-        StringBuilder text = new StringBuilder();
-        boolean found = false;
         try {
-            try (BufferedReader in = new BufferedReader(new InputStreamReader(new FileInputStream(file), StandardCharsets.UTF_8))) {
-                for (String line = in.readLine(); line != null; line = in.readLine()) {
-                    if (line.startsWith(GRAPHICS_KEY)) {
-                        if (found) continue;
-                        line = GRAPHICS_KEY + api;
-                        found = true;
-                    }
-                    text.append(line).append('\n');
-                }
-            } catch (FileNotFoundException missing) {
-                // The game hasn't written its settings yet: this line is the file.
+            org.json.JSONObject root = new org.json.JSONObject();
+            if (file.isFile()) {
+                try (BufferedReader in = new BufferedReader(new InputStreamReader(new FileInputStream(file), StandardCharsets.UTF_8))) {
+                    StringBuilder sb = new StringBuilder();
+                    for (String line = in.readLine(); line != null; line = in.readLine()) sb.append(line).append('\n');
+                    if (sb.length() > 0) root = new org.json.JSONObject(sb.toString());
+                } catch (Exception ignored) {}
             }
-            if (!found) text.append(GRAPHICS_KEY).append(api).append('\n');
-            folder.mkdirs();
+            org.json.JSONObject gfx = root.optJSONObject("graphics");
+            if (gfx == null) gfx = new org.json.JSONObject();
+            gfx.put("graphicsApi", api);
+            root.put("graphics", gfx);
+            if (file.getParentFile() != null) file.getParentFile().mkdirs();
             try (OutputStream out = new FileOutputStream(file)) {
-                out.write(text.toString().getBytes(StandardCharsets.UTF_8));
+                out.write((root.toString(2) + "\n").getBytes(StandardCharsets.UTF_8));
             }
             new File(folder, RENDERER_MARKER).delete();
-        } catch (IOException error) {
+            new File(folder, "horizon-renderer-pending").delete();
+        } catch (Exception error) {
             status.setText(getString(R.string.diagnostics_failed, String.valueOf(error.getMessage())));
             return;
         }

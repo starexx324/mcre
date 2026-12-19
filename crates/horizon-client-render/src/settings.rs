@@ -403,6 +403,9 @@ impl Settings {
         horizon_hooks::settings::engine::load(&mut |file| fs::read_to_string(dir?.join(file)).ok());
     }
     pub fn load(path: &Path) -> Self {
+        if path.extension().and_then(|e| e.to_str()) == Some("json") {
+            return Self::load_json_bundle(path);
+        }
         let mut horizon = path
             .parent()
             .map(crate::graphics::Graphics::load)
@@ -473,6 +476,137 @@ impl Settings {
         ));
         settings.describe_for_crashes();
         // Options.load: the backend asked for at startup, what a restart is measured from.
+        Self {
+            startup_api: settings.horizon.api,
+            ..settings
+        }
+    }
+    fn kv_to_json(text: &str) -> serde_json::Map<String, serde_json::Value> {
+        let mut map = serde_json::Map::new();
+        for line in text.lines().map(str::trim) {
+            if line.is_empty() || line.starts_with('#') {
+                continue;
+            }
+            if let Some((k, v)) = line.split_once(':') {
+                let val = v.trim();
+                let parsed = match val {
+                    "true" => serde_json::Value::Bool(true),
+                    "false" => serde_json::Value::Bool(false),
+                    _ => {
+                        if let Ok(i) = val.parse::<i64>() {
+                            serde_json::Value::Number(i.into())
+                        } else {
+                            serde_json::Value::String(val.to_owned())
+                        }
+                    }
+                };
+                map.insert(k.trim().to_owned(), parsed);
+            }
+        }
+        map
+    }
+    fn json_to_kv(val: &serde_json::Value) -> String {
+        let Some(obj) = val.as_object() else {
+            return String::new();
+        };
+        let mut out = String::new();
+        for (k, v) in obj {
+            let s = match v {
+                serde_json::Value::String(s) => s.clone(),
+                serde_json::Value::Bool(b) => b.to_string(),
+                serde_json::Value::Number(n) => n.to_string(),
+                other => other.to_string(),
+            };
+            out.push_str(k);
+            out.push(':');
+            out.push_str(&s);
+            out.push('\n');
+        }
+        out
+    }
+    fn load_json_bundle(path: &Path) -> Self {
+        let raw_dir = path.parent().unwrap_or_else(|| Path::new("."));
+        let home = crate::logging::home_of(raw_dir).to_path_buf();
+        let legacy_options = home.join("options.txt");
+        if !path.is_file() && legacy_options.is_file() {
+            let migrated = Self::load(&legacy_options);
+            migrated.save(path);
+            return migrated;
+        }
+        let doc: serde_json::Value = fs::read_to_string(path)
+            .ok()
+            .and_then(|s| serde_json::from_str(&s).ok())
+            .unwrap_or_else(|| serde_json::json!({}));
+        let options_text = Self::json_to_kv(&doc["options"]);
+        let graphics_text = Self::json_to_kv(&doc["graphics"]);
+        let extras_text = Self::json_to_kv(&doc["extras"]);
+        let mods_text = Self::json_to_kv(&doc["mods"]);
+
+        let mut horizon = if graphics_text.is_empty() {
+            crate::graphics::Graphics::load(&home)
+        } else {
+            crate::graphics::Graphics::parse(&graphics_text)
+        };
+        crate::mipmap::set_dither_cutouts(horizon.dither_cutout_mips);
+        let (key, _) = crate::shader_pack_list::resolve(
+            &crate::logging::shaderpacks_dir(&home),
+            &horizon.shader_pack,
+        );
+        if key != horizon.shader_pack {
+            horizon.shader_pack = key;
+        }
+        let ctrl_dir = crate::logging::controller_controls_dir(&home);
+        let controller = if ctrl_dir.join(crate::gamepad::FILE).is_file() {
+            crate::gamepad::PadSettings::load(&ctrl_dir)
+        } else {
+            crate::gamepad::PadSettings::load(&home)
+        };
+        let keypad_path = ctrl_dir.join("keypad.json");
+        let keypad = if keypad_path.is_file() {
+            crate::keypad::Settings::load(&keypad_path)
+        } else {
+            crate::keypad::Settings::load(&home.join("horizon-keypad.json"))
+        };
+        let mut extras = crate::extras::Extras::parse(&extras_text);
+        horizon_hooks::settings::engine::load(&mut |file| {
+            (file == crate::extras::FILE)
+                .then(|| extras_text.clone())
+                .or_else(|| fs::read_to_string(home.join(file)).ok())
+        });
+        let mods = if mods_text.is_empty() {
+            crate::mod_list::ModList::load(&home)
+        } else {
+            crate::mod_list::ModList::parse(&mods_text)
+        };
+        let mut settings = if options_text.is_empty() {
+            Self {
+                horizon,
+                controller,
+                keypad,
+                touch: crate::android_controls::Settings::load_home(&home),
+                extras,
+                mods,
+                ..Self::default()
+            }
+        } else {
+            extras.read_old_options(&extras_text, &options_text);
+            Self {
+                horizon,
+                controller,
+                keypad,
+                touch: crate::android_controls::Settings::load_home(&home),
+                extras,
+                mods,
+                ..Self::parse(&options_text)
+            }
+        };
+        let emote = settings.extras.emote_key.clone();
+        settings.keys.set("key.emote", &emote);
+        settings.keys.sync_action_bindings();
+        crate::social::set_share_presence(crate::social::SharePresence::of(
+            settings.file.int("sharePresence").clamp(0, 2) as u8,
+        ));
+        settings.describe_for_crashes();
         Self {
             startup_api: settings.horizon.api,
             ..settings
@@ -767,6 +901,39 @@ impl Settings {
     }
     pub fn save(&self, path: &Path) {
         self.describe_for_crashes();
+        if path.extension().and_then(|e| e.to_str()) == Some("json") {
+            let raw_dir = path.parent().unwrap_or_else(|| Path::new("."));
+            let home = crate::logging::home_of(raw_dir).to_path_buf();
+            if let Some(parent) = path.parent() {
+                let _ = fs::create_dir_all(parent);
+            }
+            let mut extras = self.extras.clone();
+            extras.emote_key = self.keys.get("key.emote").to_owned();
+            let existing_prefs = fs::read_to_string(path)
+                .ok()
+                .and_then(|s| serde_json::from_str::<serde_json::Value>(&s).ok())
+                .and_then(|v| v.get("preferences").cloned())
+                .unwrap_or_else(|| serde_json::json!({}));
+            let bundle = serde_json::json!({
+                "options": Self::kv_to_json(&self.serialize()),
+                "graphics": Self::kv_to_json(&self.horizon.serialize()),
+                "extras": Self::kv_to_json(&extras.serialize()),
+                "mods": Self::kv_to_json(&self.mods.serialize()),
+                "preferences": existing_prefs,
+            });
+            if let Ok(json) = serde_json::to_string_pretty(&bundle) {
+                if let Err(e) = fs::write(path, json + "\n") {
+                    log::warn!("Horizon: settings.json is not saved: {e}");
+                }
+            }
+            let ctrl_dir = crate::logging::controller_controls_dir(&home);
+            self.controller.save(&ctrl_dir);
+            let _ = self.keypad.save(&ctrl_dir.join("keypad.json"));
+            let _ = self
+                .touch
+                .save_to(&crate::android_controls::Settings::touch_config_file(&home));
+            return;
+        }
         if let Err(e) = fs::write(path, self.serialize()) {
             log::warn!("Horizon: options.txt is not saved: {e}");
         }
@@ -1008,6 +1175,10 @@ pub enum Opt {
     TextureFiltering,
     /// `Options.maxAnisotropyBit`.
     MaxAnisotropy,
+    /// Horizon Video Settings items hosted directly inside standard Video Settings.
+    Horizon(crate::graphics_ui::H),
+    /// Android display & safe zone settings hosted inside standard Video Settings.
+    Display(crate::android_display::DisplayOption),
 }
 
 impl Settings {

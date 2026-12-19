@@ -57,12 +57,12 @@ pub fn install(
         return Err("Shader ZIP exceeds 256 MiB".into());
     }
     let name = browser::safe_name(&file.name).ok_or("Unsafe shader file name")?;
-    let folder = home.join("shaderpacks");
+    let folder = crate::ha_launcher::client::logging::shaderpacks_dir(home);
     if fs::symlink_metadata(&folder).is_ok_and(|m| m.file_type().is_symlink()) {
         return Err("Shader folder cannot be a symbolic link".into());
     }
     fs::create_dir_all(&folder).map_err(|e| e.to_string())?;
-    let relative = format!("shaderpacks/{name}");
+    let relative = format!("minecraft/shaderpacks/{name}");
     let target = home.join(&relative);
     let mut list = installed::Installed::load(home);
     let ours = |e: &installed::Entry| e.source == project.source && e.project == project.id;

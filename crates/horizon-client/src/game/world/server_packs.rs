@@ -218,7 +218,7 @@ fn human_readable(bytes: u64) -> String {
 }
 
 pub(super) fn saves() -> PathBuf {
-    std::env::current_dir().unwrap_or_default().join("saves")
+    horizon_client::logging::worlds_dir(&std::env::current_dir().unwrap_or_default())
 }
 
 /// `WorldOpenFlows.WORLD_PACK_ID`: the id of a world's own resource pack.

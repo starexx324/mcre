@@ -6,7 +6,7 @@ use std::path::{Path, PathBuf};
 
 use horizon_shader_api::{OptionKind, OptionPage, PackOption};
 
-pub const DIR: &str = "shaderpacks";
+pub const DIR: &str = "minecraft/shaderpacks";
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Kind {

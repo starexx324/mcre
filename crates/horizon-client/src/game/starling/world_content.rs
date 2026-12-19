@@ -179,10 +179,7 @@ pub(super) fn running() -> BTreeSet<String> {
 }
 
 fn world_dir(folder: &str) -> PathBuf {
-    std::env::current_dir()
-        .unwrap_or_default()
-        .join("saves")
-        .join(folder)
+    horizon_client::logging::worlds_dir(&std::env::current_dir().unwrap_or_default()).join(folder)
 }
 
 /// The content mods world `folder` plays with, when it says.

@@ -19,9 +19,13 @@ impl Game<'_> {
         if !self.creative_screen.tab().hotbar {
             return;
         }
-        let path = Self::options_path().with_file_name("hotbar.nbt");
+        let path = horizon_client::logging::other_dir(&Self::player_dir()).join("hotbar.nbt");
         let known = |id: &str| self.res.items().get(id).is_some();
-        let rows = hotbar::load(&path, &known);
+        let rows = if path.exists() {
+            hotbar::load(&path, &known)
+        } else {
+            hotbar::load(&Self::player_dir().join("hotbar.nbt"), &known)
+        };
         let key = |mapping: &str| keybinds::display_name(self.settings.keys.get(mapping)).plain();
         let empty = || ItemStack::new("minecraft:air", 0);
         let mut items = Vec::with_capacity(hotbar::GROUPS * hotbar::SIZE);
@@ -69,14 +73,21 @@ impl Game<'_> {
     /// packets follow from the inventory change), save stores the hotbar and
     /// says so on the action bar.
     pub(super) fn hotbar_load_or_save(&mut self, index: usize, load: bool) {
-        let path = Self::options_path().with_file_name("hotbar.nbt");
+        let path = horizon_client::logging::other_dir(&Self::player_dir()).join("hotbar.nbt");
         let known = |id: &str| self.items().get(id).is_some();
-        let mut rows = hotbar::load(&path, &known);
+        let mut rows = if path.exists() {
+            hotbar::load(&path, &known)
+        } else {
+            hotbar::load(&Self::player_dir().join("hotbar.nbt"), &known)
+        };
         if load {
             for (slot, stack) in rows[index].iter().enumerate() {
                 self.inventory[slot] = stack.clone();
             }
             return;
+        }
+        if let Some(parent) = path.parent() {
+            let _ = std::fs::create_dir_all(parent);
         }
         rows[index] = self.inventory[..hotbar::SIZE].to_vec();
         if let Err(e) = hotbar::save(&path, &rows) {

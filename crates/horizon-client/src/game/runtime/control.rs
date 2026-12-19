@@ -1243,7 +1243,7 @@ impl Game<'_> {
                 let page = match words.get(1).copied().unwrap_or("main") {
                     "main" => Page::Main,
                     // What Video Settings... opens; vanilla's own layout, which no menu opens.
-                    "video" => Page::Graphics,
+                    "video" => Page::Video,
                     "video-vanilla" => Page::Video,
                     "sound" => Page::Sound,
                     "controls" => Page::Controls,
@@ -1259,13 +1259,13 @@ impl Game<'_> {
                     "packs" => Page::Packs,
                     "mods" => Page::Mods,
                     "shader-packs" => Page::ShaderPacks,
-                    "graphics" => Page::Graphics,
-                    "graphics-advanced" => Page::GraphicsAdvanced,
-                    "graphics-hdr" => Page::GraphicsHdr,
+                    "graphics" => Page::Video,
+                    "graphics-advanced" => Page::Video,
+                    "graphics-hdr" => Page::Video,
                     "extras" => Page::Extras,
                     "pvp" => Page::Pvp,
                     "credits" => Page::Credits,
-                    "horizon" => Page::Horizon,
+                    "horizon" => Page::Main,
                     "agent" => Page::Agent,
                     "skin" => Page::Skin,
                     other => return Err(format!("unknown options page {other}").into()),
@@ -1826,6 +1826,10 @@ fn account_control(words: &[&str]) -> Result<Option<Value>> {
     out["online"] = horizon_client::auth::current().is_some().into();
     out["files"] = match accounts::files() {
         Files::Missing => json!({ "state": "missing" }),
+        Files::CheckingQuote => json!({ "state": "checking-quote" }),
+        Files::NeedsConfirm { total_bytes } => {
+            json!({ "state": "needs-confirm", "total_bytes": total_bytes })
+        }
         Files::Checking => json!({ "state": "checking" }),
         Files::Downloading(p) => json!({
             "state": "downloading",

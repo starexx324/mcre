@@ -1479,17 +1479,22 @@ impl HudAtlas {
     /// Packs `assets/minecraft/textures/gui/title/mojangstudios.png` into the boot atlas right
     /// away when present on disk so the real Mojang Studios icon shows before pack tables load.
     pub fn load_mojang_logo(&mut self, root: &std::path::Path) -> bool {
+        let path = root.join("assets/minecraft/textures/gui/title/mojangstudios.png");
+        let Ok(bytes) = std::fs::read(&path) else {
+            return false;
+        };
+        self.load_mojang_logo_bytes(&bytes)
+    }
+    /// Packs decoded `mojangstudios.png` bytes into the boot atlas immediately so the official
+    /// Mojang Studios logo is visible during server downloads and before pack tables load.
+    pub fn load_mojang_logo_bytes(&mut self, bytes: &[u8]) -> bool {
         if self
             .sprites
             .contains_key(crate::level_loading::MOJANG_STUDIOS_LOGO)
         {
             return false;
         }
-        let path = root.join("assets/minecraft/textures/gui/title/mojangstudios.png");
-        let Ok(bytes) = std::fs::read(&path) else {
-            return false;
-        };
-        let Ok((src_w, src_h, src_rgba)) = decode_bytes(&bytes) else {
+        let Ok((src_w, src_h, src_rgba)) = decode_bytes(bytes) else {
             return false;
         };
         if src_w == 0 || src_h == 0 || self.width == 0 {

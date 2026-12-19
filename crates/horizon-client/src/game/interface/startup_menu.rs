@@ -123,7 +123,7 @@ impl StartupMenu {
         self.root = root;
         if self.title.is_none() {
             let mut title = Title::new(
-                std::env::current_dir().unwrap_or_default().join("saves"),
+                horizon_client::logging::worlds_dir(&std::env::current_dir().unwrap_or_default()),
                 &self.root,
                 splashes,
             );
@@ -479,18 +479,25 @@ pub(super) fn spawn_loader(
 
 impl Loading {
     fn touch_layout_path() -> PathBuf {
-        std::env::current_dir()
-            .unwrap_or_default()
+        horizon_client::logging::pocket_controls_dir(&std::env::current_dir().unwrap_or_default())
             .join(super::touch::LAYOUT_FILE)
     }
 
     /// The touch layout editor in place of the options, on the layout as it was saved: the
     /// controls can be laid out while the game is set up, before a world.
     fn open_menu_touch_editor(&mut self) {
-        let mut config = std::fs::read_to_string(Self::touch_layout_path()).map_or_else(
-            |_| horizon_client::touch::LayoutConfig::default(),
-            |text| horizon_client::touch::LayoutConfig::from_json(&text),
-        );
+        let mut config = std::fs::read_to_string(Self::touch_layout_path())
+            .or_else(|_| {
+                std::fs::read_to_string(
+                    std::env::current_dir()
+                        .unwrap_or_default()
+                        .join(super::touch::LAYOUT_FILE),
+                )
+            })
+            .map_or_else(
+                |_| horizon_client::touch::LayoutConfig::default(),
+                |text| horizon_client::touch::LayoutConfig::from_json(&text),
+            );
         config.offer_custom(self.menu_custom_button_size());
         self.save_menu_settings();
         self.menu.options_open = false;
@@ -527,7 +534,11 @@ impl Loading {
         let Some((_, config)) = self.menu.touch_editor.take() else {
             return;
         };
-        if let Err(e) = std::fs::write(Self::touch_layout_path(), config.to_json()) {
+        let path = Self::touch_layout_path();
+        if let Some(parent) = path.parent() {
+            let _ = std::fs::create_dir_all(parent);
+        }
+        if let Err(e) = std::fs::write(&path, config.to_json()) {
             log::warn!("Horizon: the touch layout was not saved: {e}");
         }
         self.menu.options_open = true;

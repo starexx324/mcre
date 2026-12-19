@@ -131,7 +131,8 @@ impl Game<'_> {
                         world_content::names(&missing)
                     );
                     log::warn!("Horizon: {folder}: {message}");
-                    let saves = std::env::current_dir()?.join("saves");
+                    let saves =
+                        horizon_client::logging::worlds_dir(&std::env::current_dir()?);
                     let title = self.title.get_or_insert_with(|| {
                         Title::new(saves, &self.options.resources, &self.gui.splashes)
                     });
@@ -178,7 +179,8 @@ impl Game<'_> {
                     world_content::names(&missing)
                 );
                 log::warn!("Horizon: {folder}: {message}");
-                let saves = std::env::current_dir()?.join("saves");
+                let saves =
+                    horizon_client::logging::worlds_dir(&std::env::current_dir()?);
                 let title = self.title.get_or_insert_with(|| {
                     Title::new(saves, &self.options.resources, &self.gui.splashes)
                 });
@@ -205,7 +207,8 @@ impl Game<'_> {
         // A world saved with mods that are not loaded now asks first (#3856), unless the player
         // already chose to open it anyway; the question reads the world and writes nothing.
         if create.is_none() {
-            let dir = std::env::current_dir()?.join("saves").join(folder);
+            let dir =
+                horizon_client::logging::worlds_dir(&std::env::current_dir()?).join(folder);
             if !level_mods::is_confirmed(&dir) {
                 let missing = self.ask_missing_mods(&dir);
                 if !missing.is_empty() {
@@ -222,7 +225,8 @@ impl Game<'_> {
         self.join_world_rest()?;
         // Create World's data packs, in the world before it opens.
         if let Some(dir) = create.and_then(|o| o.pack_dir.as_deref()) {
-            let world = std::env::current_dir()?.join("saves").join(folder);
+            let world =
+                horizon_client::logging::worlds_dir(&std::env::current_dir()?).join(folder);
             let packs = create.map_or(&[][..], |o| &o.data_packs[..]);
             if let Err(e) = horizon_client::datapack::install(dir, &world, packs) {
                 log::warn!("Horizon: data packs for {folder}: {e}");
@@ -234,7 +238,8 @@ impl Game<'_> {
         // Only when `install` did not run (no Data Packs screen opened): it
         // writes the file itself, and its `disabled` must not be lost.
         if let Some(o) = create.filter(|o| o.pack_dir.is_none()) {
-            let world = std::env::current_dir()?.join("saves").join(folder);
+            let world =
+                horizon_client::logging::worlds_dir(&std::env::current_dir()?).join(folder);
             if let Err(e) = std::fs::create_dir_all(&world) {
                 log::warn!("Horizon: data packs for {folder}: {}: {e}", world.display());
             } else {
@@ -254,7 +259,7 @@ impl Game<'_> {
         // A new world opened without the Create screen still gets the game folder's packs.
         if create.is_none() {
             let game_dir = std::env::current_dir()?;
-            let world = game_dir.join("saves").join(folder);
+            let world = horizon_client::logging::worlds_dir(&game_dir).join(folder);
             if let Err(e) = horizon_client::datapack::install_new_world_packs(&game_dir, &world) {
                 log::warn!("Horizon: data packs for {folder}: {e}");
             }

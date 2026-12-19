@@ -199,7 +199,7 @@ fn a_lock_error_never_downloads_or_changes_installed_files() {
     .unwrap_err();
     assert!(error.contains("cannot lock mod browser"), "{error}");
     assert!(!home.join(MANIFEST).exists());
-    assert!(!home.join("horizon-mods").exists());
+    assert!(!home.join("minecraft/mods").exists());
     fs::remove_dir_all(home).unwrap();
 }
 
@@ -212,9 +212,10 @@ fn a_native_pin_is_not_replaced_by_a_content_version_of_the_same_project() {
     // the game to replace its metadata or switch its kind.
     let entry = serde_json::json!({
         "source": "horizon", "project": "ruby", "version": "1.0",
-        "file": "horizon-native-mods/ruby.hmod", "pin": "exact-build"
+        "file": "other/native-mods/ruby.hmod", "pin": "exact-build"
     });
     let manifest = serde_json::json!({ "entries": [entry] }).to_string();
+    fs::create_dir_all(home.join(MANIFEST).parent().unwrap()).unwrap();
     fs::write(home.join(MANIFEST), &manifest).unwrap();
     let error = install(&index, &home, "ruby", &|_, _| {
         panic!("a native pin must be refused before download")
@@ -222,7 +223,7 @@ fn a_native_pin_is_not_replaced_by_a_content_version_of_the_same_project() {
     .unwrap_err();
     assert!(error.contains("launcher"), "{error}");
     assert_eq!(fs::read_to_string(home.join(MANIFEST)).unwrap(), manifest);
-    assert!(!home.join("horizon-mods/ruby.hmod").exists());
+    assert!(!home.join("minecraft/mods/ruby.hmod").exists());
     fs::remove_dir_all(home).unwrap();
 }
 
@@ -283,8 +284,8 @@ fn bytes_other_than_the_index_lists_never_reach_the_mods_folder() {
     *tampered.last_mut().unwrap() ^= 1;
     let error = install(&index, &home, "ruby", &serve(tampered)).unwrap_err();
     assert!(error.contains("SHA-256"), "{error}");
-    assert!(!home.join("horizon-mods/ruby.hmod").exists());
-    assert!(!home.join("mod-browser/downloads/ruby.hmod.part").exists());
+    assert!(!home.join("minecraft/mods/ruby.hmod").exists());
+    assert!(!home.join("cache/browser/downloads/ruby.hmod.part").exists());
     assert!(!home.join(MANIFEST).exists());
     // A taken-down file is refused before anything is downloaded.
     let mut index = index;
@@ -295,7 +296,7 @@ fn bytes_other_than_the_index_lists_never_reach_the_mods_folder() {
         date: "2026-11-05".into(),
     });
     assert!(install(&index, &home, "ruby", &serve(bytes)).is_err());
-    assert!(!home.join("horizon-mods/ruby.hmod").exists());
+    assert!(!home.join("minecraft/mods/ruby.hmod").exists());
     fs::remove_dir_all(&home).unwrap();
 }
 
@@ -304,12 +305,12 @@ fn a_mod_the_player_put_there_is_never_replaced() {
     let bytes = ruby("1.0");
     let index = registry("1.0", &bytes, "file:///ruby.hmod");
     let home = scratch("theirs");
-    fs::create_dir_all(home.join("horizon-mods")).unwrap();
-    fs::write(home.join("horizon-mods/ruby.hmod"), b"their own").unwrap();
+    fs::create_dir_all(home.join("minecraft/mods")).unwrap();
+    fs::write(home.join("minecraft/mods/ruby.hmod"), b"their own").unwrap();
     let error = install(&index, &home, "ruby", &serve(bytes)).unwrap_err();
-    assert!(error.contains("already in horizon-mods"), "{error}");
+    assert!(error.contains("already in minecraft/mods"), "{error}");
     assert_eq!(
-        fs::read(home.join("horizon-mods/ruby.hmod")).unwrap(),
+        fs::read(home.join("minecraft/mods/ruby.hmod")).unwrap(),
         b"their own"
     );
     fs::remove_dir_all(&home).unwrap();
@@ -339,22 +340,23 @@ fn code_packages_never_reach_the_content_browser_install_path() {
     let home = scratch("code");
     let error = install(&index, &home, "ruby", &serve(bytes.clone())).unwrap_err();
     assert!(error.contains("code mods"), "{error}");
-    assert!(!home.join("horizon-mods/ruby.hmod").exists());
-    assert!(!home.join("mod-browser/downloads/ruby.hmod.part").exists());
+    assert!(!home.join("minecraft/mods/ruby.hmod").exists());
+    assert!(!home.join("cache/browser/downloads/ruby.hmod.part").exists());
     assert!(!home.join(MANIFEST).exists());
 
     // A code package installed through the launcher is not silently replaced by content.
-    fs::create_dir_all(home.join("horizon-mods")).unwrap();
-    fs::write(home.join("horizon-mods/ruby.hmod"), &bytes).unwrap();
+    fs::create_dir_all(home.join("minecraft/mods")).unwrap();
+    fs::create_dir_all(home.join(MANIFEST).parent().unwrap()).unwrap();
+    fs::write(home.join("minecraft/mods/ruby.hmod"), &bytes).unwrap();
     fs::write(home.join(MANIFEST), serde_json::json!({"entries": [{
-        "source": "horizon", "project": "ruby", "version": "1.0", "file": "horizon-mods/ruby.hmod"
+        "source": "horizon", "project": "ruby", "version": "1.0", "file": "minecraft/mods/ruby.hmod"
     }]}).to_string()).unwrap();
     let content = ruby("1.1");
     let index = registry("1.1", &content, "file:///ruby.hmod");
     let error = install(&index, &home, "ruby", &serve(content)).unwrap_err();
     assert!(error.contains("code mods"), "{error}");
     assert_eq!(
-        fs::read(home.join("horizon-mods/ruby.hmod")).unwrap(),
+        fs::read(home.join("minecraft/mods/ruby.hmod")).unwrap(),
         bytes
     );
     fs::remove_dir_all(home).unwrap();

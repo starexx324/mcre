@@ -323,12 +323,17 @@ impl DebugEntries {
     /// default profile without a file; a file that does not parse is reset
     /// to it and saved again.
     pub fn load(dir: &Path) -> Self {
-        let file = dir.join("debug-profile.json");
+        let file = horizon_client_render::logging::debug_profile_file(dir);
         let mut entries = Self {
             file: Some(file.clone()),
             ..Self::default()
         };
-        let Ok(text) = std::fs::read_to_string(&file) else {
+        let source = if file.is_file() {
+            file.clone()
+        } else {
+            dir.join("debug-profile.json")
+        };
+        let Ok(text) = std::fs::read_to_string(&source) else {
             return entries;
         };
         match Self::parse(&text) {
@@ -585,9 +590,11 @@ mod tests {
         let mut e = DebugEntries::load(&dir);
         assert!(e.is_using_profile(Profile::Default));
         e.load_profile(Profile::Performance);
-        let saved: serde_json::Value =
-            serde_json::from_str(&std::fs::read_to_string(dir.join("debug-profile.json")).unwrap())
-                .unwrap();
+        let saved: serde_json::Value = serde_json::from_str(
+            &std::fs::read_to_string(horizon_client_render::logging::debug_profile_file(&dir))
+                .unwrap(),
+        )
+        .unwrap();
         assert_eq!(saved["profile"], "performance");
         assert!(DebugEntries::load(&dir).is_using_profile(Profile::Performance));
         e.set_status("biome", Status::AlwaysOn);
@@ -596,7 +603,11 @@ mod tests {
         assert_eq!(loaded.status("fps"), Status::AlwaysOn);
         assert!(!loaded.is_using_profile(Profile::Performance));
         // A broken file is reset to the default profile.
-        std::fs::write(dir.join("debug-profile.json"), "{\"profile\":\"nope\"}").unwrap();
+        std::fs::write(
+            horizon_client_render::logging::debug_profile_file(&dir),
+            "{\"profile\":\"nope\"}",
+        )
+        .unwrap();
         assert!(DebugEntries::load(&dir).is_using_profile(Profile::Default));
         std::fs::remove_dir_all(&dir).unwrap();
     }

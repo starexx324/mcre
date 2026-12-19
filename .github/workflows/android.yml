@@ -204,11 +204,11 @@ jobs:
             TAG="v${APK_VERSION}"
           fi
           if gh release view "$TAG" >/dev/null 2>&1; then
-            gh release upload "$TAG" target/android/starling-*.apk target/android/StarlingVisuals.zip --clobber
+            gh release upload "$TAG" target/android/starling-*.apk target/android/Visuals.zip --clobber
             gh release edit "$TAG" --title "Minecraft Rust $TAG" --latest
           else
             gh release create "$TAG" target/android/starling-*.apk \
-              target/android/StarlingVisuals.zip \
+              target/android/Visuals.zip \
               --target "$GITHUB_SHA" \
               --title "Minecraft Rust $TAG" --notes-file packaging/android/release-notes.md \
               --latest

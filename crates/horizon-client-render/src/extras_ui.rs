@@ -1,28 +1,36 @@
 //! The Horizon Extras page, on the settings shell (`settings_shell`): which rows it has and what
 //! pressing them does. Each one's value and what it does stay in `extras::Item`; the sections crates
 //! add (`horizon_hooks::pages::Place::Extras`) keep theirs.
+#[cfg(test)]
+use crate::extras::Item;
+#[cfg(test)]
 use crate::{
-    extras::{self, Item},
-    lang,
+    extras, lang,
     options_ui::{Event, Page},
     settings::Settings,
     settings_shell::{self as shell, Binding, Group, Output, Row, Screen, Sheet, Value},
 };
-use horizon_hooks::pages::{self as added, Act, Label};
+use horizon_hooks::pages::{self as added};
+#[cfg(test)]
+use horizon_hooks::pages::{Act, Label};
 
+#[cfg(test)]
 const TITLE: &str = "horizon.pages.extras";
+#[cfg(test)]
 const ABOUT: &str = "horizon.pages.extras.tooltip";
 /// The group of the mod that replaced an extra.
-const MODS: &str = "horizon.pages.mods";
-const ZOOM: &str = "horizon.extras.zoom";
-const ZOOM_INSTALL: &str = "horizon.extras.zoom_mod_install";
-const MOD_SETTINGS: &str = "horizon.mods.settings";
+pub(crate) const MODS: &str = "horizon.pages.mods";
+pub(crate) const ZOOM: &str = "horizon.extras.zoom";
+pub(crate) const ZOOM_INSTALL: &str = "horizon.extras.zoom_mod_install";
+pub(crate) const MOD_SETTINGS: &str = "horizon.mods.settings";
 /// Its descriptions run long, as tooltips they were: most need more than two lines.
+#[cfg(test)]
 const NOTE_LINES: usize = 5;
 /// The official native mod that took over from the Zoom extra (#8713).
-const ZOOM_ID: &str = "zoom";
+pub(crate) const ZOOM_ID: &str = "zoom";
 
 /// A row of the page.
+#[cfg(test)]
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum ExtraRow {
     Item(Item),
@@ -54,11 +62,12 @@ fn pages() -> &'static [&'static dyn added::Page] {
 }
 
 /// The sections of this page, by their index among the registered pages.
-fn sections() -> impl Iterator<Item = (usize, &'static dyn added::Page)> {
+pub(crate) fn sections() -> impl Iterator<Item = (usize, &'static dyn added::Page)> {
     let pages = pages().iter().copied().enumerate();
     pages.filter(|(_, page)| page.place() == added::Place::Extras)
 }
 
+#[cfg(test)]
 fn label_text(label: Label) -> String {
     match label {
         Label::Key(key) => lang::get(key),
@@ -66,6 +75,7 @@ fn label_text(label: Label) -> String {
     }
 }
 
+#[cfg(test)]
 /// The page's group named `name`, made at the end if it has none.
 fn group_named<'a>(
     groups: &'a mut Vec<Group<ExtraRow>>,
@@ -82,6 +92,7 @@ fn group_named<'a>(
     &mut groups[at]
 }
 
+#[cfg(test)]
 /// The sections' rows, in the groups their titles and headings name.
 fn add_sections(groups: &mut Vec<Group<ExtraRow>>) {
     for (page, section) in sections() {
@@ -133,6 +144,7 @@ fn add_sections(groups: &mut Vec<Group<ExtraRow>>) {
     }
 }
 
+#[cfg(test)]
 /// Row `r` of registered page `page` was acted on: the options screen saves when it closes.
 fn act(page: usize, r: usize, act: Act) -> Vec<Output> {
     let Some(section) = pages().get(page) else {
@@ -142,6 +154,7 @@ fn act(page: usize, r: usize, act: Act) -> Vec<Output> {
     vec![Output::Event(Event::Changed)]
 }
 
+#[cfg(test)]
 /// Whether row `r` of registered page `page` steps (a switch or a cycle).
 fn steps(page: usize, r: usize) -> bool {
     let mut rows = Vec::new();
@@ -154,6 +167,7 @@ fn steps(page: usize, r: usize) -> bool {
     )
 }
 
+#[cfg(test)]
 fn item_row(item: Item, s: &Settings) -> Row<ExtraRow> {
     let e = &s.extras;
     let value = match (item.key_name(), item.switch(e)) {
@@ -170,6 +184,7 @@ fn item_row(item: Item, s: &Settings) -> Row<ExtraRow> {
         .live(live)
 }
 
+#[cfg(test)]
 /// Zoom, the FPS counter, Keystrokes and the Minimap are official mods now; Extras keeps a way to
 /// the one players look for here.
 fn zoom_rows(s: &Settings) -> Vec<Row<ExtraRow>> {
@@ -194,9 +209,11 @@ fn zoom_rows(s: &Settings) -> Vec<Row<ExtraRow>> {
 }
 
 /// The page itself holds nothing: everything it shows is in the settings.
+#[cfg(test)]
 #[derive(Default)]
 pub(crate) struct ExtrasScreen;
 
+#[cfg(test)]
 impl Screen for ExtrasScreen {
     type Page = ();
     type Row = ExtraRow;

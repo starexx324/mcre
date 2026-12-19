@@ -31,7 +31,7 @@ struct Recorder {
 pub fn start(home: &Path, metadata: Value) -> horizon_client::Result<()> {
     stop();
     PROFILE_OWNS_RECORDER.store(false, Ordering::Relaxed);
-    let dir = home.join("performance");
+    let dir = crate::logging::crash_reports_dir(home);
     std::fs::create_dir_all(&dir)?;
     let mut files = reports(home);
     while files.len() >= 3 {
@@ -170,7 +170,7 @@ pub fn stop() {
     spans::record_timings(false);
 }
 fn reports(home: &Path) -> Vec<PathBuf> {
-    let mut files: Vec<_> = std::fs::read_dir(home.join("performance"))
+    let mut files: Vec<_> = std::fs::read_dir(crate::logging::crash_reports_dir(home))
         .into_iter()
         .flatten()
         .flatten()
@@ -191,7 +191,7 @@ pub fn export(home: &Path) -> std::result::Result<(), String> {
     reports(home)
         .pop()
         .ok_or("No performance report. Enable recording, then launch and play first.")?;
-    if crate::platform::open_folder(&home.join("performance")) == Some(true) {
+    if crate::platform::open_folder(&crate::logging::crash_reports_dir(home)) == Some(true) {
         Ok(())
     } else {
         Err("Could not open performance reports".into())

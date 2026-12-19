@@ -822,9 +822,10 @@ impl Game<'_> {
                 // `KeyboardHandler`: `TextureUtil.getDebugTexturePath` is the game
                 // folder's `screenshots/debug`; `TextureManager.dumpAllSheets` then
                 // writes every dumpable texture there and the chat names the folder.
-                let dir = horizon_client::logging::player_dir()
-                    .join("screenshots")
-                    .join("debug");
+                let dir = horizon_client::logging::screenshots_dir(
+                    &horizon_client::logging::player_dir(),
+                )
+                .join("debug");
                 match self
                     .gui
                     .atlas

@@ -208,7 +208,7 @@ impl Game<'_> {
         self.settings.touch.virtual_mouse_hidden = true;
         self.mobile.controls.settings.virtual_mouse_hidden = true;
         self.mobile.ui.menu_direct_pointer = true;
-        self.mobile.ui.goy_in_game_mouse = false;
+        self.mobile.ui.classic_in_game_mouse = false;
         self.mobile
             .ui
             .refresh_presets_cache(self.mobile.controls.settings.control_style);
@@ -272,7 +272,7 @@ impl Game<'_> {
         tc.auxiliary_only = self.settings.keypad.enabled;
         tc.shield_available = shield_available;
         tc.context_use = tc.settings.contextual_interact && context_use;
-        tc.goy_rendered_by_ui = true;
+        tc.classic_rendered_by_ui = true;
         tc.break_progress = breaking;
         tc.in_menu = in_menu;
         tc.in_inventory = matches!(self.screen, Screen::Inventory | Screen::Creative);
@@ -381,8 +381,8 @@ impl Game<'_> {
             return;
         }
         let tc = &self.mobile.controls;
-        // Starling: while editing, only Horizon Android's editor draws. `TouchControls::draw`
-        // would add Horizon's own editor (Done, Grid, Add buttons...) under its canvas, seen
+        // While editing, only Horizon Android's editor draws. `TouchControls::draw`
+        // would add the fallback editor (Done, Grid, Add buttons...) under its canvas, seen
         // through it but never reached by a touch.
         if tc.editor.is_none() {
             // Not before `mobile_frame` has set the controls' menu state for this screen, and
@@ -395,7 +395,7 @@ impl Game<'_> {
             ) {
                 tc.draw(b, &self.gui.atlas);
             }
-            ui::draw_goy_hud(
+            ui::draw_classic_hud(
                 tc,
                 b,
                 &self.gui.atlas,
@@ -661,8 +661,7 @@ impl Game<'_> {
         match out {
             Output::Text(t) => {
                 for ch in t.chars() {
-                    let ok = ch.is_alphanumeric() || ch.is_ascii_graphic() || ch == ' ';
-                    if ok && btn.custom_label.chars().count() < 12 {
+                    if !ch.is_control() {
                         btn.custom_label.push(ch);
                     }
                 }
@@ -682,15 +681,19 @@ impl Game<'_> {
         true
     }
     fn android_show_keyboard(&mut self) {
-        if self
+        if let Some(lbl) = self
             .mobile
             .controls
             .editor
             .as_ref()
-            .is_some_and(|e| e.editing_label)
+            .filter(|e| e.editing_label)
+            .and_then(|e| {
+                e.selected_custom
+                    .and_then(|idx| self.mobile.controls.settings.custom_buttons.get(idx))
+                    .map(|b| b.custom_label.clone())
+            })
         {
-            let empty = String::new();
-            mobile_platform::show(&empty);
+            mobile_platform::show_unlimited(&lbl);
         } else if let Some(ed) = &self.mobile.controls.editor {
             mobile_platform::show(if ed.editing_save_desc {
                 &ed.save_desc_input
@@ -969,8 +972,8 @@ impl Game<'_> {
                     self.settings.touch = self.mobile.controls.settings.clone();
                     let _ = self.mobile.controls.settings.save();
                 } else {
-                    self.mobile.ui.goy_in_game_mouse ^= true;
-                    self.mobile.ui.menu_direct_pointer = !self.mobile.ui.goy_in_game_mouse;
+                    self.mobile.ui.classic_in_game_mouse ^= true;
+                    self.mobile.ui.menu_direct_pointer = !self.mobile.ui.classic_in_game_mouse;
                 }
                 self.android_sync_pointer();
                 self.android_touch_haptic(14);
@@ -1340,8 +1343,8 @@ impl Game<'_> {
         events: &dyn super::event_loop::EventLoopCtl,
         id: WindowId,
     ) -> Result<bool> {
-        self.mobile.ui.goy_mode = self.mobile.controls.settings.control_style
-            == horizon_client::android_controls::ControlStyle::GoyControl;
+        self.mobile.ui.classic_mode = self.mobile.controls.settings.control_style
+            == horizon_client::android_controls::ControlStyle::Classic;
         if t.phase == TouchPhase::Ended
             && let Some((right, last)) = self.mobile.ui.release_mouse(t.id)
         {
@@ -1413,33 +1416,36 @@ impl Game<'_> {
                 }
                 InGameMenuAction::SetControlStyle(style) => {
                     self.android_release_touch_keys(true);
-                    self.mobile.ui.goy_in_game_mouse = false;
+                    self.mobile.ui.classic_in_game_mouse = false;
                     self.mobile.controls.clear();
+                    let home = horizon_client::logging::game_home();
                     self.mobile
                         .controls
                         .settings
-                        .switch_control_system(std::path::Path::new("."), style);
-                    self.mobile.ui.goy_mode =
-                        style == horizon_client::android_controls::ControlStyle::GoyControl;
+                        .switch_control_system(&home, style);
+                    self.mobile.ui.classic_mode =
+                        style == horizon_client::android_controls::ControlStyle::Classic;
                     self.mobile.ui.refresh_presets_cache(style);
                     self.android_sync_pointer();
                 }
                 InGameMenuAction::SelectPreset(preset_id) => {
                     let cur_style = self.mobile.controls.settings.control_style;
-                    self.mobile.controls.settings.select_preset(
-                        std::path::Path::new("."),
-                        cur_style,
-                        &preset_id,
-                    );
+                    let home = horizon_client::logging::game_home();
+                    self.mobile
+                        .controls
+                        .settings
+                        .select_preset(&home, cur_style, &preset_id);
                     self.mobile.ui.refresh_presets_cache(cur_style);
                 }
                 InGameMenuAction::DeletePreset(preset_id) => {
                     let cur_style = self.mobile.controls.settings.control_style;
-                    if let Err(e) = self.mobile.controls.settings.delete_preset(
-                        std::path::Path::new("."),
-                        cur_style,
-                        &preset_id,
-                    ) {
+                    let home = horizon_client::logging::game_home();
+                    if let Err(e) =
+                        self.mobile
+                            .controls
+                            .settings
+                            .delete_preset(&home, cur_style, &preset_id)
+                    {
                         log::warn!("Horizon: control preset {preset_id} was not deleted: {e}");
                     }
                     self.mobile.ui.refresh_presets_cache(cur_style);
@@ -1450,18 +1456,18 @@ impl Game<'_> {
                     description,
                 } => {
                     let cur_style = self.mobile.controls.settings.control_style;
+                    let home = horizon_client::logging::game_home();
                     if let Ok(meta) = horizon_client::android_controls::Settings::copy_preset(
-                        std::path::Path::new("."),
+                        &home,
                         cur_style,
                         &source_id,
                         &name,
                         &description,
                     ) {
-                        self.mobile.controls.settings.select_preset(
-                            std::path::Path::new("."),
-                            cur_style,
-                            &meta.id,
-                        );
+                        self.mobile
+                            .controls
+                            .settings
+                            .select_preset(&home, cur_style, &meta.id);
                         self.mobile.ui.refresh_presets_cache(cur_style);
                     }
                 }
@@ -1471,8 +1477,9 @@ impl Game<'_> {
                     description,
                 } => {
                     let cur_style = self.mobile.controls.settings.control_style;
+                    let home = horizon_client::logging::game_home();
                     let _ = self.mobile.controls.settings.update_preset_meta(
-                        std::path::Path::new("."),
+                        &home,
                         cur_style,
                         &preset_id,
                         &name,
@@ -1485,15 +1492,11 @@ impl Game<'_> {
                     let _ = self.mobile.controls.settings.save();
                 }
                 InGameMenuAction::LoadSavedProfile(idx) => {
-                    let saved = horizon_client::android_controls::Settings::list_profiles(
-                        std::path::Path::new("."),
-                    );
+                    let home = horizon_client::logging::game_home();
+                    let saved = horizon_client::android_controls::Settings::list_profiles(&home);
                     if let Some(name) = saved.get(idx) {
                         self.mobile.controls.settings =
-                            horizon_client::android_controls::Settings::load_profile(
-                                std::path::Path::new("."),
-                                name,
-                            );
+                            horizon_client::android_controls::Settings::load_profile(&home, name);
                     }
                 }
                 InGameMenuAction::PresetVisibilityAll => {
@@ -1609,7 +1612,7 @@ impl Game<'_> {
                     self.mobile.ui.pointer_off = !next;
                     self.mobile.ui.menu_direct_pointer = true;
                     self.mobile.controls.settings.virtual_mouse_hidden = true;
-                    self.mobile.ui.goy_in_game_mouse = false;
+                    self.mobile.ui.classic_in_game_mouse = false;
                     let _ = self.mobile.controls.settings.save();
                     self.android_sync_pointer();
                 }
@@ -1657,6 +1660,21 @@ impl Game<'_> {
                     self.mobile.controls.settings.button_scale =
                         (self.mobile.controls.settings.button_scale + dir as f32 * 0.10)
                             .clamp(0.5, 2.0);
+                    let _ = self.mobile.controls.settings.save();
+                }
+                InGameMenuAction::SetControlsOpacity(val) => {
+                    let clamped = val.clamp(0.0, 1.0);
+                    self.mobile.controls.settings.global_opacity = clamped;
+                    self.mobile.controls.hud_opacity_scale = clamped;
+                    horizon_client::android_controls::set_current_hud_opacity_scale(clamped);
+                    let _ = self.mobile.controls.settings.save();
+                }
+                InGameMenuAction::StepControlsOpacity(dir) => {
+                    let next = (self.mobile.controls.settings.global_opacity + dir as f32 * 0.10)
+                        .clamp(0.0, 1.0);
+                    self.mobile.controls.settings.global_opacity = next;
+                    self.mobile.controls.hud_opacity_scale = next;
+                    horizon_client::android_controls::set_current_hud_opacity_scale(next);
                     let _ = self.mobile.controls.settings.save();
                 }
                 InGameMenuAction::TriggerKey(key) => {

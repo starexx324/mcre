@@ -85,7 +85,7 @@ pub fn initialize(home: &Path, device: Value) -> io::Result<()> {
     if state.is_some() {
         return Ok(());
     }
-    let dir = home.join("performance");
+    let dir = crate::logging::crash_reports_dir(home);
     fs::create_dir_all(&dir)?;
     if let Ok(data) = tail(&dir.join("current-session.json"), LOG_LIMIT) {
         fs::write(dir.join("previous-session.json"), data)?;
@@ -197,13 +197,13 @@ pub fn flush() {
     let _ = rx.recv_timeout(Duration::from_millis(500));
 }
 pub fn previous_unclean(home: &Path) -> bool {
-    fs::read(home.join("performance/previous-session.json"))
+    fs::read(crate::logging::crash_reports_dir(home).join("previous-session.json"))
         .ok()
         .and_then(|b| serde_json::from_slice::<Value>(&b).ok())
         .is_some_and(|v| v["clean_exit"] != true)
 }
 pub fn summary(home: &Path) -> String {
-    let previous = fs::read(home.join("performance/previous-session.json"))
+    let previous = fs::read(crate::logging::crash_reports_dir(home).join("previous-session.json"))
         .ok()
         .and_then(|b| serde_json::from_slice::<Value>(&b).ok());
     match previous {
@@ -272,13 +272,15 @@ pub fn export(home: &Path) -> Result<PathBuf, String> {
 }
 pub(crate) fn export_from(home: &Path, player: &Path) -> Result<PathBuf, String> {
     flush();
-    let dir = home.join("performance");
+    let dir = crate::logging::crash_reports_dir(home);
     fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
-    let path = dir.join(format!("starling-diagnostics-{}.zip", timestamp()));
+    let path = dir.join(format!("diagnostics-{}.zip", timestamp()));
     let stage = path.with_extension("partial");
     let result = (|| -> Result<(), Box<dyn std::error::Error>> {
         let mut files = Vec::new();
-        for folder in [&dir, &player.join("crash-reports"), &player.join("logs")] {
+        let logs = crate::logging::logs_dir(home);
+        let player_reports = crate::logging::crash_reports_dir(player);
+        for folder in [&dir, &player_reports, &logs] {
             if let Ok(entries) = fs::read_dir(folder) {
                 for entry in entries.flatten() {
                     let name = entry.file_name().to_string_lossy().into_owned();
@@ -440,7 +442,7 @@ mod tests {
                 .unwrap()
                 .as_nanos()
         ));
-        fs::create_dir_all(path.join("performance")).unwrap();
+        fs::create_dir_all(crate::logging::crash_reports_dir(&path)).unwrap();
         path
     }
     #[test]
@@ -473,12 +475,11 @@ mod tests {
     #[test]
     fn export_allowlist_bounds_and_binary_trace_manifest() {
         let home = home();
-        let dir = home.join("performance");
-        for (folder, text) in [
-            ("logs", "Game started"),
-            ("launcher/logs", "Launcher opened"),
+        let dir = crate::logging::crash_reports_dir(&home);
+        for (logs, text) in [
+            (crate::logging::logs_dir(&home), "Game started"),
+            (home.join("launcher/logs"), "Launcher opened"),
         ] {
-            let logs = home.join(folder);
             fs::create_dir_all(&logs).unwrap();
             fs::write(logs.join("latest.log"), text).unwrap();
         }
@@ -528,7 +529,7 @@ mod tests {
     #[test]
     fn long_recordings_export_complete_rows_and_keep_recent_bounded_archives() {
         let home = home();
-        let dir = home.join("performance");
+        let dir = crate::logging::crash_reports_dir(&home);
         let mut report = File::create(dir.join("horizon-performance-123.jsonl")).unwrap();
         writeln!(report, "{{\"type\":\"header\",\"schema\":1}}").unwrap();
         for i in 0..10000 {
@@ -585,8 +586,9 @@ mod tests {
     #[test]
     fn writer_survives_errors_and_heartbeat_is_lazy() {
         let home = home();
+        let session_file = crate::logging::crash_reports_dir(&home).join("current-session.json");
         fs::write(
-            home.join("performance/current-session.json"),
+            &session_file,
             r#"{"phase":"prior_world","clean_exit":false}"#,
         )
         .unwrap();
@@ -603,20 +605,14 @@ mod tests {
         }
         record_error("VK_ERROR_DEVICE_LOST");
         finish();
-        let current: Value = serde_json::from_slice(
-            &fs::read(home.join("performance/current-session.json")).unwrap(),
-        )
-        .unwrap();
+        let current: Value = serde_json::from_slice(&fs::read(&session_file).unwrap()).unwrap();
         assert_eq!(current["clean_exit"], true);
         assert_eq!(current["last_handled_error"], "VK_ERROR_DEVICE_LOST");
         assert_eq!(current["context"]["backend"], "Vulkan");
         assert!(summary(&home).contains("prior_world"));
         fatal_error("renderer initialization failed");
         finish();
-        let failed: Value = serde_json::from_slice(
-            &fs::read(home.join("performance/current-session.json")).unwrap(),
-        )
-        .unwrap();
+        let failed: Value = serde_json::from_slice(&fs::read(&session_file).unwrap()).unwrap();
         assert_eq!(failed["clean_exit"], false);
         STATE.lock().unwrap().take();
         fs::remove_dir_all(home).unwrap();

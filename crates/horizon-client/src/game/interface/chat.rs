@@ -2239,7 +2239,7 @@ impl Game<'_> {
         if self.screenshot_sequence.is_some() {
             return None;
         }
-        let dir = horizon_client::logging::player_dir().join("screenshots");
+        let dir = horizon_client::logging::screenshots_dir(&horizon_client::logging::player_dir());
         if std::fs::create_dir_all(&dir).is_err() {
             return None;
         }
@@ -2322,7 +2322,7 @@ impl Game<'_> {
             self.post_screenshot_chat(screenshot_cancel_line(message));
             return None;
         }
-        let root = horizon_client::logging::player_dir().join("screenshots");
+        let root = horizon_client::logging::screenshots_dir(&horizon_client::logging::player_dir());
         self.ui
             .screenshot_writes
             .push(super::screenshot_writer::ScreenshotWrite::start(

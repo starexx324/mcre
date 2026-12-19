@@ -6745,7 +6745,9 @@ impl Game<'_> {
         lan::sync::forget_sync_data();
         lan::sync::forget_server_sources();
         let mut title = self
-            .new_title(std::env::current_dir()?.join("saves"))
+            .new_title(horizon_client::logging::worlds_dir(
+                &std::env::current_dir()?
+            ))
             .with_user(|| self.options.player_name());
         title.last_server = self.settings.file.string("lastServer");
         title.skip_multiplayer_warning = self.settings.file.bool("skipMultiplayerWarning");
@@ -10778,9 +10780,7 @@ impl<'a> Game<'a> {
         streaming.paused = true;
         let level = Level::default();
         let save = Arc::new(SaveDir::new(
-            std::env::current_dir()?
-                .join("saves")
-                .join(".horizon-title"),
+            horizon_client::logging::other_dir(&std::env::current_dir()?).join(".horizon-title"),
             horizon_client::save::LevelShape::OVERWORLD,
         ));
         let prepared = prepared.map(Ok).unwrap_or_else(|| {

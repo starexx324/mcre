@@ -1091,7 +1091,7 @@ impl Game<'_> {
                 }
                 None => {
                     let mut title = self
-                        .new_title(std::env::current_dir()?.join("saves"))
+                        .new_title(horizon_client::logging::worlds_dir(&std::env::current_dir()?))
                         .with_user(|| self.options.player_name());
                     title.skip_multiplayer_warning = skip;
                     title.failed(error);
@@ -1795,7 +1795,7 @@ impl Game<'_> {
         }
         self.clock = Default::default();
         self.clear_remote_world();
-        let saves = std::env::current_dir()?.join("saves");
+        let saves = horizon_client::logging::worlds_dir(&std::env::current_dir()?);
         let mut title = self
             .new_title(saves.clone())
             .with_user(|| self.options.player_name());
@@ -1923,10 +1923,8 @@ impl Game<'_> {
     /// The stick's mode on this connection: Analog in single player and for a LAN host.
     fn update_stick_mode(&mut self) -> ServerStick {
         let setting = self.settings.controller.server_stick;
-        let dir = Self::options_path()
-            .parent()
-            .map(std::path::Path::to_path_buf)
-            .unwrap_or_default();
+        let dir = horizon_client::logging::other_dir(&Self::player_dir());
+        let _ = std::fs::create_dir_all(&dir);
         let Some(r) = self.remote.as_mut() else {
             return ServerStick::Analog;
         };
@@ -3290,7 +3288,7 @@ impl Game<'_> {
         }
         if let Ok(dir) = std::env::current_dir() {
             horizon_client::multiplayer::save_server_icon(
-                &dir.join("saves"),
+                &horizon_client::logging::worlds_dir(&dir),
                 &r.session.address,
                 png,
             );

@@ -17,7 +17,7 @@ use std::time::Duration;
 /// How often the background renewal looks at the token (it renews in its last hour).
 const RENEW_EVERY: Duration = Duration::from_secs(20 * 60);
 /// Written beside the official files once every one of them is fetched and checked.
-const FILES_DONE: &str = "starling-files.json";
+const FILES_DONE: &str = "files.json";
 
 /// Whether the game signs in itself: on Android, or on a desktop asked to
 /// (`STARLING_ACCOUNTS=1`; the launcher signs in there otherwise).
@@ -30,10 +30,14 @@ pub fn dir() -> PathBuf {
     crate::logging::private_home().join("accounts")
 }
 
-/// Where the official files go, in the official launcher's layout (`versions/`, `libraries/`,
-/// `assets/`): the private folder, never shared storage.
+/// Where the official version jars and libraries go (`starexx.minecraft/other/minecraft`).
 pub fn files_root() -> PathBuf {
-    crate::logging::private_home().join("minecraft")
+    crate::logging::other_dir(&crate::logging::game_home()).join("minecraft")
+}
+
+/// Where Mojang's game assets go (`starexx.minecraft/minecraft/assets`).
+pub fn assets_root() -> PathBuf {
+    crate::logging::assets_dir(&crate::logging::game_home())
 }
 
 /// The server jar the last complete download fetched, for the preparer (preparer.rs).
@@ -158,6 +162,10 @@ pub enum Files {
     /// Not fetched (or not all of them).
     #[default]
     Missing,
+    CheckingQuote,
+    NeedsConfirm {
+        total_bytes: u64,
+    },
     Checking,
     Downloading(Progress),
     /// Every file is there and checked.
@@ -528,7 +536,43 @@ pub fn sign_out() -> Result<(), String> {
     Ok(())
 }
 
-/// Fetch the official files of the version Starling plays from Mojang's servers, as the
+/// Computes total download size in bytes before prompting the user for confirmation.
+pub fn probe_download_size() {
+    {
+        let mut s = shared();
+        if !matches!(s.files, Files::Missing | Files::Failed(_)) {
+            return;
+        }
+        s.files = Files::CheckingQuote;
+    }
+    std::thread::spawn(|| {
+        let wanted = Wanted {
+            server: true,
+            libraries: true,
+            assets: true,
+        };
+        let pins = Pins::starling();
+        let res = starling_account::files::estimate_size_split(
+            &Sources::live(),
+            &pins,
+            &files_root(),
+            &assets_root(),
+            wanted,
+        );
+        let mut s = shared();
+        if matches!(s.files, Files::CheckingQuote) {
+            s.files = match res {
+                Ok(total_bytes) => Files::NeedsConfirm { total_bytes },
+                Err(e) => {
+                    crate::platform::notify_alert(101, "Download Error", &e);
+                    Files::Failed(e)
+                }
+            };
+        }
+    });
+}
+
+/// Fetch the official files of the version played from Mojang's servers, as the
 /// official launcher does: after a sign-in, or for a player who chose to play offline, each
 /// file checked against its hash, into [`files_root`]. A second call resumes what an
 /// interrupted one left.
@@ -568,10 +612,12 @@ pub fn download_files() {
                 assets: true,
             };
             let pins = Pins::starling();
-            let installed = starling_account::files::download(
+            let assets = assets_root();
+            let installed = starling_account::files::download_split(
                 &Sources::live(),
                 &pins,
                 &root,
+                &assets,
                 wanted,
                 &progress,
                 &|| cancel.load(Ordering::Relaxed),
@@ -596,6 +642,7 @@ pub fn download_files() {
             Err(_) if cancel.load(Ordering::Relaxed) => Files::Missing,
             Err(e) => {
                 log::warn!("Horizon: the game files were not fetched: {e}");
+                crate::platform::notify_alert(101, "Download Error", &e);
                 Files::Failed(e)
             }
         };

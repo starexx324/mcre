@@ -15,9 +15,9 @@ impl Kind {
     pub const ALL: [Self; 3] = [Self::Mods, Self::Packs, Self::Shaders];
     pub fn folder(self) -> &'static str {
         match self {
-            Self::Mods => "horizon-mods",
-            Self::Packs => "resourcepacks",
-            Self::Shaders => "shaderpacks",
+            Self::Mods => "minecraft/mods",
+            Self::Packs => "minecraft/resourcepacks",
+            Self::Shaders => "minecraft/shaderpacks",
         }
     }
     pub fn label(self) -> &'static str {

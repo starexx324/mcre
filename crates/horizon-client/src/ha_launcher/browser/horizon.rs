@@ -27,8 +27,8 @@ pub const LOADER: &str = "horizon";
 const FRESH: Duration = Duration::from_secs(600);
 /// Larger than any index should be.
 const MAX_INDEX: u64 = 16 << 20;
-/// The last index fetched, kept in the game folder for when the registry can't be reached.
-const CACHE: &str = "mod-browser/horizon-index.json";
+/// The last index fetched, stored in `cache/index.json`.
+const CACHE: &str = "cache/index.json";
 /// Players' ratings of every project (the registry service, crates/horizon-mod-registry).
 const RATINGS_URL: &str = "https://playhorizon.dev/api/mods/ratings";
 /// Where a player rates a project: the site's GitHub sign-in, which comes back to its page.
@@ -648,7 +648,7 @@ fn install_version(
     }
     let line = format!("{} {}", p.name, v.version);
     let file = &version_of(index, p, v, None).files[0];
-    let staging = home.join("mod-browser/downloads");
+    let staging = home.join("cache/browser/downloads");
     let path = fetch(file, &staging, local, &|f| progress(&line, f))?;
     let checked = index::check_file(index, p, v, &path).and_then(|trust| {
         // Only Rust and TOML sources, for the mod the index names: nothing in it runs here.

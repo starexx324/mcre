@@ -70,14 +70,14 @@ pub fn running() -> bool {
 
 /// The runtime, the kit and horizon-prepare's work files: the app's own folder.
 fn home() -> PathBuf {
-    crate::logging::private_home().join("preparer")
+    crate::logging::internal_exec_dir().join("preparer")
 }
 
 /// Prepare the fetched files into `resources` (the folder the game reads), on a thread of its
 /// own; `stage` follows it.
 pub fn start(resources: PathBuf) {
     let Some(runtime) = starling_account::java::android_runtime(std::env::consts::ARCH) else {
-        *shared() = Stage::Failed("On 32-bit x86, import prepared resources as a .starling file. An Android x86 Java 25 runtime is not available.".into());
+        *shared() = Stage::Failed("On 32-bit x86, import prepared resources as a .mcrust file. An Android x86 Java 25 runtime is not available.".into());
         return;
     };
     let started = Instant::now();
@@ -146,10 +146,10 @@ fn run(resources: &Path, started: Instant) -> Result<(), String> {
     std::fs::create_dir_all(&temp).map_err(|e| format!("{}: {e}", temp.display()))?;
     let env = |path: &Path| path.display().to_string();
     horizon_prepare::java::supply(horizon_prepare::java::Supplied {
-        java: library.join("libstarling_java.so"),
-        javac: library.join("libstarling_javac.so"),
+        java: library.join("libmcrust_java.so"),
+        javac: library.join("libmcrust_javac.so"),
         env: vec![
-            ("STARLING_JAVA_HOME".into(), env(&jre)),
+            ("MCRUST_JAVA_HOME".into(), env(&jre)),
             // The runtime's libraries need one another by name (libnio.so libnet.so): Android's
             // linker finds them on this path only. Not lib/server, libjvm.so's (loaded by its
             // path): with that on it the launcher runs the runtime's bin/java again, which an
@@ -178,7 +178,10 @@ fn run(resources: &Path, started: Instant) -> Result<(), String> {
             minecraft_dir: Some(crate::accounts::files_root()),
             server_jar: Some(server_jar),
             java_home: None,
-            inputs: Default::default(),
+            inputs: horizon_prepare::artifacts::Inputs {
+                assets_dir: Some(crate::accounts::assets_root()),
+                ..Default::default()
+            },
             output: None,
         },
         &|line| {
@@ -220,10 +223,21 @@ fn run(resources: &Path, started: Instant) -> Result<(), String> {
 
 /// The fetched files' sounds into `kit`'s prepared folder (horizon-prepare's `sounds`).
 fn copy_sounds(kit: &Path) -> Result<(), String> {
-    horizon_prepare::sounds(kit, Some(&crate::accounts::files_root()), &|line| {
-        log::info!("Horizon: preparing: {line}");
-        *shared() = Stage::Preparing(line.to_owned());
-    })
+    let inputs = horizon_prepare::artifacts::Inputs {
+        assets_dir: Some(crate::accounts::assets_root()),
+        ..Default::default()
+    };
+    horizon_prepare::add_assets(
+        "sounds",
+        kit,
+        None,
+        Some(&crate::accounts::files_root()),
+        &inputs,
+        &|line| {
+            log::info!("Horizon: preparing: {line}");
+            *shared() = Stage::Preparing(line.to_owned());
+        },
+    )
     .map(drop)
 }
 
@@ -281,9 +295,18 @@ fn add_sounds(resources: &Path) -> Result<(), String> {
     }
     std::os::unix::fs::symlink(resources, &target)
         .map_err(|e| format!("{}: {e}", target.display()))?;
-    let copied = horizon_prepare::sounds(&kit, Some(&crate::accounts::files_root()), &|line| {
-        log::info!("Horizon: adding the sounds: {line}")
-    });
+    let inputs = horizon_prepare::artifacts::Inputs {
+        assets_dir: Some(crate::accounts::assets_root()),
+        ..Default::default()
+    };
+    let copied = horizon_prepare::add_assets(
+        "sounds",
+        &kit,
+        None,
+        Some(&crate::accounts::files_root()),
+        &inputs,
+        &|line| log::info!("Horizon: adding the sounds: {line}"),
+    );
     let _ = std::fs::remove_file(&target);
     copied.map(drop)
 }
@@ -293,35 +316,37 @@ fn add_sounds(_: &Path) -> Result<(), String> {
     Err("only a phone's setup prepares on the device".into())
 }
 
-/// Starling Visuals, the shader pack the app carries (packaging/shaderpacks/starling-visuals, the
-/// APK's `assets/StarlingVisuals.zip`), put in `shaderpacks/` of the game folder: again only when
-/// the app carries another one than it put there last, so a pack the player deleted stays deleted
-/// until an update brings a new one.
+/// Bundled shader pack (`packaging/shaderpacks/visuals`, the APK's `assets/Visuals.zip`), put
+/// in `minecraft/shaderpacks/` of the game folder: again only when the app carries another one
+/// than it put there last, so a pack the player deleted stays deleted until an update brings a
+/// new one.
 pub fn put_shader_pack(game_folder: &Path) {
-    let Some(bytes) = crate::platform::asset("StarlingVisuals.zip") else {
+    let Some(bytes) = crate::platform::asset("Visuals.zip") else {
         return;
     };
     let stamp = format!("{}-{:08x}", bytes.len(), crc32(&bytes));
-    let marker = crate::logging::private_home().join(".starling-visuals");
+    let marker = crate::logging::other_dir(game_folder).join(".visuals");
     if std::fs::read_to_string(&marker).ok().as_deref() == Some(&stamp) {
         return;
     }
-    let dir = game_folder.join("shaderpacks");
+    let dir = crate::logging::shaderpacks_dir(game_folder);
     match std::fs::create_dir_all(&dir)
-        .and_then(|()| std::fs::write(dir.join("StarlingVisuals.zip"), &bytes))
+        .and_then(|()| std::fs::create_dir_all(crate::logging::other_dir(game_folder)))
+        .and_then(|()| std::fs::write(dir.join("Visuals.zip"), &bytes))
         .and_then(|()| std::fs::write(&marker, &stamp))
     {
-        Ok(()) => log::info!("Horizon: Starling Visuals put in {}", dir.display()),
+        Ok(()) => log::info!("Horizon: Visuals shader pack put in {}", dir.display()),
         Err(e) => log::warn!(
-            "Horizon: Starling Visuals could not be put in {}: {e}",
+            "Horizon: Visuals shader pack could not be put in {}: {e}",
             dir.display()
         ),
     }
 }
 
 /// The std the wasm mods linked against, which earlier versions put in the app's own files: gone
-/// with the wasm mods (Starling runs none since 2026-11-20).
+/// with the wasm mods.
 pub fn remove_wasm_std() {
+    let _ = std::fs::remove_file(crate::logging::internal_exec_dir().join("horizon-wasm-std.wasm"));
     let _ = std::fs::remove_file(crate::logging::private_home().join("horizon-wasm-std.wasm"));
 }
 

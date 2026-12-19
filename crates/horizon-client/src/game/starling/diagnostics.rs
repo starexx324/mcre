@@ -79,10 +79,10 @@ impl Game<'_> {
             crate::performance::stop();
         } else {
             let metadata = self.diagnostic_context();
-            if let Err(error) = crate::performance::start(&logging::private_home(), metadata) {
+            if let Err(error) = crate::performance::start(&logging::game_home(), metadata) {
                 log::warn!("Cannot start performance recording: {error}");
                 *NOTICE.lock().unwrap_or_else(|e| e.into_inner()) =
-                    Some("starling.diagnostics.failed");
+                    Some("minecraft.diagnostics.failed");
             }
         }
     }
@@ -90,7 +90,7 @@ impl Game<'_> {
     pub(super) fn toggle_diagnostic_gpu(&mut self) {
         crate::performance::configure_gpu_profile(
             !crate::performance::gpu_profile(),
-            &logging::private_home(),
+            &logging::game_home(),
         );
     }
 
@@ -107,7 +107,7 @@ pub(super) fn export_diagnostics() {
     if EXPORTING.swap(true, Ordering::Relaxed) {
         return;
     }
-    let home = logging::private_home();
+    let home = logging::game_home();
     if let Err(error) = std::thread::Builder::new()
         .name("Diagnostic export".into())
         .spawn(move || {
@@ -123,7 +123,7 @@ pub(super) fn export_diagnostics() {
 }
 
 pub(super) fn open_diagnostics() {
-    let dir = logging::private_home().join("performance");
+    let dir = crate::logging::crash_reports_dir(&logging::game_home());
     let _ = std::fs::create_dir_all(&dir);
     #[cfg(target_os = "android")]
     let opened = std::fs::read_dir(&dir)
@@ -132,7 +132,7 @@ pub(super) fn open_diagnostics() {
             entries
                 .flatten()
                 .filter_map(|e| e.file_name().into_string().ok())
-                .filter(|n| n.starts_with("starling-diagnostics-") && n.ends_with(".zip"))
+                .filter(|n| n.starts_with("diagnostics-") && n.ends_with(".zip"))
                 .max()
         })
         .is_some_and(|name| crate::android::share_diagnostic(&name));
@@ -146,7 +146,7 @@ pub(super) fn open_diagnostics() {
 pub(super) fn status() -> Vec<String> {
     static UNCLEAN: OnceLock<bool> = OnceLock::new();
     let unclean =
-        *UNCLEAN.get_or_init(|| crate::diagnostics::previous_unclean(&logging::private_home()));
+        *UNCLEAN.get_or_init(|| crate::diagnostics::previous_unclean(&logging::game_home()));
     let mut lines = vec![
         lang::get(if unclean {
             "starling.diagnostics.unclean"

@@ -21,7 +21,34 @@ import java.util.Map;
  */
 public final class WorkService extends Service {
     private static final String CHANNEL = "work";
+    private static final String ALERT_CHANNEL = "alerts";
     private static final int NOTIFICATION = 1;
+
+    static void notifyAlert(Context context, int id, String title, String line) {
+        NotificationManager manager =
+                (NotificationManager) context.getSystemService(Context.NOTIFICATION_SERVICE);
+        if (manager == null) {
+            return;
+        }
+        Notification.Builder builder;
+        if (Build.VERSION.SDK_INT >= 26) {
+            manager.createNotificationChannel(new NotificationChannel(
+                    ALERT_CHANNEL, "Minecraft Rust Alerts", NotificationManager.IMPORTANCE_DEFAULT));
+            builder = new Notification.Builder(context, ALERT_CHANNEL);
+        } else {
+            builder = new Notification.Builder(context);
+        }
+        Notification notification = builder
+                .setSmallIcon(context.getApplicationInfo().icon)
+                .setContentTitle(title)
+                .setContentText(line)
+                .setAutoCancel(true)
+                .build();
+        try {
+            manager.notify(id, notification);
+        } catch (RuntimeException ignored) {
+        }
+    }
 
     /** Why it runs, each with the line its notification shows; the newest shows. */
     private static final Map<String, String> REASONS = new LinkedHashMap<>();

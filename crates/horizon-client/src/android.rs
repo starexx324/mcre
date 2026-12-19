@@ -426,6 +426,24 @@ fn keep_working(reason: &str, line: &str, on: bool) {
     });
 }
 
+fn notify_alert(id: i32, title: &str, line: &str) {
+    with_activity(|env, activity| {
+        let title = env.new_string(title)?;
+        let line = env.new_string(line)?;
+        env.call_method(
+            activity,
+            "notifyAlert",
+            "(ILjava/lang/String;Ljava/lang/String;)V",
+            &[
+                jni::objects::JValue::Int(id),
+                jni::objects::JValue::Object(&title),
+                jni::objects::JValue::Object(&line),
+            ],
+        )
+        .map(drop)
+    });
+}
+
 /// The system's browser on an https:// page, by StarlingActivity.openLink.
 fn open_link(url: &str) -> bool {
     with_activity(|env, activity| {
@@ -615,73 +633,64 @@ pub fn install_update(name: &str) -> bool {
     .unwrap_or(false)
 }
 
-/// What the player made, moved with the game folder when it goes to shared storage: options.txt
-/// last, so a copy cut short is redone next time. GameFolder.java shows these of the app's own
-/// files, from the same list (tests/test_android_game_folder.py), and the logs.
-const PLAYER_FILES: &[&str] = &[
-    "saves",
-    "backups",
-    "resourcepacks",
-    "datapacks",
-    "shaderpacks",
-    "horizon-mods",
-    "screenshots",
-    "servers.dat",
-    "horizon-mods.txt",
-    "horizon-graphics.txt",
-    "horizon-extras.txt",
-    "horizon-controller.txt",
-    "horizon-player.txt",
-    "horizon.txt",
-    "touch-layout.json",
-    "options.txt",
+/// What the player made, moved with the game folder when it goes to shared storage.
+/// GameFolder.java shows these of the app's own files, from the same list
+/// (tests/test_android_game_folder.py), and the logs.
+const PLAYER_FILES: &[&str] = &["minecraft", "config", "cache", "other"];
+
+/// Folders inside `starexx.minecraft/` created ahead of time with `.nomedia` (except screenshots)
+/// so the gallery never lists game assets, skins, capes, or world thumbnails.
+const NO_MEDIA_SUBDIRS: &[&str] = &[
+    "minecraft/assets",
+    "minecraft/worlds",
+    "minecraft/shaderpacks",
+    "minecraft/resourcepacks",
+    "minecraft/datapack",
+    "minecraft/skins",
+    "minecraft/capes",
+    "minecraft/mods",
+    "diagnostic",
+    "diagnostic/reports",
+    "diagnostic/logs",
+    "cache",
+    "cache/browser",
+    "config",
+    "config/controls",
+    "config/controls/controller",
+    "config/controls/pocket",
+    "config/controls/classic",
+    "other",
 ];
 
-/// Folders whose images are the game's own (world icons, skins, pack art), made ahead with a
-/// `.nomedia` so the gallery never lists what lands in them; screenshots are not.
-const NO_MEDIA: &[&str] = &[
-    "saves",
-    "backups",
-    "resourcepacks",
-    "datapacks",
-    "shaderpacks",
-    "horizon-mods",
-    "horizon-native-mods",
-    "assets",
-    "downloads",
-    "skins",
-];
+fn ensure_starexx_tree(home: &Path) {
+    for sub in NO_MEDIA_SUBDIRS {
+        let _ = std::fs::create_dir_all(home.join(sub));
+    }
+    let _ = std::fs::create_dir_all(horizon_client::logging::screenshots_dir(home));
+}
 
-/// Keeps a game folder's images out of the phone's gallery (and the photo pickers that read
-/// it): a `.nomedia` in each of its folders but `screenshots`, the ones in `NO_MEDIA` made
-/// first, and the same in each of the launcher's profiles (`profiles/profile-N`, a game folder
-/// of its own). Pack icons, mod art and the catalog's pictures showed among the player's photos.
 fn hide_from_gallery(home: &Path) {
-    for name in NO_MEDIA {
-        let _ = std::fs::create_dir_all(home.join(name));
-    }
-    for entry in std::fs::read_dir(home).into_iter().flatten().flatten() {
-        let path = entry.path();
-        if !path.is_dir() {
-            continue;
-        }
-        match entry.file_name().to_str() {
-            Some("screenshots") => {}
-            Some("profiles") => {
-                for profile in std::fs::read_dir(&path).into_iter().flatten().flatten() {
-                    if profile.path().is_dir() {
-                        hide_from_gallery(&profile.path());
-                    }
-                }
-            }
-            _ => {
-                let marker = path.join(".nomedia");
-                if !marker.exists() {
-                    let _ = std::fs::write(marker, b"");
-                }
-            }
+    ensure_starexx_tree(home);
+    for sub in NO_MEDIA_SUBDIRS {
+        let marker = home.join(sub).join(".nomedia");
+        if !marker.exists() {
+            let _ = std::fs::write(marker, b"");
         }
     }
+    let profiles_dir = home.join("profiles");
+    for profile in std::fs::read_dir(&profiles_dir)
+        .into_iter()
+        .flatten()
+        .flatten()
+    {
+        if profile.path().is_dir() {
+            hide_from_gallery(&profile.path());
+        }
+    }
+}
+
+fn has_saved_settings(dir: &Path) -> bool {
+    horizon_client::logging::settings_file(dir).exists() || dir.join("options.txt").exists()
 }
 
 /// The game folder: shared storage's once allowed (and what the player made in the app's own
@@ -689,39 +698,49 @@ fn hide_from_gallery(home: &Path) {
 /// starts after. GameFolder.choose (Java) makes the same choice for the Files app.
 fn game_folder(private: &Path, notes: &mut Vec<String>) -> PathBuf {
     let Some(shared) = SHARED_FOLDER.get() else {
+        ensure_starexx_tree(private);
         return private.to_path_buf();
     };
-    let earlier = shared.with_file_name("Horizon");
-    if !shared.exists() && earlier.join("options.txt").exists() {
-        match std::fs::rename(&earlier, shared) {
-            Ok(()) => notes.push(format!(
-                "Horizon: renamed {} to {}",
-                earlier.display(),
-                shared.display()
-            )),
-            Err(e) => notes.push(format!(
-                "Horizon: could not rename {} to {}: {e}",
-                earlier.display(),
-                shared.display()
-            )),
+    for legacy in ["Starling", "Horizon"] {
+        let earlier = shared.with_file_name(legacy);
+        if !shared.exists() && has_saved_settings(&earlier) {
+            match std::fs::rename(&earlier, shared) {
+                Ok(()) => {
+                    notes.push(format!(
+                        "Minecraft Rust: renamed {} to {}",
+                        earlier.display(),
+                        shared.display()
+                    ));
+                    break;
+                }
+                Err(e) => notes.push(format!(
+                    "Minecraft Rust: could not rename {} to {}: {e}",
+                    earlier.display(),
+                    shared.display()
+                )),
+            }
         }
     }
-    let probe = shared.join(".horizon-probe");
+    let probe = shared.join(".folder-probe");
     if let Err(e) = std::fs::create_dir_all(shared).and_then(|()| std::fs::write(&probe, b"")) {
-        notes.push(format!("Horizon: cannot use {}: {e}", shared.display()));
+        notes.push(format!(
+            "Minecraft Rust: cannot use {}: {e}",
+            shared.display()
+        ));
+        ensure_starexx_tree(private);
         return private.to_path_buf();
     }
     let _ = std::fs::remove_file(&probe);
-    if !shared.join("options.txt").exists() && private.join("options.txt").exists() {
+    if !has_saved_settings(shared) && has_saved_settings(private) {
         match move_player_files(private, shared) {
             Ok(n) => notes.push(format!(
-                "Horizon: moved {n} files and folders to {} (the old copies are in {})",
+                "Minecraft Rust: moved {n} folders to {} (the old copies are in {})",
                 shared.display(),
                 private.join("moved-to-shared").display()
             )),
             Err(e) => {
                 notes.push(format!(
-                    "Horizon: could not move the game folder to {}: {e}; staying in {}",
+                    "Minecraft Rust: could not move the game folder to {}: {e}; staying in {}",
                     shared.display(),
                     private.display()
                 ));
@@ -1548,6 +1567,7 @@ pub fn main(
         .internal_data_path()
         .unwrap_or_else(|| PathBuf::from("/data/local/tmp/horizon"));
     let _ = std::fs::create_dir_all(&private);
+    horizon_client::logging::set_internal_exec_dir(private.clone());
     let mut notes = Vec::new();
     let folder = game_folder(&private, &mut notes);
     // Open directly into the selected game instance (loading screen -> title screen).
@@ -1604,17 +1624,18 @@ pub fn main(
         library_dir,
         asset,
         keep_working,
+        notify_alert,
     });
     horizon_protocol::set_name_servers(dns_servers);
     let _ = ARGS.set(args.clone());
     let _ = APP.set(app);
     crate::ha_launcher::game_started(&folder, &home);
     if let Err(error) =
-        crate::diagnostics::initialize(&private, serde_json::json!({"abi":std::env::consts::ARCH}))
+        crate::diagnostics::initialize(&home, serde_json::json!({"abi":std::env::consts::ARCH}))
     {
         log::warn!("Could not initialize diagnostics: {error}");
     }
-    crate::diagnostics::collect_exits(&private);
+    crate::diagnostics::collect_exits(&home);
     // A chosen custom GPU driver replaces the system's libvulkan before anything loads Vulkan
     // (#470). Its report waits for the log: none runs yet.
     let _ = GPU_DRIVER_NOTES.set(load_custom_driver());
@@ -1700,19 +1721,29 @@ pub fn recovery_report(
     let player = value("--player-dir")
         .or_else(|| value("--home"))
         .unwrap_or_else(|| game.to_path_buf());
+    let diag_home = if player.exists() {
+        player.clone()
+    } else {
+        game.to_path_buf()
+    };
     if export {
         // Exit history can be unavailable on an older Android; logs remain exportable.
-        if let Err(error) = crate::diagnostics::recovery_exits(private, env, activity) {
+        if let Err(error) = crate::diagnostics::recovery_exits(&diag_home, env, activity) {
+            let reports = horizon_client::logging::crash_reports_dir(&diag_home);
+            let _ = std::fs::create_dir_all(&reports);
             let _ = std::fs::write(
-                private.join("performance/android-exits.json"),
+                reports.join("android-exits.json"),
                 serde_json::json!({"schema":2,"collection_status":"failed","error":error})
                     .to_string(),
             );
         }
-        crate::diagnostics::export_from(private, &player)
+        crate::diagnostics::export_from(&diag_home, &player)
             .map(|path| path.file_name().unwrap().to_string_lossy().into_owned())
     } else {
-        crate::diagnostics::tail(&player.join("logs/latest.log"), 32 * 1024)
+        let log = horizon_client::logging::logs_dir(&player).join("latest.log");
+        let fallback = player.join("logs/latest.log");
+        let path = if log.is_file() { log } else { fallback };
+        crate::diagnostics::tail(&path, 32 * 1024)
             .map(|data| crate::diagnostics::redact(&String::from_utf8_lossy(&data)))
             .map_err(|e| e.to_string())
     }

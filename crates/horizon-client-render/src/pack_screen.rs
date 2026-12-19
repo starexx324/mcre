@@ -46,9 +46,9 @@ fn phone_drop_info(data: bool, folder: Option<&std::path::Path>) -> String {
     let shown = folder.strip_prefix("/storage/emulated/0").unwrap_or(folder);
     let shown = shown.display();
     if data {
-        format!("Put data packs in {shown}/datapacks, mods in {shown}/horizon-mods")
+        format!("Put data packs in {shown}/minecraft/datapack, mods in {shown}/minecraft/mods")
     } else {
-        format!("Put packs in {shown}/resourcepacks")
+        format!("Put packs in {shown}/minecraft/resourcepacks")
     }
 }
 /// The footer's first button is 150 wide. With a Catalog button the two share that width, a gap
@@ -2489,21 +2489,21 @@ mod catalog_button_tests {
     fn a_phones_line_names_the_folder_of_the_build_it_is() {
         let info = |data, folder: &str| phone_drop_info(data, Some(Path::new(folder)));
         assert_eq!(
-            info(false, "/storage/emulated/0/Starling"),
-            "Put packs in Starling/resourcepacks"
+            info(false, "/storage/emulated/0/starexx.minecraft"),
+            "Put packs in starexx.minecraft/minecraft/resourcepacks"
         );
         assert_eq!(
-            info(false, "/storage/emulated/0/StarlingPreview"),
-            "Put packs in StarlingPreview/resourcepacks"
+            info(false, "/storage/emulated/0/starexx.minecraft.dev"),
+            "Put packs in starexx.minecraft.dev/minecraft/resourcepacks"
         );
         assert_eq!(
-            info(true, "/storage/emulated/0/StarlingPreview"),
-            "Put data packs in StarlingPreview/datapacks, mods in StarlingPreview/horizon-mods"
+            info(true, "/storage/emulated/0/starexx.minecraft"),
+            "Put data packs in starexx.minecraft/minecraft/datapack, mods in starexx.minecraft/minecraft/mods"
         );
         // Another user's storage: the whole path, the root isn't what a file manager opens on.
         assert_eq!(
-            info(false, "/storage/emulated/10/Starling"),
-            "Put packs in /storage/emulated/10/Starling/resourcepacks"
+            info(false, "/storage/emulated/10/starexx.minecraft"),
+            "Put packs in /storage/emulated/10/starexx.minecraft/minecraft/resourcepacks"
         );
     }
 

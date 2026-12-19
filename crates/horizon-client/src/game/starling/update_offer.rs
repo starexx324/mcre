@@ -72,7 +72,7 @@ fn now() -> u64 {
 /// A repository's latest release, as GitHub's API serves it.
 fn latest(url: &str, current: &str) -> Result<serde_json::Value, String> {
     let text = ureq::get(url)
-        .set("User-Agent", &format!("Starling/{current}"))
+        .set("User-Agent", &format!("MinecraftRust/{current}"))
         .set("Accept", "application/vnd.github+json")
         .timeout(Duration::from_secs(15))
         .call()
@@ -196,8 +196,17 @@ impl Game<'_> {
                     Ok(release) => {
                         if let Some(r) = &release {
                             log::info!(
-                                "Horizon: Starling {} is out (this is {current})",
+                                "Horizon: Minecraft Rust {} is out (this is {current})",
                                 r.version
+                            );
+                            horizon_client::platform::notify_alert(
+                                102,
+                                &format!("Update available: {}", r.version),
+                                &format!(
+                                    "Minecraft Rust {} ({:.1} MB) is available.",
+                                    r.version,
+                                    r.size as f64 / 1_000_000.0
+                                ),
                             );
                         }
                         shared
@@ -205,7 +214,7 @@ impl Game<'_> {
                             .unwrap_or_else(PoisonError::into_inner)
                             .release = release;
                     }
-                    Err(e) => log::info!("Horizon: could not look for a newer Starling: {e}"),
+                    Err(e) => log::info!("Horizon: could not check for updates: {e}"),
                 });
             return;
         }
@@ -221,8 +230,15 @@ impl Game<'_> {
         {
             offer.stage = Some(match result {
                 Ok(name) if crate::android::install_update(&name) => Stage::Installing,
-                Ok(_) => Stage::Failed("Android has no installer that takes the update.".into()),
-                Err(e) => Stage::Failed(e),
+                Ok(_) => {
+                    let msg = "Android has no installer that takes the update.".to_owned();
+                    horizon_client::platform::notify_alert(103, "Update Error", &msg);
+                    Stage::Failed(msg)
+                }
+                Err(e) => {
+                    horizon_client::platform::notify_alert(103, "Update Error", &e);
+                    Stage::Failed(e)
+                }
             });
         }
     }
@@ -264,28 +280,28 @@ impl Game<'_> {
         let version = &release.version;
         let (title, body, buttons): (String, String, &[&str]) = match &stage {
             Stage::Ask => (
-                format!("Starling {version} is out"),
+                format!("Minecraft Rust {version} is out"),
                 format!(
-                    "Update now? Starling downloads it ({} MB) and Android installs it over this \
-                     one: your worlds and settings stay.",
-                    mb(release.size)
+                    "Update now? Download size: {:.1} MB. Android installs it over this app and \
+                     keeps your worlds and settings.",
+                    release.size as f64 / 1_000_000.0
                 ),
                 &["Update", "Tomorrow", "No"],
             ),
             Stage::Downloading => (
-                format!("Downloading Starling {version}"),
+                format!("Downloading Minecraft Rust {version}"),
                 format!("{} of {} MB", mb(done), mb(total)),
                 &["Cancel"],
             ),
             Stage::Installing => (
-                format!("Install Starling {version}"),
-                "Android asks to install the update (the first time, to allow installs from \
-                 Starling). Once it is in, open Starling again."
+                format!("Install Minecraft Rust {version}"),
+                "Android asks to install the update. Allow installs from this app if prompted, \
+                 then reopen Minecraft Rust."
                     .into(),
                 &["Install", "Later"],
             ),
             Stage::Failed(e) => (
-                "The update did not download".into(),
+                "Update download error".into(),
                 e.clone(),
                 &["Try again", "Later"],
             ),
@@ -321,19 +337,23 @@ impl Game<'_> {
             + button_h
             + pad;
         let (x, y) = ((w - card_w) / 2.0, ((h - card_h) / 2.0).max(8.0));
-        ui.rounded(x, y, card_w, card_h, 14.0, color::bg());
-        ui.border(x, y, card_w, card_h, 14.0, color::border());
+        let white_card = color::hex(0xFFFFFF, 255);
+        let card_border = color::hex(0xD4D4D8, 255);
+        let black_text = color::hex(0x000000, 255);
+        let body_text = color::hex(0x18181B, 255);
+        ui.rounded(x, y, card_w, card_h, 14.0, white_card);
+        ui.border(x, y, card_w, card_h, 14.0, card_border);
         ui.text(
             Face::Semibold,
             18.0,
             x + pad,
             y + pad,
-            color::text(),
+            black_text,
             &title,
         );
         let mut ty = y + pad + 26.0 + 12.0;
         for line in &lines {
-            ui.text(Face::Regular, 14.0, x + pad, ty, color::MUTED, line);
+            ui.text(Face::Regular, 14.0, x + pad, ty, body_text, line);
             ty += 21.0;
         }
         if bar {
@@ -343,14 +363,14 @@ impl Game<'_> {
             } else {
                 0.0
             };
-            ui.rounded(x + pad, ty + 6.0, bw, 8.0, 4.0, color::raised());
+            ui.rounded(x + pad, ty + 6.0, bw, 8.0, 4.0, color::hex(0xE4E4E7, 255));
             ui.rounded(
                 x + pad,
                 ty + 6.0,
                 (bw * f).max(8.0),
                 8.0,
                 4.0,
-                color::ACCENT,
+                color::hex(0x111111, 255),
             );
         }
         // The first button is the primary one, on the right; the others to its left.
@@ -363,9 +383,9 @@ impl Game<'_> {
             let bx = x + card_w - pad - bw - i as f32 * (bw + gap);
             let rect = [bx, by, bw, button_h];
             let (fill, ink) = if i == 0 && buttons.len() > 1 {
-                (color::ACCENT, color::ON_ACCENT)
+                (color::hex(0x111111, 255), color::hex(0xFFFFFF, 255))
             } else {
-                (color::raised(), color::text())
+                (color::hex(0xE4E4E7, 255), black_text)
             };
             ui.rounded(rect[0], rect[1], rect[2], rect[3], 10.0, fill);
             ui.text_centered(

@@ -58,7 +58,8 @@ impl WorldRequest {
         rule_registry: Arc<horizon_client::gamerules::RuleRegistry>,
     ) -> Result<Self> {
         Ok(Self {
-            save_root: std::env::current_dir()?.join("saves").join(folder),
+            save_root: horizon_client::logging::worlds_dir(&std::env::current_dir()?)
+                .join(folder),
             folder: folder.to_owned(),
             name: name.map(str::to_owned),
             seed,
@@ -530,7 +531,7 @@ pub(super) fn preload_launch_world(
     let Ok(dir) = std::env::current_dir() else {
         return;
     };
-    let world_root = dir.join("saves").join(folder);
+    let world_root = horizon_client::logging::worlds_dir(&dir).join(folder);
     let resources = resources.to_owned();
     let data_source = data_source.clone();
     let additional = additional.to_vec();

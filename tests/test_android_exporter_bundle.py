@@ -129,10 +129,10 @@ class ExporterBundle(unittest.TestCase):
             foreign.write_bytes(b'must stay out')
             for entry in ['research-lock.json', 'crates/horizon-prepare/src/exporters.rs',
                           'mods/horizon/src/test/java/dev/horizonlab/parity/PrepareWorker.java',
-                          'crates/horizon-theme/fonts/Geist-Regular.ttf',
-                          'crates/horizon-theme/fonts/Geist-SemiBold.ttf',
-                          'packaging/lowbudget/pack/original.txt',
-                          'packaging/shaderpacks/starling-visuals/original.txt']:
+                          'crates/horizon-theme/fonts/Monocraft.ttf',
+                          'crates/horizon-theme/fonts/Monocraft-SemiBold.ttf',
+                          'crates/horizon-theme/fonts/Monocraft-Bold.ttf',
+                          'packaging/shaderpacks/visuals/original.txt']:
                 path = root / entry
                 path.parent.mkdir(parents=True, exist_ok=True)
                 path.write_bytes(b'original fixture')

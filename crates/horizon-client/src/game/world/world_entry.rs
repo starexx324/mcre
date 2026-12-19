@@ -19,7 +19,7 @@ impl Game<'_> {
         self.perf.world_opening();
         if self.title.is_none() {
             let title = self
-                .new_title(std::env::current_dir()?.join("saves"))
+                .new_title(horizon_client::logging::worlds_dir(&std::env::current_dir()?))
                 .with_user(|| self.options.player_name());
             self.show_title(title);
         }

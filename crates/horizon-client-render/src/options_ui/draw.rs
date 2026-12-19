@@ -22,8 +22,12 @@ pub(super) enum FrameDraw {
 impl OptionsUi {
     #[cfg(target_os = "android")]
     pub fn display_open(&self) -> bool {
-        Self::graphics_page(self.page()).is_some()
-            && self.graphics.selected_page() == Some(crate::graphics_ui::Page::Display)
+        self.page() == Page::Video
+            && (self.display_preview
+                || matches!(
+                    self.dragging,
+                    Some(Opt::Display(option)) if option.margin_preview().is_some()
+                ))
     }
 
     #[cfg(target_os = "android")]
@@ -33,19 +37,57 @@ impl OptionsUi {
         size: (f32, f32),
         cursor: (f32, f32),
     ) -> Option<crate::android_display::SafeZone> {
-        Self::graphics_page(self.page())?;
-        match self.graphics.preview_row(s, size, cursor)? {
-            crate::graphics_ui::Item::Display(option) => option.margin_preview(),
-            _ => None,
+        if self.page() != Page::Video {
+            self.display_preview = false;
+            return None;
         }
+        let preview_of = |wd: &Widget| match &wd.kind {
+            WKind::Slider {
+                opt: Opt::Display(option),
+                ..
+            }
+            | WKind::Button {
+                act: Act::Cycle(Opt::Display(option)),
+                ..
+            } => option.margin_preview(),
+            _ => None,
+        };
+        if let Some(Opt::Display(option)) = self.dragging
+            && let Some(zone) = option.margin_preview()
+        {
+            self.display_preview = true;
+            return Some(zone);
+        }
+        let layout = self.built_layout(s, size.0, size.1);
+        let (widgets, top, bottom, _) = layout.parts();
+        let zone = widgets
+            .iter()
+            .find(|wd| {
+                cursor.1 >= top
+                    && cursor.1 <= bottom
+                    && ui::hovered(cursor, wd.x, wd.y, wd.w, wd.h)
+                    && preview_of(wd).is_some()
+            })
+            .and_then(preview_of)
+            .or_else(|| {
+                if !self.focus_from_keyboard {
+                    return None;
+                }
+                match &self.focus {
+                    Some(FocusId::Slider(Opt::Display(option)))
+                    | Some(FocusId::Cycle(Opt::Display(option))) => option.margin_preview(),
+                    Some(FocusId::Index(i)) => widgets.get(*i).and_then(preview_of),
+                    _ => None,
+                }
+            });
+        self.display_preview = zone.is_some();
+        zone
     }
 
     /// Discard a cancelled frame, including the hosted shell's prepared view.
     pub fn discard_draw(&mut self) {
         if let Some(FrameDraw::Shell(page)) = self.frame_draw.take() {
             let hosted: &mut dyn shell::Hosted = match page {
-                Page::Extras => &mut self.extras,
-                page if Self::graphics_page(page).is_some() => &mut self.graphics,
                 Page::ControllerRadial => &mut self.radial,
                 Page::ControllerRadialPick => &mut self.radial_pick,
                 page if Self::controller_page(page).is_some() => &mut self.controller,
@@ -359,7 +401,7 @@ impl OptionsUi {
             // does not: the description goes when the mouse leaves, like
             // vanilla's.
             let tip_hover = pointer_over || (is_focused && self.focus_from_keyboard);
-            if tip_hover && let Some(tip) = tooltip_text(s, wd) {
+            if tip_hover && let Some(tip) = tooltip_text_with(s, &self.output, wd) {
                 tooltip = Some(match &wd.kind {
                     // The duplicate keybinds tooltip keeps its own lines.
                     WKind::Button {

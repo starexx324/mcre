@@ -305,9 +305,9 @@ def assets(out, abi=None):
     folder = out / "assets"
     shutil.rmtree(folder, ignore_errors=True)
     folder.mkdir()
-    fonts = folder / "diagnostic-fonts"
+    fonts = folder / "fonts"
     fonts.mkdir()
-    for name in ("Geist-Regular.ttf", "Geist-SemiBold.ttf"):
+    for name in ("Monocraft.ttf", "Monocraft-SemiBold.ttf", "Monocraft-Bold.ttf"):
         shutil.copyfile(ROOT / "crates/horizon-theme/fonts" / name, fonts / name)
     with zipfile.ZipFile(folder / "prepare-kit.zip", "w", zipfile.ZIP_DEFLATED) as kit:
         for entry in PREPARE_KIT:
@@ -319,8 +319,8 @@ def assets(out, abi=None):
         manifest = json.loads((bundle / "manifest.json").read_text(encoding="utf-8"))
         for name in ["manifest.json", *sorted(manifest["classes"])]:
             kit.write(bundle / name, "exporters/" + name)
-    zip_folder(HERE.parent / "shaderpacks" / "starling-visuals", folder / "StarlingVisuals.zip")
-    shutil.copyfile(folder / "StarlingVisuals.zip", out / "StarlingVisuals.zip")
+    zip_folder(HERE.parent / "shaderpacks" / "visuals", folder / "Visuals.zip")
+    shutil.copyfile(folder / "Visuals.zip", out / "Visuals.zip")
     return folder
 
 
@@ -375,14 +375,7 @@ def link_resources(aapt2, android_jar, out, assets, variant, abi=ABI):
     (out / "AndroidManifest.xml").write_text(manifest, encoding="utf-8")
     res = out / "res"
     shutil.rmtree(res, ignore_errors=True)
-    for folder, size in ICONS.items():
-        target = res / folder
-        target.mkdir(parents=True)
-        shutil.copyfile(
-            ROOT / "packaging" / "icons" / "hicolor" / size / "apps" / "horizon.png",
-            target / "ic_launcher.png",
-        )
-    # The window themes (res/: the starting window's icon and background).
+    # The window themes and app launcher icons (res/).
     shutil.copytree(HERE / "res", res, dirs_exist_ok=True)
     shortcuts = res / "xml" / "shortcuts.xml"
     shortcuts.write_text(shortcuts.read_text(encoding="utf-8").replace("@APPLICATION_ID@", application_id), encoding="utf-8")

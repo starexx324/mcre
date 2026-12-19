@@ -202,8 +202,8 @@ impl Screen {
             }
             Page::Files => {
                 let message = match accounts::files() {
-                    Files::Missing => tr("files_missing"),
-                    Files::Checking => tr("files_checking"),
+                    Files::Missing | Files::NeedsConfirm { .. } => tr("files_missing"),
+                    Files::Checking | Files::CheckingQuote => tr("files_checking"),
                     Files::Ready => tr("files_ready"),
                     Files::Failed(e) => e,
                     Files::Downloading(p) => format!(

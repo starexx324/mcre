@@ -169,8 +169,8 @@ public class StarlingActivity extends NativeActivity {
                 : context.checkSelfPermission(Manifest.permission.WRITE_EXTERNAL_STORAGE)
                         == PackageManager.PERMISSION_GRANTED;
         String id = context.getPackageName();
-        String name = id.endsWith(".dev") ? "StarlingDev"
-                : id.endsWith(".preview") ? "StarlingPreview" : "Starling";
+        String name = id.endsWith(".dev") ? "starexx.minecraft.dev"
+                : id.endsWith(".preview") ? "starexx.minecraft.preview" : "starexx.minecraft";
         return allowed
                 ? new File(Environment.getExternalStorageDirectory(), name).getPath()
                 : null;
@@ -184,7 +184,7 @@ public class StarlingActivity extends NativeActivity {
 
     /** Only the explicitly exported diagnostic ZIP is shared; no app data directory grant. */
     public void shareDiagnostic(final String name) {
-        if (!name.matches("starling-diagnostics-[0-9]+\\.zip")) return;
+        if (!name.matches("diagnostics-[0-9]+\\.zip")) return;
         runOnUiThread(new Runnable() {
             @Override public void run() {
                 Uri uri = Uri.parse("content://" + getPackageName() + ".updates/diagnostics/" + name);
@@ -945,6 +945,10 @@ public class StarlingActivity extends NativeActivity {
      */
     public void keepWorking(String reason, String line, boolean on) {
         WorkService.hold(this, reason, line, on);
+    }
+
+    public void notifyAlert(int id, String title, String line) {
+        WorkService.notifyAlert(this, id, title, line);
     }
 
     /** The system's browser on an https:// page (the Microsoft sign-in); false where none can. */

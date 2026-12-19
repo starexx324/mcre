@@ -25,32 +25,20 @@ import java.util.List;
  * names stay as they are.
  */
 final class GameFolder {
-    static final String ROOT = "starling";
+    static final String ROOT = "starexx.minecraft";
 
     /** android.rs PLAYER_FILES, which the test compares with this. */
     private static final List<String> PLAYER_FILES = Arrays.asList(
-            "saves",
-            "backups",
-            "resourcepacks",
-            "datapacks",
-            "shaderpacks",
-            "horizon-mods",
-            "screenshots",
-            "servers.dat",
-            "horizon-mods.txt",
-            "horizon-graphics.txt",
-            "horizon-extras.txt",
-            "horizon-controller.txt",
-            "horizon-player.txt",
-            "horizon.txt",
-            "touch-layout.json",
-            "options.txt");
+            "minecraft",
+            "config",
+            "cache",
+            "other");
 
     /** Shown in the app's own files but never moved: what players need for a bug report. */
-    private static final List<String> LOGS = Arrays.asList("logs", "crash-reports");
+    private static final List<String> LOGS = Arrays.asList("diagnostic", "logs", "crash-reports");
 
     /** Made when the app's own files are listed: nothing can be added at their top. */
-    private static final String[] FOLDERS = {"saves", "resourcepacks", "shaderpacks", "horizon-mods"};
+    private static final String[] FOLDERS = {"minecraft", "config", "cache", "other"};
 
     /** How many taken names a new document tries before it gives up. */
     private static final int NAME_TRIES = 1000;
@@ -74,11 +62,15 @@ final class GameFolder {
      * the app's own files. This never makes the shared folder: the game renames an older Horizon
      * folder to it only when it is missing.
      */
+    private static boolean hasSettings(File dir) {
+        return new File(dir, "config/settings.json").exists()
+                || new File(dir, "options.txt").exists();
+    }
+
     static GameFolder choose(File own, String shared) {
         if (shared != null) {
             File folder = new File(shared);
-            boolean moved = new File(folder, "options.txt").exists()
-                    || !new File(own, "options.txt").exists();
+            boolean moved = hasSettings(folder) || !hasSettings(own);
             if (folder.isDirectory() && moved) {
                 return new GameFolder(folder, false);
             }

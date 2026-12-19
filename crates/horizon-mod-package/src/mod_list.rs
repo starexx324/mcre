@@ -12,13 +12,12 @@ use std::{
 pub const FILE: &str = "horizon-mods.txt";
 /// The `horizon-mods.txt` key of [`ModList::wasm_memory_cap_mib`].
 const WASM_MEMORY_CAP: &str = "wasm.memory_cap_mib";
-/// The folder holding `.hmod` files, beside `options.txt`.
-pub const DIR: &str = "horizon-mods";
-/// Where the launcher installs native mods (`<id>.hmod`), beside [`DIR`]. They run only in a
-/// game the launcher built with them.
-pub const NATIVE_DIR: &str = "horizon-native-mods";
+/// The folder holding `.hmod` files inside `starexx.minecraft/`.
+pub const DIR: &str = "minecraft/mods";
+/// Native mod packages beside compiled artifacts.
+pub const NATIVE_DIR: &str = "other/native-mods";
 
-/// Whether a compiled native build (Starling's Compile) is the one for the native mods on now.
+/// Whether a compiled native build is the one for the native mods on now.
 /// A build that says the SHA-256 of the request it was compiled from (`sent`) is current only for
 /// that same request (`request`), so a mod replaced under the same id (a new voice chat of the
 /// same id, with buttons the old one lacked) makes it out of date and Compile is offered again.
@@ -39,7 +38,7 @@ pub fn native_build_current(
 pub const NOT_BUILT: &str = "Installed, not built into this game: build the game with it in the launcher (Settings > Native mods), then play the instance that build is in.";
 #[cfg(target_os = "android")]
 pub const NOT_BUILT: &str =
-    "Installed, not in this game yet: Compile builds the game with it on Starling's build server.";
+    "Installed, not in this game yet: Compile builds the game with it on the build server.";
 /// [`NOT_BUILT`] in the player's language, as the Mods page's tooltip says it.
 #[cfg(not(target_os = "android"))]
 pub const NOT_BUILT_TIP: &str = "horizon.mods.not_built_tip";

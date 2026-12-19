@@ -1089,7 +1089,7 @@ impl Launcher {
         self.list_targets.clear();
         self.list_view = None;
 
-        // Fullscreen MCPE + GoyControl Editor with Draggable Floating Menu Pod
+        // Fullscreen MCPE + Classic Editor with Draggable Floating Menu Pod
         if let Some(tc) = &mut self.control_editor {
             let game_home = self.catalog.config.game_home(&self.home);
             let prev_cwd = std::env::current_dir().ok();
@@ -1440,9 +1440,7 @@ impl Launcher {
         let game_home = self.catalog.config.game_home(&self.home);
         let _opts =
             crate::ha_launcher::client::settings::Settings::load(&game_home.join("options.txt"));
-        let touch_cfg = crate::ha_launcher::client::touch::Settings::load_from(
-            &game_home.join("horizon-touch.json"),
-        );
+        let touch_cfg = crate::ha_launcher::client::touch::Settings::load_home(&game_home);
 
         match cat {
             SettingsCategory::Launcher => {
@@ -2508,9 +2506,7 @@ impl Launcher {
             // Controls & Control Editor actions
             Some(Action::SelectControlMode(style)) => {
                 let game_home = self.catalog.config.game_home(&self.home);
-                let mut touch = crate::ha_launcher::client::touch::Settings::load_from(
-                    &game_home.join("horizon-touch.json"),
-                );
+                let mut touch = crate::ha_launcher::client::touch::Settings::load_home(&game_home);
                 touch.switch_control_system(&game_home, style);
                 self.catalog.status = format!(
                     "Control Mode set to {} (Active preset: '{}').",
@@ -2521,9 +2517,7 @@ impl Launcher {
             Some(Action::OpenControlEditor) => {
                 let game_home = self.catalog.config.game_home(&self.home);
                 let mut tc = crate::ha_launcher::client::touch::TouchControls::default();
-                tc.settings = crate::ha_launcher::client::touch::Settings::load_from(
-                    &game_home.join("horizon-touch.json"),
-                );
+                tc.settings = crate::ha_launcher::client::touch::Settings::load_home(&game_home);
                 tc.open_editor();
                 self.control_editor = Some(tc);
             }
@@ -2533,7 +2527,11 @@ impl Launcher {
                     if !tc.settings.is_default_preset() {
                         let _ = tc.settings.save_replace_preset(&game_home);
                     } else {
-                        let _ = tc.settings.save_to(&game_home.join("horizon-touch.json"));
+                        let _ = tc.settings.save_to(
+                            &crate::ha_launcher::client::touch::Settings::touch_config_file(
+                                &game_home,
+                            ),
+                        );
                     }
                     self.catalog.status = format!(
                         "Saved {} preset '{}'.",
@@ -2544,9 +2542,7 @@ impl Launcher {
             }
             Some(Action::SaveControlProfileAsNew) => {
                 let game_home = self.catalog.config.game_home(&self.home);
-                let touch = crate::ha_launcher::client::touch::Settings::load_from(
-                    &game_home.join("horizon-touch.json"),
-                );
+                let touch = crate::ha_launcher::client::touch::Settings::load_home(&game_home);
                 self.catalog.config.preset_edit_mode = "copy".into();
                 self.catalog.config.custom_profile_name = format!("{} Copy", touch.preset_name);
                 self.catalog.config.custom_profile_desc = touch.preset_description.clone();
@@ -2559,9 +2555,7 @@ impl Launcher {
             }
             Some(Action::ExportControlProfile) => {
                 let game_home = self.catalog.config.game_home(&self.home);
-                let touch = crate::ha_launcher::client::touch::Settings::load_from(
-                    &game_home.join("horizon-touch.json"),
-                );
+                let touch = crate::ha_launcher::client::touch::Settings::load_home(&game_home);
                 match touch.export_profile(&self.home, &game_home, &touch.preset_id) {
                     Ok(path) => {
                         let file_name = path
@@ -2571,7 +2565,7 @@ impl Launcher {
                             .into_owned();
                         let _ = crate::ha_launcher::platform::open_documents("reports");
                         self.catalog.status = format!(
-                            "Exported '{}' to Reports & controls/{}/{}.json.",
+                            "Exported '{}' to Reports & {}/{}.json.",
                             file_name,
                             touch.control_style.storage_subdir(),
                             touch.preset_id
@@ -2582,19 +2576,18 @@ impl Launcher {
             }
             Some(Action::ImportControlProfile) => {
                 let game_home = self.catalog.config.game_home(&self.home);
-                let touch = crate::ha_launcher::client::touch::Settings::load_from(
-                    &game_home.join("horizon-touch.json"),
-                );
+                let touch = crate::ha_launcher::client::touch::Settings::load_home(&game_home);
                 let _ = std::fs::create_dir_all(
-                    game_home
-                        .join("controls")
-                        .join(touch.control_style.storage_subdir()),
+                    crate::ha_launcher::client::touch::Settings::system_dir(
+                        &game_home,
+                        touch.control_style,
+                    ),
                 );
                 let _ = crate::ha_launcher::platform::open_documents(
                     crate::ha_launcher::document_store::ROOT,
                 );
                 self.catalog.status = format!(
-                    "Place any .json preset file in controls/{}/ and select it under {} Preset Selector.",
+                    "Place any .json preset file in {}/ and select it under {} Preset Selector.",
                     touch.control_style.storage_subdir(),
                     touch.control_style.label()
                 );
@@ -3609,14 +3602,14 @@ impl Launcher {
     ) {
         let game_home = self.catalog.config.game_home(&self.home);
         let _ = std::fs::create_dir_all(&game_home);
-        let mut t = crate::ha_launcher::client::touch::Settings::load_from(
-            &game_home.join("horizon-touch.json"),
-        );
+        let mut t = crate::ha_launcher::client::touch::Settings::load_home(&game_home);
         f(&mut t);
         if !t.is_default_preset() {
             let _ = t.save_replace_preset(&game_home);
         } else {
-            let _ = t.save_to(&game_home.join("horizon-touch.json"));
+            let _ = t.save_to(
+                &crate::ha_launcher::client::touch::Settings::touch_config_file(&game_home),
+            );
         }
     }
 
@@ -3687,7 +3680,7 @@ impl Launcher {
         }
         self.cursor = (t.location.x, t.location.y);
 
-        // Route all touches in the MCPE + GoyControl Editor through touch_hud_editor
+        // Route all touches in the MCPE + Classic Editor through touch_hud_editor
         // and persist changes directly to the active profile's game_home.
         if self.control_editor.is_some() {
             let (rw, rh) = self.renderer.as_ref().map_or((1920, 1080), |r| {
@@ -3724,11 +3717,13 @@ impl Launcher {
                     crate::ha_launcher::platform::show(&text);
                 }
                 if ended || closed {
-                    let _ = tc.settings.save_to(&game_home.join("horizon-touch.json"));
+                    let _ = tc.settings.save_to(
+                        &crate::ha_launcher::client::touch::Settings::touch_config_file(&game_home),
+                    );
                 }
                 if closed || tc.editor.is_none() {
                     self.catalog.status = format!(
-                        "Saved {} preset '{}' (controls/{}/{}.json).",
+                        "Saved {} preset '{}' ({}/{}.json).",
                         tc.settings.control_style.label(),
                         tc.settings.preset_name,
                         tc.settings.control_style.storage_subdir(),

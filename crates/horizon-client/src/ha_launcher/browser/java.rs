@@ -14,9 +14,9 @@ use std::path::{Path, PathBuf};
 
 /// Where the checks are kept, under the game folder. Its name changes when the check finds
 /// more, so older answers are checked again.
-const CHECKS: &str = "mod-browser/checks-1";
-/// The game's mod folder and on-list, beside `options.txt` (`crate::ha_launcher::client::mod_list`).
-pub const MODS_DIR: &str = "horizon-mods";
+const CHECKS: &str = "cache/browser/checks-1";
+/// The game's mod folder.
+pub const MODS_DIR: &str = "minecraft/mods";
 const MODS_LIST: &str = "horizon-mods.txt";
 /// How deep required mods are followed.
 const MAX_DEPTH: usize = 3;

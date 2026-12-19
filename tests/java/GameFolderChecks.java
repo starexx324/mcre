@@ -61,17 +61,17 @@ public final class GameFolderChecks {
         write(new File(root, "game-wardrobe/cloud/cached.png"), "cache");
         write(new File(root, "game-wardrobe/wardrobe.json"), "index");
         GameFolder folder = new GameFolder(root, true);
-        check("starling/game-wardrobe/images/local.png".equals(folder.idOf(image)),
+        check("starexx.minecraft/game-wardrobe/images/local.png".equals(folder.idOf(image)),
                 "the wardrobe images have document IDs");
-        check(folder.children("starling/game-wardrobe").equals(
-                Arrays.asList("starling/game-wardrobe/images")), "only local images are exposed");
-        check(folder.idOf(new File(root, "skins")) != null, "the separate skins folder can open");
+        check(folder.children("starexx.minecraft/game-wardrobe").equals(
+                Arrays.asList("starexx.minecraft/game-wardrobe/images")), "only local images are exposed");
+        check(folder.idOf(new File(root, "minecraft")) != null, "the minecraft folder can open");
     }
 
     /** Follows android.rs game_folder, and never makes the shared folder itself. */
     private static void choosing(File work) throws IOException {
         File own = new File(work, "files");
-        File shared = new File(work, "Starling");
+        File shared = new File(work, "starexx.minecraft");
         own.mkdirs();
         check(!GameFolder.choose(own, null).takesNew(GameFolder.ROOT), "not allowed: own files");
         check(!GameFolder.choose(own, shared.getPath()).takesNew(GameFolder.ROOT),
@@ -80,10 +80,10 @@ public final class GameFolderChecks {
         shared.mkdirs();
         check(GameFolder.choose(own, shared.getPath()).takesNew(GameFolder.ROOT),
                 "nothing to move: the shared folder");
-        write(new File(own, "options.txt"), "");
+        write(new File(own, "config/settings.json"), "{}");
         check(!GameFolder.choose(own, shared.getPath()).takesNew(GameFolder.ROOT),
                 "files not moved yet: own files");
-        write(new File(shared, "options.txt"), "");
+        write(new File(shared, "config/settings.json"), "{}");
         check(GameFolder.choose(own, shared.getPath()).takesNew(GameFolder.ROOT),
                 "files moved: the shared folder");
     }
@@ -91,15 +91,19 @@ public final class GameFolderChecks {
     /** Ids that leave the folder or are not canonical, for either kind of folder. */
     private static void ids(File work) throws IOException {
         File root = new File(work, "root");
-        write(new File(root, "saves/World/level.dat"), "world");
+        write(new File(root, "minecraft/worlds/World/level.dat"), "world");
         write(new File(work, "secret"), "secret");
         for (boolean ownFiles : new boolean[] {false, true}) {
             final GameFolder folder = new GameFolder(root, ownFiles);
             for (final String id : new String[] {
-                "", "/", "x", "..", "starlingx", "starling/", "starling//saves", "starling/.",
-                "starling/..", "starling/../secret", "starling/./saves", "starling/saves/",
-                "starling/saves/..", "starling/saves/../../secret", "starling/saves/World/../..",
-                "starling/saves\\..\\..\\secret", "starling/sa\0ves", "/starling/saves",
+                "", "/", "x", "..", "starexx.minecraftx", "starexx.minecraft/",
+                "starexx.minecraft//minecraft", "starexx.minecraft/.",
+                "starexx.minecraft/..", "starexx.minecraft/../secret",
+                "starexx.minecraft/./minecraft", "starexx.minecraft/minecraft/",
+                "starexx.minecraft/minecraft/..", "starexx.minecraft/minecraft/../../secret",
+                "starexx.minecraft/minecraft/worlds/World/../../..",
+                "starexx.minecraft/minecraft\\..\\..\\secret",
+                "starexx.minecraft/mine\0craft", "/starexx.minecraft/minecraft",
             }) {
                 refused("the id \"" + id + "\" is out", new Action() {
                     @Override
@@ -108,42 +112,53 @@ public final class GameFolderChecks {
                     }
                 });
             }
-            check(folder.file("starling/saves/World/level.dat").isFile(), "a world's file is in");
-            check(folder.isChild("starling", "starling/saves/World"), "a child");
-            check(folder.isChild("starling/saves", "starling/saves/World"), "a child");
-            check(!folder.isChild("starling/saves", "starling/savesX/World"), "another folder");
-            check(!folder.isChild("starling/saves", "starling/saves"), "not its own child");
-            check(!folder.isChild("starling/saves", "starling/saves/../resourcepacks"), "out");
+            check(folder.file("starexx.minecraft/minecraft/worlds/World/level.dat").isFile(),
+                    "a world's file is in");
+            check(folder.isChild("starexx.minecraft", "starexx.minecraft/minecraft/worlds/World"),
+                    "a child");
+            check(folder.isChild("starexx.minecraft/minecraft",
+                    "starexx.minecraft/minecraft/worlds/World"), "a child");
+            check(!folder.isChild("starexx.minecraft/minecraft",
+                    "starexx.minecraft/minecraftX/worlds"), "another folder");
+            check(!folder.isChild("starexx.minecraft/minecraft", "starexx.minecraft/minecraft"),
+                    "not its own child");
+            check(!folder.isChild("starexx.minecraft/minecraft",
+                    "starexx.minecraft/minecraft/../config"), "out");
             check(!folder.isChild("../x", "../x/y"), "out");
-            check(folder.path(null, "starling/saves/World").equals(
-                    Arrays.asList("starling", "starling/saves", "starling/saves/World")), "the path");
-            check(folder.path("starling/saves", "starling/saves/World").equals(
-                    Arrays.asList("starling/saves", "starling/saves/World")), "a path from a tree");
-            check(folder.path(null, "starling").equals(Arrays.asList("starling")), "the root's");
+            check(folder.path(null, "starexx.minecraft/minecraft/worlds").equals(
+                    Arrays.asList("starexx.minecraft", "starexx.minecraft/minecraft",
+                            "starexx.minecraft/minecraft/worlds")), "the path");
+            check(folder.path("starexx.minecraft/minecraft",
+                    "starexx.minecraft/minecraft/worlds").equals(
+                    Arrays.asList("starexx.minecraft/minecraft",
+                            "starexx.minecraft/minecraft/worlds")), "a path from a tree");
+            check(folder.path(null, "starexx.minecraft").equals(
+                    Arrays.asList("starexx.minecraft")), "the root's");
             refused("no path from elsewhere", new Action() {
                 @Override
                 public void run() throws IOException {
-                    folder.path("starling/resourcepacks", "starling/saves/World");
+                    folder.path("starexx.minecraft/config", "starexx.minecraft/minecraft/worlds");
                 }
             });
         }
     }
 
-    /** The game's own paths as the documents the Files app opens on (StarlingActivity.openFolder). */
+    /** The game's own paths as the documents the Files app opens on. */
     private static void opening(File work) throws IOException {
         File root = new File(work, "root");
-        write(new File(root, "resourcepacks/pack.zip"), "pack");
+        write(new File(root, "minecraft/resourcepacks/pack.zip"), "pack");
         write(new File(root, "accounts/account.json"), "token");
         write(new File(work, "rootx/other"), "other");
         for (boolean ownFiles : new boolean[] {false, true}) {
             GameFolder folder = new GameFolder(root, ownFiles);
             check(GameFolder.ROOT.equals(folder.idOf(root)), "the folder itself");
-            check("starling/resourcepacks".equals(folder.idOf(new File(root, "resourcepacks"))),
-                    "a folder in it");
-            check("starling/resourcepacks".equals(
-                    folder.idOf(new File(root, "saves/../resourcepacks"))), "a path with ..");
-            check("starling/shaderpacks".equals(folder.idOf(new File(root, "shaderpacks"))),
-                    "one not made yet");
+            check("starexx.minecraft/minecraft/resourcepacks".equals(
+                    folder.idOf(new File(root, "minecraft/resourcepacks"))), "a folder in it");
+            check("starexx.minecraft/minecraft/resourcepacks".equals(
+                    folder.idOf(new File(root, "minecraft/worlds/../resourcepacks"))),
+                    "a path with ..");
+            check("starexx.minecraft/minecraft/shaderpacks".equals(
+                    folder.idOf(new File(root, "minecraft/shaderpacks"))), "one not made yet");
             check(folder.idOf(work) == null, "the folder above");
             check(folder.idOf(new File(work, "rootx")) == null, "a name that starts the same");
             check(folder.idOf(new File(root, "../rootx/other")) == null, "out by ..");
@@ -152,8 +167,6 @@ public final class GameFolderChecks {
                 "shared storage is all the player's");
         check(new GameFolder(root, true).idOf(new File(root, "accounts")) == null,
                 "the app's own sign-ins are not shown");
-        check(new GameFolder(root, true).idOf(new File(root, "horizon-native-mods")) == null,
-                "nor its native mods' folder: the game offers the Starling folder for it");
     }
 
     /** The app's own files: their sign-ins and builds out of reach, the top's names fixed. */
@@ -162,11 +175,12 @@ public final class GameFolderChecks {
         write(new File(root, "accounts/account.json"), "token");
         write(new File(root, "native/game.so"), "code");
         write(new File(root, "horizon-control.json"), "secret");
-        write(new File(root, "options.txt"), "options");
-        write(new File(root, "saves/World/level.dat"), "world");
+        write(new File(root, "config/settings.json"), "{}");
+        write(new File(root, "minecraft/worlds/World/level.dat"), "world");
         for (final String id : new String[] {
-            "starling/accounts", "starling/accounts/account.json", "starling/native/game.so",
-            "starling/horizon-control.json", "starling/moved-to-shared", "starling/.horizon-cache",
+            "starexx.minecraft/accounts", "starexx.minecraft/accounts/account.json",
+            "starexx.minecraft/native/game.so", "starexx.minecraft/horizon-control.json",
+            "starexx.minecraft/moved-to-shared", "starexx.minecraft/.horizon-cache",
         }) {
             refused(id + " is private", new Action() {
                 @Override
@@ -175,25 +189,30 @@ public final class GameFolderChecks {
                 }
             });
         }
-        List<String> top = folder.children("starling");
-        check(top.contains("starling/options.txt") && top.contains("starling/saves"), "listed");
-        for (String made : new String[] {"resourcepacks", "shaderpacks", "horizon-mods"}) {
-            check(top.contains("starling/" + made), made + " is made to copy into");
+        List<String> top = folder.children("starexx.minecraft");
+        check(top.contains("starexx.minecraft/config")
+                && top.contains("starexx.minecraft/minecraft"), "listed");
+        for (String made : new String[] {"minecraft", "config", "cache", "other"}) {
+            check(top.contains("starexx.minecraft/" + made), made + " is made to copy into");
         }
-        check(!top.contains("starling/accounts") && !top.contains("starling/native")
-                && !top.contains("starling/horizon-control.json"), "the private ones are not listed");
-        check(!new File(root, "logs").exists() && !new File(root, "crash-reports").exists(),
+        check(!top.contains("starexx.minecraft/accounts") && !top.contains("starexx.minecraft/native")
+                && !top.contains("starexx.minecraft/horizon-control.json"),
+                "the private ones are not listed");
+        check(!new File(root, "diagnostic").exists(),
                 "the game makes its own logs folders");
-        write(new File(root, "logs/latest.log"), "log");
-        write(new File(root, "crash-reports/crash-1.txt"), "crash");
-        top = folder.children("starling");
-        check(top.contains("starling/logs") && top.contains("starling/crash-reports"), "logs listed");
-        check(!top.contains("starling/accounts") && !top.contains("starling/native"),
+        write(new File(root, "diagnostic/logs/latest.log"), "log");
+        write(new File(root, "diagnostic/reports/crash-1.txt"), "crash");
+        top = folder.children("starexx.minecraft");
+        check(top.contains("starexx.minecraft/diagnostic"), "logs listed");
+        check(!top.contains("starexx.minecraft/accounts") && !top.contains("starexx.minecraft/native"),
                 "still no accounts or native builds");
-        check(folder.children("starling/logs").contains("starling/logs/latest.log"), "a log listed");
-        check(read(folder.file("starling/logs/latest.log")).equals("log"), "a log read");
-        check(read(folder.file("starling/crash-reports/crash-1.txt")).equals("crash"), "a crash read");
-        for (final String id : new String[] {"starling/logs", "starling/crash-reports"}) {
+        check(folder.children("starexx.minecraft/diagnostic/logs")
+                .contains("starexx.minecraft/diagnostic/logs/latest.log"), "a log listed");
+        check(read(folder.file("starexx.minecraft/diagnostic/logs/latest.log")).equals("log"),
+                "a log read");
+        check(read(folder.file("starexx.minecraft/diagnostic/reports/crash-1.txt")).equals("crash"),
+                "a crash read");
+        for (final String id : new String[] {"starexx.minecraft/diagnostic"}) {
             check(folder.fixed(id), id + " is fixed");
             refused(id + " keeps its name", new Action() {
                 @Override
@@ -208,50 +227,52 @@ public final class GameFolderChecks {
                 }
             });
         }
-        check(new File(root, "logs/latest.log").isFile()
-                && new File(root, "crash-reports/crash-1.txt").isFile(), "not deleted");
+        check(new File(root, "diagnostic/logs/latest.log").isFile()
+                && new File(root, "diagnostic/reports/crash-1.txt").isFile(), "not deleted");
         refused("no way from the logs to the accounts", new Action() {
             @Override
             public void run() throws IOException {
-                folder.file("starling/logs/../accounts/account.json");
+                folder.file("starexx.minecraft/diagnostic/logs/../../accounts/account.json");
             }
         });
-        check(!folder.takesNew("starling") && folder.takesNew("starling/saves"), "the top is closed");
+        check(!folder.takesNew("starexx.minecraft")
+                && folder.takesNew("starexx.minecraft/minecraft"), "the top is closed");
         refused("nothing new at the top", new Action() {
             @Override
             public void run() throws IOException {
-                folder.create("starling", "accounts", true);
+                folder.create("starexx.minecraft", "accounts", true);
             }
         });
-        check(folder.fixed("starling/saves") && folder.fixed("starling/options.txt"), "fixed");
-        check(!folder.fixed("starling/saves/World"), "a world is the player's");
+        check(folder.fixed("starexx.minecraft/minecraft")
+                && folder.fixed("starexx.minecraft/config"), "fixed");
+        check(!folder.fixed("starexx.minecraft/minecraft/worlds/World"), "a world is the player's");
         refused("the top keeps its names", new Action() {
             @Override
             public void run() throws IOException {
-                folder.rename("starling/saves", "accounts");
+                folder.rename("starexx.minecraft/minecraft", "accounts");
             }
         });
         refused("the top stays", new Action() {
             @Override
             public void run() throws IOException {
-                folder.delete("starling/saves");
+                folder.delete("starexx.minecraft/minecraft");
             }
         });
         refused("no way out by a new name", new Action() {
             @Override
             public void run() throws IOException {
-                folder.rename("starling/saves/World", "../../accounts");
+                folder.rename("starexx.minecraft/minecraft/worlds/World", "../../../accounts");
             }
         });
         refused("no way out by a new document", new Action() {
             @Override
             public void run() throws IOException {
-                folder.create("starling/saves", "../../accounts/new", false);
+                folder.create("starexx.minecraft/minecraft/worlds", "../../../accounts/new", false);
             }
         });
-        String copy = folder.create("starling/saves", "Copied", true);
-        check(new File(root, "saves/Copied").isDirectory() && copy.equals("starling/saves/Copied"),
-                "a world copied in");
+        String copy = folder.create("starexx.minecraft/minecraft/worlds", "Copied", true);
+        check(new File(root, "minecraft/worlds/Copied").isDirectory()
+                && copy.equals("starexx.minecraft/minecraft/worlds/Copied"), "a world copied in");
         check(read(new File(root, "accounts/account.json")).equals("token"), "accounts untouched");
     }
 
@@ -259,76 +280,82 @@ public final class GameFolderChecks {
     private static void sharedFolder(File root) throws IOException {
         final GameFolder folder = new GameFolder(root, false);
         root.mkdirs();
-        check(folder.takesNew("starling") && folder.fixed("starling"), "the root stays, takes new");
-        check(!folder.fixed("starling/saves"), "the rest is the player's");
-        check(folder.create("starling", "pack.zip", false).equals("starling/pack.zip"), "new file");
+        check(folder.takesNew("starexx.minecraft") && folder.fixed("starexx.minecraft"),
+                "the root stays, takes new");
+        check(!folder.fixed("starexx.minecraft/minecraft"), "the rest is the player's");
+        check(folder.create("starexx.minecraft", "pack.zip", false)
+                .equals("starexx.minecraft/pack.zip"), "new file");
         write(new File(root, "pack.zip"), "first");
-        check(folder.create("starling", "pack.zip", false).equals("starling/pack (1).zip"),
-                "a taken name gets another");
-        check(folder.create("starling", "pack.zip", false).equals("starling/pack (2).zip"),
-                "and another");
+        check(folder.create("starexx.minecraft", "pack.zip", false)
+                .equals("starexx.minecraft/pack (1).zip"), "a taken name gets another");
+        check(folder.create("starexx.minecraft", "pack.zip", false)
+                .equals("starexx.minecraft/pack (2).zip"), "and another");
         check(read(new File(root, "pack.zip")).equals("first"), "not written over");
-        check(folder.create("starling", "saves", true).equals("starling/saves"), "new folder");
-        check(folder.create("starling", "saves", true).equals("starling/saves (1)"), "taken too");
-        check(folder.create("starling", ".nomedia", false).equals("starling/.nomedia"), "a dot file");
-        check(folder.create("starling", ".nomedia", false).equals("starling/.nomedia (1)"),
-                "a dot is no extension");
+        check(folder.create("starexx.minecraft", "minecraft", true)
+                .equals("starexx.minecraft/minecraft"), "new folder");
+        check(folder.create("starexx.minecraft", "minecraft", true)
+                .equals("starexx.minecraft/minecraft (1)"), "taken too");
+        check(folder.create("starexx.minecraft", ".nomedia", false)
+                .equals("starexx.minecraft/.nomedia"), "a dot file");
+        check(folder.create("starexx.minecraft", ".nomedia", false)
+                .equals("starexx.minecraft/.nomedia (1)"), "a dot is no extension");
         for (final String name : new String[] {"", ".", "..", "a/b", "../x", "a\\b", "a\0b"}) {
             refused("the name \"" + name + "\" is out", new Action() {
                 @Override
                 public void run() throws IOException {
-                    folder.create("starling", name, false);
+                    folder.create("starexx.minecraft", name, false);
                 }
             });
             refused("the name \"" + name + "\" is out", new Action() {
                 @Override
                 public void run() throws IOException {
-                    folder.rename("starling/pack.zip", name);
+                    folder.rename("starexx.minecraft/pack.zip", name);
                 }
             });
         }
         refused("not into a file", new Action() {
             @Override
             public void run() throws IOException {
-                folder.create("starling/pack.zip", "x", false);
+                folder.create("starexx.minecraft/pack.zip", "x", false);
             }
         });
         refused("a rename does not write over", new Action() {
             @Override
             public void run() throws IOException {
-                folder.rename("starling/pack (1).zip", "pack.zip");
+                folder.rename("starexx.minecraft/pack (1).zip", "pack.zip");
             }
         });
         check(read(new File(root, "pack.zip")).equals("first"), "still the first");
-        check(folder.rename("starling/pack (1).zip", "other.zip").equals("starling/other.zip"),
-                "renamed");
+        check(folder.rename("starexx.minecraft/pack (1).zip", "other.zip")
+                .equals("starexx.minecraft/other.zip"), "renamed");
         check(new File(root, "other.zip").isFile() && !new File(root, "pack (1).zip").exists(),
                 "renamed on disk");
-        write(new File(root, "saves/World/region/r.0.0.mca"), "chunks");
-        check(folder.rename("starling/saves/World", "Renamed").equals("starling/saves/Renamed"),
-                "a folder renamed");
-        check(new File(root, "saves/Renamed/region/r.0.0.mca").isFile(), "with what it holds");
-        folder.delete("starling/other.zip");
+        write(new File(root, "minecraft/worlds/World/region/r.0.0.mca"), "chunks");
+        check(folder.rename("starexx.minecraft/minecraft/worlds/World", "Renamed")
+                .equals("starexx.minecraft/minecraft/worlds/Renamed"), "a folder renamed");
+        check(new File(root, "minecraft/worlds/Renamed/region/r.0.0.mca").isFile(),
+                "with what it holds");
+        folder.delete("starexx.minecraft/other.zip");
         check(!new File(root, "other.zip").exists(), "a file deleted");
-        folder.delete("starling/saves/Renamed");
-        check(!new File(root, "saves/Renamed").exists(), "a full folder deleted");
-        check(new File(root, "saves").isDirectory(), "not its parent");
+        folder.delete("starexx.minecraft/minecraft/worlds/Renamed");
+        check(!new File(root, "minecraft/worlds/Renamed").exists(), "a full folder deleted");
+        check(new File(root, "minecraft/worlds").isDirectory(), "not its parent");
         refused("the root stays", new Action() {
             @Override
             public void run() throws IOException {
-                folder.delete("starling");
+                folder.delete("starexx.minecraft");
             }
         });
         refused("the root keeps its name", new Action() {
             @Override
             public void run() throws IOException {
-                folder.rename("starling", "other");
+                folder.rename("starexx.minecraft", "other");
             }
         });
         refused("nothing to delete", new Action() {
             @Override
             public void run() throws IOException {
-                folder.delete("starling/none");
+                folder.delete("starexx.minecraft/none");
             }
         });
     }
@@ -338,21 +365,23 @@ public final class GameFolderChecks {
         File root = new File(work, "root");
         File outside = new File(work, "outside");
         write(new File(outside, "secret"), "secret");
-        write(new File(root, "saves/World/level.dat"), "world");
-        Path toFolder = new File(root, "saves/link").toPath();
+        write(new File(root, "minecraft/worlds/World/level.dat"), "world");
+        Path toFolder = new File(root, "minecraft/worlds/link").toPath();
         try {
             Files.createSymbolicLink(toFolder, outside.toPath().toAbsolutePath());
         } catch (IOException | UnsupportedOperationException e) {
             System.out.println("symlinks skipped");
             return;
         }
-        Files.createSymbolicLink(new File(root, "saves/World/file-link").toPath(),
+        Files.createSymbolicLink(new File(root, "minecraft/worlds/World/file-link").toPath(),
                 new File(outside, "secret").toPath().toAbsolutePath());
-        Files.createSymbolicLink(new File(root, "saves/World/folder-link").toPath(),
+        Files.createSymbolicLink(new File(root, "minecraft/worlds/World/folder-link").toPath(),
                 outside.toPath().toAbsolutePath());
         final GameFolder folder = new GameFolder(root, false);
         for (final String id : new String[] {
-            "starling/saves/link", "starling/saves/link/secret", "starling/saves/World/file-link",
+            "starexx.minecraft/minecraft/worlds/link",
+            "starexx.minecraft/minecraft/worlds/link/secret",
+            "starexx.minecraft/minecraft/worlds/World/file-link",
         }) {
             refused(id + " is a link", new Action() {
                 @Override
@@ -361,31 +390,36 @@ public final class GameFolderChecks {
                 }
             });
         }
-        check(!folder.children("starling/saves").contains("starling/saves/link"), "not listed");
-        List<String> world = folder.children("starling/saves/World");
-        check(world.size() == 1 && world.contains("starling/saves/World/level.dat"), "not listed");
-        check(!folder.isChild("starling", "starling/saves/link/secret"), "not a child");
+        check(!folder.children("starexx.minecraft/minecraft/worlds")
+                .contains("starexx.minecraft/minecraft/worlds/link"), "not listed");
+        List<String> world = folder.children("starexx.minecraft/minecraft/worlds/World");
+        check(world.size() == 1
+                && world.contains("starexx.minecraft/minecraft/worlds/World/level.dat"),
+                "not listed");
+        check(!folder.isChild("starexx.minecraft", "starexx.minecraft/minecraft/worlds/link/secret"),
+                "not a child");
         refused("no new document through a link", new Action() {
             @Override
             public void run() throws IOException {
-                folder.create("starling/saves/link", "new", false);
+                folder.create("starexx.minecraft/minecraft/worlds/link", "new", false);
             }
         });
         check(!new File(outside, "new").exists(), "nothing made outside");
         refused("no rename onto a link", new Action() {
             @Override
             public void run() throws IOException {
-                folder.rename("starling/saves/World", "link");
+                folder.rename("starexx.minecraft/minecraft/worlds/World", "link");
             }
         });
         refused("a link is no document to delete", new Action() {
             @Override
             public void run() throws IOException {
-                folder.delete("starling/saves/link");
+                folder.delete("starexx.minecraft/minecraft/worlds/link");
             }
         });
-        folder.delete("starling/saves/World");
-        check(!new File(root, "saves/World").exists(), "the folder with links deleted");
+        folder.delete("starexx.minecraft/minecraft/worlds/World");
+        check(!new File(root, "minecraft/worlds/World").exists(),
+                "the folder with links deleted");
         check(read(new File(outside, "secret")).equals("secret"), "what they point to stays");
         // A folder swapped for a link: its top too.
         File swapped = new File(work, "swapped");
@@ -394,7 +428,7 @@ public final class GameFolderChecks {
         refused("a game folder that is a link", new Action() {
             @Override
             public void run() throws IOException {
-                linked.file("starling");
+                linked.file("starexx.minecraft");
             }
         });
     }

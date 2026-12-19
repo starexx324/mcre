@@ -198,9 +198,7 @@ fn bundles_dir() -> PathBuf {
     home().join("repro")
 }
 fn saves_dir() -> PathBuf {
-    std::env::current_dir()
-        .map(|dir| dir.join("saves"))
-        .unwrap_or_else(|_| PathBuf::from("saves"))
+    horizon_client::logging::worlds_dir(&std::env::current_dir().unwrap_or_default())
 }
 fn stamp() -> String {
     chrono::Local::now().format("%Y-%m-%d_%H-%M-%S").to_string()

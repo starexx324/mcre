@@ -4,20 +4,25 @@
 //! a page list, a search field and a description of the hovered setting with its
 //! cost. Which settings it shows, in what pages, with what description and cost,
 //! and what they do live here.
+pub(crate) use crate::graphics::HdrSetup as Setup;
 use crate::{
     android_display::DisplayOption,
     gfx::EffectiveOutput,
     graphics::{
         EntityCullingMode, FarDetail, FrameGeneration, GpuCullingMode, GraphicsApi, HdrMode,
-        HdrSetup as Setup, LeafCullingMode, Overlay, Pacing, ParallelTickMode, ParticleCullingMode,
-        PresentMode, Preset, Upscaling,
+        LeafCullingMode, Overlay, Pacing, ParallelTickMode, ParticleCullingMode, PresentMode,
+        Preset, Upscaling,
     },
     graphics_style::Cost,
     lang,
-    options_ui::{Event, Page as OptionsPage},
     settings::{Opt, Settings},
-    settings_shell::{self as shell, Group, Output, Row, Screen, Sheet, Value},
+    settings_shell as shell,
     text::Text,
+};
+#[cfg(test)]
+use crate::{
+    options_ui::{Event, Page as OptionsPage},
+    settings_shell::{Group, Output, Row, Screen, Sheet, Value},
 };
 
 /// The language key of the screen's name.
@@ -737,7 +742,7 @@ fn display_setting((option, text): (DisplayOption, &'static str)) -> Setting {
 }
 
 /// What the Calibration group says above Calibrate...
-const CALIBRATE_NOTE: &str = "Picks the fastest drawing for this phone.";
+pub(crate) const CALIBRATE_NOTE: &str = "Picks the fastest drawing for this phone.";
 
 /// The Performance page's Calibration group, on Android: what it does, then Calibrate...
 fn calibration_group() -> (&'static str, Vec<Setting>) {
@@ -789,15 +794,15 @@ const LOD_STEPS: [u32; 24] = [
 ];
 
 /// `out`: the output of the renderer the settings are shown for, with what its display reports.
-fn setup(s: &Settings, out: &EffectiveOutput) -> Setup {
+pub(crate) fn setup(s: &Settings, out: &EffectiveOutput) -> Setup {
     s.horizon.hdr_setup(out.reported)
 }
 /// What the HDR page says while HDR output is held back on this window's graphics driver
 /// (`EffectiveOutput::held`): picking a mode tries again (`H::cycle`).
-const HDR_HELD: &str = "HDR output stopped the game the last time it started with this graphics driver. Choose a mode to try again.";
+pub(crate) const HDR_HELD: &str = "HDR output stopped the game the last time it started with this graphics driver. Choose a mode to try again.";
 
 /// The description beside `item` where it depends on [`setup`]; `text` otherwise.
-fn description(
+pub(crate) fn description(
     item: Item,
     s: &Settings,
     out: &EffectiveOutput,
@@ -886,6 +891,66 @@ fn labelled_percent(caption: &str, percent: u32) -> Text {
 const PEAK_POSITIONS: u32 = crate::graphics::PEAK_STEPS + 1;
 
 impl H {
+    pub fn caption(self) -> &'static str {
+        match self {
+            H::Preset => "Horizon Preset",
+            H::LodDistance => "LOD Distance",
+            H::FarDetail => "Far Detail",
+            H::BlueMapAutoDetect => "Find BlueMap",
+            H::BlueMapRadius => "BlueMap Radius",
+            H::CaveCulling => "Cave Culling",
+            H::GpuCulling => "GPU Culling",
+            H::EntityCulling => "Entity Culling",
+            H::EntityCullingPrecheck => "Entity Culling Precheck",
+            H::ParticleCulling => "Particle Culling",
+            H::LeafCulling => "Leaf Culling",
+            H::OpaqueIce => "Opaque Ice",
+            H::CacheShulkerBoxes => "Shulker Boxes",
+            H::CacheSigns => "Signs",
+            H::CacheDecoratedPots => "Decorated Pots",
+            H::CacheBells => "Bells",
+            H::CacheChests => "Chests",
+            H::CacheBanners => "Banners",
+            H::CacheCopperGolemStatues => "Copper Golem Statues",
+            H::ChunkUpdates => "Chunk Updates",
+            H::UploadBudget => "Upload Budget",
+            H::Workers => "Worker Threads",
+            H::ParallelTick => "Parallel Tick",
+            H::Sky => "Sky",
+            H::Fog => "Fog",
+            H::Weather => "Weather",
+            H::AnimatedTextures => "Animated Textures",
+            H::DitherCutoutMips => "Distant Plant Dither",
+            H::PresentMode => "Present Mode",
+            H::Pacing => "Frame Pacing",
+            H::Overlay => "Performance Overlay",
+            H::ResolutionScale => "Resolution Scale",
+            H::DynamicResolution => "Dynamic Resolution",
+            H::TargetFps => "Target FPS",
+            H::Antialiasing => "Anti-aliasing",
+            H::Upscaling => "Upscaling",
+            H::UpscalingSharpness => "Upscaling Sharpness",
+            H::ScreenshotQuality => "Screenshot Quality",
+            H::FrameGeneration => "Frame Generation",
+            H::Hdr => "HDR",
+            H::HdrBlackLevel => "Black Level",
+            H::HdrCalibrate => "Calibrate",
+            H::HdrPeak => "Peak Brightness",
+            H::HdrPaperWhite => "Paper White",
+            H::HdrUiBrightness => "UI Brightness",
+            H::HdrLighting => "HDR Lighting",
+            H::BatteryMode => "Battery Mode",
+            H::ShadowCache => "Shadow Cache",
+            H::ShaderPacks => "Shader Packs",
+            H::GraphicsApi => "Graphics API",
+            H::TranslucentBatching => "Translucent Batching",
+            H::RayTracing => "Ray Tracing (Experimental)",
+            H::HdrSmoothGradients => "Smooth Gradients",
+            H::PerfCalibrate => "Calibrate",
+            H::PerfCalibrateNote => CALIBRATE_NOTE,
+            H::GpuDrivers => "GPU Drivers",
+        }
+    }
     fn slider(self, s: &Settings) -> Option<f32> {
         let g = &s.horizon;
         match self {
@@ -1237,7 +1302,7 @@ fn max_workers() -> u32 {
 
 impl Item {
     /// False for a setting whose system is not in Horizon yet (`Opt::available`).
-    fn available(self) -> bool {
+    pub(crate) fn available(self) -> bool {
         !matches!(self, Item::Vanilla(o) if !o.available())
     }
     /// Why a control can't be used now: HDR's On requires an offered output, while Auto
@@ -1247,7 +1312,7 @@ impl Item {
     /// Smooth Gradients only where it can draw the 16-bit frame, the same way, and GPU Culling
     /// only where it is offered (`graphics::gpu_culling_offer`), with the reason it isn't. HDR
     /// Lighting has nothing to switch where the running shader pack lights the world itself.
-    fn blocked(self, s: &Settings, out: &EffectiveOutput) -> Option<&'static str> {
+    pub(crate) fn blocked(self, s: &Settings, out: &EffectiveOutput) -> Option<&'static str> {
         if !self.available() {
             return Some("This feature is not yet available in Horizon.");
         }
@@ -1493,20 +1558,48 @@ impl Item {
 }
 
 /// Whether a setting is on the screen now: Upscaling only while TAA is, which does it.
-fn shown(item: Item, s: &Settings) -> bool {
+pub(crate) fn shown(item: Item, s: &Settings) -> bool {
     match item {
         Item::Horizon(H::Upscaling) => s.horizon.taa,
         Item::Extra(crate::extras::Item::Fullbright) => !s.fullbright_held,
         _ => true,
     }
 }
+
+/// Tooltip text for a video/display item in standard `Page::Video`.
+pub(crate) fn item_tooltip(item: Item, s: &Settings, out: &EffectiveOutput) -> Option<String> {
+    if let Some(why) = item.blocked(s, out) {
+        let mut text = lang::get(why);
+        if item == Item::Horizon(H::RayTracing)
+            && let Some(missing) = crate::graphics::ray_tracing_missing()
+        {
+            text += &format!(" Missing: {missing}.");
+        }
+        return Some(text);
+    }
+    let base = rows()
+        .into_iter()
+        .flat_map(|(_, groups)| groups)
+        .flat_map(|(_, settings)| settings)
+        .find(|setting| setting.item == item)
+        .map(|setting| setting.text)?;
+    let chosen = lang::get(description(item, s, out, base));
+    let about = lang::get(base);
+    if chosen != about {
+        Some(format!("{chosen}\n{about}"))
+    } else {
+        Some(about)
+    }
+}
 /// A control's label as its name and its value ("Render Distance" and "12 chunks").
+#[cfg(test)]
 fn parts(item: Item, s: &Settings, out: &EffectiveOutput) -> (String, Option<String>) {
     shell::name_and_value(&item.label(s, out).plain())
 }
 
 /// A setting's row: its control, what it does (and what its chosen value does), what it costs,
 /// and why it can't be used now.
+#[cfg(test)]
 fn row(setting: Setting, s: &Settings, out: &EffectiveOutput) -> Row<Item> {
     let item = setting.item;
     let (name, value) = parts(item, s, out);
@@ -1598,8 +1691,9 @@ fn read(s: &Settings) -> impl std::fmt::Debug + '_ {
     )
 }
 
-/// Horizon's graphics screen on the settings shell (`settings_shell`): its pages and rows from
-/// [`rows`], what pressing them does, and Undo.
+/// `ExtrasScreen`'s shell-only items stay test-only unless needed; wait — keep `GraphicsScreen`
+/// under `#[cfg(test)]` so existing unit tests keep passing while the separate Video App UI is gone.
+#[cfg(test)]
 #[derive(Default)]
 pub struct GraphicsScreen {
     /// The window's size in pixels, which a vanilla row's step can need (the fullscreen
@@ -1610,6 +1704,7 @@ pub struct GraphicsScreen {
     pub(crate) output: EffectiveOutput,
 }
 
+#[cfg(test)]
 impl Screen for GraphicsScreen {
     type Page = Page;
     type Row = Item;

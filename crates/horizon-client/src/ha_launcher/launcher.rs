@@ -87,7 +87,9 @@ impl Launcher {
             )
         {
             let game_home = self.catalog.config.game_home(&self.home);
-            let _ = tc.settings.save_to(&game_home.join("horizon-touch.json"));
+            let _ = tc.settings.save_to(
+                &crate::ha_launcher::client::touch::Settings::touch_config_file(&game_home),
+            );
             if crate::ha_launcher::client::touch_ui::output_dismisses(&output) {
                 crate::ha_launcher::platform::hide();
             }
@@ -150,7 +152,7 @@ impl Launcher {
         crate::ha_launcher::client::ui_theme::motion::set_game_animations_disabled(
             catalog.config.disable_game_animations,
         );
-        // First run: ensure independent MCPE and GoyControl storage directories exist,
+        // First run: ensure independent MCPE and Classic storage directories exist,
         // and initialize MCPE Controls as the default active control system on fresh installs.
         let game_home = catalog.config.game_home(&home);
         crate::ha_launcher::client::touch::Settings::ensure_system_storage(
@@ -159,9 +161,9 @@ impl Launcher {
         );
         crate::ha_launcher::client::touch::Settings::ensure_system_storage(
             &game_home,
-            crate::ha_launcher::client::touch::ControlStyle::GoyControl,
+            crate::ha_launcher::client::touch::ControlStyle::Classic,
         );
-        let touch_file = game_home.join("horizon-touch.json");
+        let touch_file = crate::ha_launcher::client::touch::Settings::touch_config_file(&game_home);
         if !touch_file.exists() {
             let touch = crate::ha_launcher::client::touch::Settings::default_mcpe();
             if let Some(dir) = touch_file.parent() {
@@ -345,7 +347,9 @@ impl Launcher {
         if let Some(tc) = &mut self.control_editor {
             let game_home = self.catalog.config.game_home(&self.home);
             if tc.request_editor_back() {
-                let _ = tc.settings.save_to(&game_home.join("horizon-touch.json"));
+                let _ = tc.settings.save_to(
+                    &crate::ha_launcher::client::touch::Settings::touch_config_file(&game_home),
+                );
                 self.control_editor = None;
             }
             return;

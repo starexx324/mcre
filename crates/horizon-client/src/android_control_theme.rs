@@ -20,11 +20,7 @@ use std::{cell::RefCell, collections::HashMap, path::Path};
 /// (`key:value` lines), so vanilla's options file stays exactly as vanilla
 /// writes it.
 pub fn preference(dir: &Path, key: &str) -> Option<String> {
-    let text = std::fs::read_to_string(dir.join("horizon.txt")).ok()?;
-    text.lines().find_map(|l| {
-        let (k, v) = l.split_once(':')?;
-        (k.trim() == key).then(|| v.trim().to_owned())
-    })
+    crate::ui_theme::preference(dir, key)
 }
 
 /// The dark palette (`horizon_theme::DARK`) in the HUD's colour encoding, plus the
@@ -144,10 +140,10 @@ impl Fonts {
         let f = |b: &'static [u8]| FontRef::try_from_slice(b).expect("bundled font");
         Self {
             faces: [
-                f(horizon_theme::fonts::GEIST_REGULAR),
-                f(horizon_theme::fonts::GEIST_MEDIUM),
-                f(horizon_theme::fonts::GEIST_SEMIBOLD),
-                f(horizon_theme::fonts::GEIST_MONO),
+                f(horizon_theme::fonts::MONOCRAFT_REGULAR),
+                f(horizon_theme::fonts::MONOCRAFT_REGULAR),
+                f(horizon_theme::fonts::MONOCRAFT_SEMIBOLD),
+                f(horizon_theme::fonts::MONOCRAFT_REGULAR),
             ],
         }
     }
@@ -1538,10 +1534,10 @@ impl<'a> Ui<'a> {
         );
     }
 
-    /// Draws a GoyControl shape (0=RoundedRect, 1=Square, 2=Circle/Pill, 3=CutOctagon, 4=Diamond, 5=Hexagon)
+    /// Draws a Classic shape (0=RoundedRect, 1=Square, 2=Circle/Pill, 3=CutOctagon, 4=Diamond, 5=Hexagon)
     /// with customizable shadow, fill, stroke thickness, stroke margin, and stroke roundness.
     #[allow(clippy::too_many_arguments)]
-    pub fn goy_box(
+    pub fn classic_box(
         &mut self,
         x: f32,
         y: f32,
@@ -1573,7 +1569,7 @@ impl<'a> Ui<'a> {
                 (w + stroke_margin * 2.0).min(h + stroke_margin * 2.0) * 0.5,
             ),
         };
-        // Flat 2D GoyControl plate (3D drop shadow disabled for clean 2D look & lower GPU cost)
+        // Flat 2D Classic plate (3D drop shadow disabled for clean 2D look & lower GPU cost)
         let _ = (shadow_size, shadow_color);
         // 2. Main Fill Shape
         match shape {

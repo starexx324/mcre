@@ -16,8 +16,8 @@ use horizon_client::{
 use std::path::PathBuf;
 use std::sync::mpsc::{self, Receiver};
 
-const LOCAL_CAPE: &str = "capes/starling-local";
-const ACCOUNT_CAPE: &str = "capes/starling-account";
+const LOCAL_CAPE: &str = "capes/local";
+const ACCOUNT_CAPE: &str = "capes/account";
 struct AccountCapes {
     rows: Vec<AccountCape>,
     equipped_image: Option<Vec<u8>>,
@@ -515,7 +515,7 @@ impl Game<'_> {
     }
 
     pub(in crate::game) fn wardrobe_root() -> PathBuf {
-        Self::player_dir().join("game-wardrobe")
+        horizon_client::logging::capes_dir(&Self::player_dir())
     }
 
     fn cape_image(choice: &CapeChoice) -> Result<Option<Vec<u8>>, String> {

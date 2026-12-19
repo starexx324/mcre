@@ -60,7 +60,7 @@ pub fn files(dir: &Path, name: &str) -> (PathBuf, PathBuf) {
 }
 
 pub fn dir() -> PathBuf {
-    crate::ha_launcher::backend::data_dir().join("skins")
+    crate::ha_launcher::client::logging::skins_dir(&crate::ha_launcher::backend::data_dir())
 }
 
 pub fn read_file(file: &Path) -> Result<Vec<u8>, String> {

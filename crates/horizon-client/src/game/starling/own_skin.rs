@@ -69,17 +69,19 @@ enum Worn {
 }
 
 impl Game<'_> {
-    /// Where horizon-player.txt is: beside options.txt.
+    /// Root game/player folder (`home_of` config/).
     fn player_dir() -> PathBuf {
-        Self::options_path()
-            .parent()
-            .map(Path::to_path_buf)
-            .unwrap_or_default()
+        horizon_client::logging::home_of(
+            Self::options_path()
+                .parent()
+                .unwrap_or(std::path::Path::new(".")),
+        )
+        .to_path_buf()
     }
 
-    /// `skins/` beside options.txt.
+    /// `minecraft/skins/` in the game folder.
     pub(in crate::game) fn skins_dir() -> PathBuf {
-        Self::options_path().with_file_name(own_skin::DIR)
+        horizon_client::logging::skins_dir(&Self::player_dir())
     }
 
     /// Wear `choice`: its image read now; why not, for a file that is no skin (the default skin

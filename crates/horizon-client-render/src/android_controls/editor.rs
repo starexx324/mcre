@@ -59,7 +59,7 @@ pub struct Editor {
     pub key_picker: bool,
     pub key_page: usize,
     pub raw_keys: bool,
-    /// True when the Main Floating Control Manager Dialog (MCPE vs GoyControl, Save, Default Always) is open.
+    /// True when the Main Floating Control Manager Dialog (MCPE vs Classic, Save, Default Always) is open.
     pub menu_open: bool,
     /// True when the Component Property Inspector Dialog (Style, Hint Text, Stroke, Colors, Shadow, Events, Joystick) is open.
     pub props_open: bool,
@@ -245,7 +245,7 @@ impl TouchControls {
                 let def = Settings::default_for_style(self.settings.control_style);
                 self.settings.layouts[self.settings.mode.index()] =
                     def.layouts[self.settings.mode.index()];
-                if self.settings.control_style == ControlStyle::GoyControl {
+                if self.settings.control_style == ControlStyle::Classic {
                     self.settings.custom_buttons = def.custom_buttons;
                 }
                 if e.selected_custom

@@ -43,6 +43,8 @@ enum Step {
         code: String,
         link: String,
     },
+    /// First-launch confirmation before starting Mojang server downloads (`bytes` total).
+    ConfirmDownload(u64),
     /// The official files on their way: files and bytes so far, and in all.
     CheckingFiles,
     Download(accounts::Progress),
@@ -89,6 +91,10 @@ enum Action {
     NotOffline,
     OpenLink,
     CopyCode,
+    /// Confirm and start downloading game files.
+    ConfirmDownload,
+    /// Cancel before starting the download.
+    CancelDownload,
     /// Pick the resources prepared on a computer (as the loading failure did).
     Pick,
     /// After a failure: the step that failed, again.
@@ -107,6 +113,7 @@ pub(super) struct Setup {
     auto_offline_started: bool,
     last_notif_line: String,
     last_notif_at: Option<std::time::Instant>,
+    last_error_notif: Option<String>,
     /// Play offline tapped: the question shows.
     offline_asked: bool,
     form: Option<Form>,
@@ -169,9 +176,12 @@ impl Setup {
     }
 }
 
-/// Whether the step shows the Mojang loading progress screen instead of an error card.
+/// Whether the step shows the Mojang loading progress screen instead of a confirmation/error card.
 fn waiting(step: &Step) -> bool {
-    !matches!(step, Step::Failed(_) | Step::SignInFailed(_))
+    !matches!(
+        step,
+        Step::ConfirmDownload(_) | Step::Failed(_) | Step::SignInFailed(_)
+    )
 }
 
 fn step(setup: &Setup, failure: &str) -> Step {
@@ -190,7 +200,15 @@ fn step(setup: &Setup, failure: &str) -> Step {
         Stage::Idle => {}
     }
     match accounts::files() {
-        Files::Checking => return Step::CheckingFiles,
+        Files::CheckingQuote | Files::Checking => return Step::CheckingFiles,
+        Files::NeedsConfirm { total_bytes } => {
+            if setup.cancelled {
+                return Step::Failed(
+                    "Download cancelled. Tap Try again to download game files.".into(),
+                );
+            }
+            return Step::ConfirmDownload(total_bytes);
+        }
         Files::Downloading(progress) => return Step::Download(progress),
         Files::Failed(e) => return Step::Failed(e),
         // Ready: the preparing starts by itself (poll_setup).
@@ -307,7 +325,15 @@ fn texts(step: &Step) -> (&'static str, String, Option<String>) {
                 .into(),
             None,
         ),
-        Step::Start => ("Set up Starling", tr("setup.intro"), None),
+        Step::ConfirmDownload(total_bytes) => (
+            "Download Game Files",
+            format!(
+                "Minecraft 26.3 requires downloading {:.1} MB of game files from Mojang servers.",
+                *total_bytes as f64 / 1_000_000.0
+            ),
+            Some("Files are saved inside starexx.minecraft and verified by hash.".into()),
+        ),
+        Step::Start => ("Minecraft Rust", tr("setup.intro"), None),
         Step::Offline => (
             "Are you sure?",
             "You will not be able to play on most servers! We highly recommend signing in with \
@@ -315,8 +341,8 @@ fn texts(step: &Step) -> (&'static str, String, Option<String>) {
                 .into(),
             None,
         ),
-        Step::Talking(message) => ("Set up Starling", message.clone(), None),
-        Step::AccountForm => ("Set up Starling", String::new(), None),
+        Step::Talking(message) => ("Minecraft Rust", message.clone(), None),
+        Step::AccountForm => ("Minecraft Rust", String::new(), None),
         Step::Code { link, .. } => (
             "Sign in with Microsoft",
             format!("On {link}, enter this code:"),
@@ -372,15 +398,15 @@ fn texts(step: &Step) -> (&'static str, String, Option<String>) {
         Step::Unpacking => ("Preparing the game", "Unpacking Java.".into(), None),
         Step::Preparing(line) => (
             "Preparing the game",
-            "This takes a few minutes. Keep Starling open.".into(),
+            "This takes a few minutes. Keep Minecraft Rust open.".into(),
             Some(line.clone()),
         ),
         Step::Done => (
-            "Starting Starling",
+            "Starting Minecraft Rust",
             "The game files are ready.".into(),
             None,
         ),
-        Step::Failed(e) | Step::SignInFailed(e) => ("Something went wrong", e.clone(), None),
+        Step::Failed(e) | Step::SignInFailed(e) => ("Download Error", e.clone(), None),
     }
 }
 
@@ -405,6 +431,10 @@ fn buttons(step: &Step) -> Vec<(String, Action)> {
         Step::Horizon(true) => vec![
             literal("Next", Action::HorizonDone),
             literal("Pick the folder again", Action::Horizon),
+        ],
+        Step::ConfirmDownload(_) => vec![
+            literal("Download", Action::ConfirmDownload),
+            literal("Cancel", Action::CancelDownload),
         ],
         Step::Start => vec![
             (tr("setup.microsoft"), Action::SignIn),
@@ -524,6 +554,15 @@ impl Loading {
             return;
         }
         let current_step = step(&self.setup, "");
+        if let Step::Failed(err) | Step::SignInFailed(err) = &current_step {
+            if !self.setup.cancelled && self.setup.last_error_notif.as_deref() != Some(err.as_str())
+            {
+                self.setup.last_error_notif = Some(err.clone());
+                horizon_client::platform::notify_alert(101, "Download Error", err);
+            }
+        } else {
+            self.setup.last_error_notif = None;
+        }
         let notif_line = self.setup_loading_display(&current_step).0;
         let update_hold = |setup: &mut Setup| {
             let active = waiting(&current_step);
@@ -564,7 +603,7 @@ impl Loading {
             (Files::Missing, State::SignedIn(_) | State::OfflineProfile(_))
                 if !self.setup.cancelled && self.setup.form.is_none() =>
             {
-                accounts::download_files()
+                accounts::probe_download_size()
             }
             _ => {}
         }
@@ -593,10 +632,11 @@ impl Loading {
             return;
         }
         let (title, body, note) = texts(&step);
+        horizon_client::ui_theme::draw_mojang_loading(atlas, batch, "", 0.0, dark);
         let mut ui = Ui::new(atlas, batch, (-1.0, -1.0));
         let (w, h) = (ui.w, ui.h);
         if let Some(form) = &self.setup.form {
-            ui.fill(0., 0., w, h, color::hex(0xF0323E, 255));
+            ui.fill(0., 0., w, h, color::hex(0x000000, 96));
             let mut drawn = [None; 5];
             #[cfg(target_os = "android")]
             let available_h =
@@ -605,13 +645,13 @@ impl Loading {
             let available_h = h;
             form.draw(&mut ui, &mut drawn, available_h);
             let rect = [(w - 160.).max(16.), 8., 144., 32.];
-            ui.rounded(rect[0], rect[1], rect[2], rect[3], 8., color::raised());
+            ui.rounded(rect[0], rect[1], rect[2], rect[3], 8., color::hex(0xFFFFFF, 255));
             ui.text_centered(
                 Face::Semibold,
                 13.,
                 rect[0] + 72.,
                 rect[1] + 8.,
-                color::text(),
+                color::hex(0x000000, 255),
                 &horizon_client::lang::get("starling.diagnostics.title"),
             );
             drawn[4] = Some((rect, Action::Diagnostics));
@@ -619,9 +659,8 @@ impl Loading {
             self.setup.buttons.set(drawn);
             return;
         }
-        ui.fill(0.0, 0.0, w, h, color::hex(0xF0323E, 255));
+        ui.fill(0.0, 0.0, w, h, color::hex(0x000000, 96));
         let actions = buttons(&step);
-        // Wider for three buttons, so "Sign in with Microsoft" fits in a third.
         let three = actions.len() >= 3;
         let card_w = (w - 48.0).min(if three { 660.0 } else { 520.0 });
         let pad = 24.0;
@@ -652,13 +691,17 @@ impl Loading {
         }
         card_h += pad;
         let (x, y) = ((w - card_w) / 2.0, ((h - card_h) / 2.0).max(8.0));
-        let card = color::bg();
-        ui.rounded(x, y, card_w, card_h, 14.0, card);
-        ui.border(x, y, card_w, card_h, 14.0, color::border());
-        ui.text(Face::Semibold, 18.0, x + pad, y + pad, color::text(), title);
+        let white_card = color::hex(0xFFFFFF, 255);
+        let card_border = color::hex(0xD4D4D8, 255);
+        let black_text = color::hex(0x000000, 255);
+        let body_text = color::hex(0x18181B, 255);
+        let muted_text = color::hex(0x52525B, 255);
+        ui.rounded(x, y, card_w, card_h, 14.0, white_card);
+        ui.border(x, y, card_w, card_h, 14.0, card_border);
+        ui.text(Face::Semibold, 18.0, x + pad, y + pad, black_text, title);
         let mut ty = y + pad + 26.0 + 12.0;
         for line in &lines {
-            ui.text(Face::Regular, 14.0, x + pad, ty, color::MUTED, line);
+            ui.text(Face::Regular, 14.0, x + pad, ty, body_text, line);
             ty += 21.0;
         }
         if let Some(code) = &code {
@@ -667,7 +710,7 @@ impl Loading {
                 30.0,
                 x + card_w / 2.0,
                 ty + 8.0,
-                color::text(),
+                black_text,
                 code,
             );
             ty += 52.0;
@@ -675,7 +718,7 @@ impl Loading {
         if let Some(note) = &note {
             ty += 8.0;
             for line in note {
-                ui.text(Face::Regular, 12.0, x + pad, ty, color::MUTED, line);
+                ui.text(Face::Regular, 12.0, x + pad, ty, muted_text, line);
                 ty += 18.0;
             }
         }
@@ -687,7 +730,6 @@ impl Loading {
             let columns = if shown.len() > 3 { 2 } else { shown.len() };
             let bw = (inner - 12.0 * (columns - 1) as f32) / columns as f32;
             for (i, (text, action)) in shown.iter().enumerate() {
-                // The first is the main one, on the right.
                 let bx = x + card_w - pad - bw - (bw + 12.0) * (i % columns) as f32;
                 let rect = [
                     bx,
@@ -697,9 +739,9 @@ impl Loading {
                 ];
                 let primary = i == 0;
                 let (fill, ink) = if primary {
-                    (color::ACCENT, color::ON_ACCENT)
+                    (color::hex(0x111111, 255), color::hex(0xFFFFFF, 255))
                 } else {
-                    (color::raised(), color::text())
+                    (color::hex(0xE4E4E7, 255), color::hex(0x000000, 255))
                 };
                 ui.rounded(rect[0], rect[1], rect[2], rect[3], 10.0, fill);
                 ui.text_centered(
@@ -713,8 +755,6 @@ impl Loading {
                 drawn[i] = Some((rect, *action));
             }
         }
-        // Why the game could not start, small, under the card: for a report. Not on a first start,
-        // where the game files are simply not there yet.
         if matches!(step, Step::Start) && self.vanilla_root.exists() {
             for (i, line) in wrap(&ui, 11.0, failure, card_w).iter().take(2).enumerate() {
                 let ly = y + card_h + 14.0 + i as f32 * 15.0;
@@ -723,20 +763,20 @@ impl Loading {
                     11.0,
                     x,
                     ly,
-                    color::with_alpha(color::MUTED, 0.6),
+                    color::hex(0xFFFFFF, 200),
                     line,
                 );
             }
         }
-        // Reports must be reachable even before sign-in or resource preparation.
         let rect = [(w - 160.0).max(16.0), 16.0, 144.0, 36.0];
-        ui.rounded(rect[0], rect[1], rect[2], rect[3], 10.0, color::raised());
+        ui.rounded(rect[0], rect[1], rect[2], rect[3], 10.0, white_card);
+        ui.border(rect[0], rect[1], rect[2], rect[3], 10.0, card_border);
         ui.text_centered(
             Face::Semibold,
             15.0,
             rect[0] + rect[2] / 2.0,
             rect[1] + 8.0,
-            color::text(),
+            black_text,
             &horizon_client::lang::get("starling.diagnostics.title"),
         );
         drawn[4] = Some((rect, Action::Diagnostics));
@@ -926,6 +966,14 @@ impl Loading {
                     let _ = horizon_client::platform::clipboard_set(&code);
                 }
             }
+            Action::ConfirmDownload => {
+                self.setup.cancelled = false;
+                self.setup.last_error_notif = None;
+                accounts::download_files();
+            }
+            Action::CancelDownload => {
+                self.setup.cancelled = true;
+            }
             Action::Pick => {
                 if !horizon_client::platform::pick_file() {
                     log::warn!("Horizon: no file picker to import resources with");
@@ -944,7 +992,16 @@ impl Loading {
                 (Stage::Failed(_) | Stage::Idle, Files::Ready) => {
                     preparer::start(self.vanilla_root.clone())
                 }
-                (_, Files::Failed(_)) => accounts::download_files(),
+                (_, Files::NeedsConfirm { .. }) => {
+                    self.setup.cancelled = false;
+                    self.setup.last_error_notif = None;
+                    accounts::download_files();
+                }
+                (_, Files::Failed(_)) => {
+                    self.setup.cancelled = false;
+                    self.setup.last_error_notif = None;
+                    accounts::probe_download_size();
+                }
                 _ if self.setup.provider == Some(Kind::Ely) => self.setup_action(Action::Ely),
                 _ if self.setup.provider == Some(Kind::Offline) => {
                     self.setup.form = Some(Form::new(Kind::Offline));

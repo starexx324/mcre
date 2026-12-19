@@ -296,7 +296,9 @@ pub fn cache_dir() -> Option<std::path::PathBuf> {
 /// (GameFolderProvider) shows the game folder, the reports are the app's own diagnostics.
 pub fn open_documents(id: &str) -> bool {
     let path = if id == "reports" {
-        crate::ha_launcher::client::logging::private_home().join("performance")
+        crate::ha_launcher::client::logging::crash_reports_dir(
+            &crate::ha_launcher::client::logging::game_home(),
+        )
     } else {
         match crate::ha_launcher::document_store::path_of(
             &crate::ha_launcher::backend::data_dir(),

@@ -117,7 +117,10 @@ const WIDE_HEIGHT: f32 = 16.0;
 
 /// The layout in its file, for the title's options (no game yet).
 fn saved_layout() -> LayoutConfig {
-    std::fs::read_to_string(LAYOUT_FILE)
+    let primary = horizon_client::logging::pocket_controls_dir(&horizon_client::logging::game_home())
+        .join(LAYOUT_FILE);
+    std::fs::read_to_string(primary)
+        .or_else(|_| std::fs::read_to_string(LAYOUT_FILE))
         .map_or_else(|_| LayoutConfig::default(), |t| LayoutConfig::from_json(&t))
 }
 
@@ -130,7 +133,12 @@ pub(super) fn saved_custom_buttons() -> Vec<horizon_client::settings::CustomButt
 pub(super) fn save_custom_buttons(buttons: Vec<horizon_client::settings::CustomButton>) {
     let mut layout = saved_layout();
     layout.set_custom(buttons);
-    if let Err(e) = std::fs::write(LAYOUT_FILE, layout.to_json()) {
+    let path = horizon_client::logging::pocket_controls_dir(&horizon_client::logging::game_home())
+        .join(LAYOUT_FILE);
+    if let Some(parent) = path.parent() {
+        let _ = std::fs::create_dir_all(parent);
+    }
+    if let Err(e) = std::fs::write(&path, layout.to_json()) {
         log::warn!("Horizon: the touch layout was not saved: {e}");
     }
 }
@@ -765,7 +773,12 @@ impl Game<'_> {
     }
 
     fn touch_layout_path() -> Result<std::path::PathBuf> {
-        Ok(std::env::current_dir()?.join(LAYOUT_FILE))
+        let home = std::env::current_dir()?;
+        let path = horizon_client::logging::pocket_controls_dir(&home).join(LAYOUT_FILE);
+        if let Some(parent) = path.parent() {
+            let _ = std::fs::create_dir_all(parent);
+        }
+        Ok(path)
     }
 
     fn save_touch_layout(&self) {
