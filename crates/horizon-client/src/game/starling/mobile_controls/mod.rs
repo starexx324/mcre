@@ -217,22 +217,6 @@ impl Game<'_> {
             log::warn!("Controls settings: {e}");
         }
     }
-    pub(in crate::game) fn open_touch_presets(&mut self) {
-        self.mobile_init();
-        let style = self.mobile.controls.settings.control_style;
-        self.mobile.ui.refresh_presets_cache(style);
-        self.mobile.ui.floating_menu = true;
-        self.mobile.ui.hub_tab = 1;
-        self.mobile.ui.presets_modal_open = true;
-        self.android_sync_pointer();
-    }
-    pub(in crate::game) fn open_touch_custom_input(&mut self) {
-        self.mobile_init();
-        self.mobile.ui.floating_menu = true;
-        self.mobile.ui.custom_input_picker =
-            horizon_client::android_controls::PickerStep::AskInputType { event_slot: 0 };
-        self.android_sync_pointer();
-    }
     pub(in crate::game) fn open_touch_logs(&mut self) {
         if !mobile_platform::open_documents("reports") {
             self.system_message(horizon_client::text::Text::literal(
@@ -273,7 +257,8 @@ impl Game<'_> {
     }
     pub(in crate::game) fn mobile_frame(&mut self, events: &dyn super::event_loop::EventLoopCtl) {
         self.mobile_init();
-        self.mobile.ui.hub_visible = self.mobile.controls.settings.show_control_hub;
+        self.mobile.ui.hub_visible = false;
+        self.mobile.ui.floating_menu = false;
         self.mobile.ui.pause_in_background = self.settings.file.bool("pauseOnLostFocus");
         self.mobile.ui.utility_offset_y = if self.screen == Screen::Playing
             && horizon_client::accounts::in_game()
@@ -461,9 +446,6 @@ impl Game<'_> {
                 self.mobile.ui.utility_offset_y,
             );
             self.mobile.ui.draw(b, &self.gui.atlas, self.pad_in_menu());
-            self.mobile
-                .ui
-                .draw_floating_menu(b, &self.gui.atlas, &tc.settings);
             area.finish(b);
         }
         ui::draw_hud_editor(tc, b, &self.gui.atlas, &tc.settings.preset_id, None);
@@ -694,34 +676,61 @@ impl Game<'_> {
         if !ed.editing_label {
             return false;
         }
-        let Some(idx) = ed.selected_custom else {
-            ed.editing_label = false;
-            return false;
-        };
         if ed.key_picker {
             ed.editing_label = false;
             return false;
         }
-        let Some(btn) = controls.settings.custom_buttons.get_mut(idx) else {
-            ed.editing_label = false;
-            return false;
-        };
+        let selected_custom = ed.selected_custom;
+        let selected_builtin = ed.selected;
         let mut done = false;
-        match out {
-            Output::Text(t) => {
-                for ch in t.chars() {
-                    if !ch.is_control() {
-                        btn.custom_label.push(ch);
+        if let Some(idx) = selected_custom {
+            let Some(btn) = controls.settings.custom_buttons.get_mut(idx) else {
+                ed.editing_label = false;
+                return false;
+            };
+            match out {
+                Output::Text(t) => {
+                    btn.has_custom_label = true;
+                    for ch in t.chars() {
+                        if !ch.is_control() {
+                            btn.custom_label.push(ch);
+                        }
                     }
                 }
+                Output::Backspace | Output::Key(KeyCode::Backspace) => {
+                    btn.has_custom_label = true;
+                    btn.custom_label.pop();
+                }
+                Output::Enter | Output::Close | Output::Key(KeyCode::Enter | KeyCode::Escape) => {
+                    btn.has_custom_label = true;
+                    done = true;
+                }
+                _ => {}
             }
-            Output::Backspace | Output::Key(KeyCode::Backspace) => {
-                btn.custom_label.pop();
+        } else if let Some(c) = selected_builtin {
+            let mut label = controls.settings.control_label(c);
+            match out {
+                Output::Text(t) => {
+                    for ch in t.chars() {
+                        if !ch.is_control() {
+                            label.push(ch);
+                        }
+                    }
+                    controls.settings.set_control_label(c, label);
+                }
+                Output::Backspace | Output::Key(KeyCode::Backspace) => {
+                    label.pop();
+                    controls.settings.set_control_label(c, label);
+                }
+                Output::Enter | Output::Close | Output::Key(KeyCode::Enter | KeyCode::Escape) => {
+                    controls.settings.set_control_label(c, label);
+                    done = true;
+                }
+                _ => {}
             }
-            Output::Enter | Output::Close | Output::Key(KeyCode::Enter | KeyCode::Escape) => {
-                done = true;
-            }
-            _ => {}
+        } else {
+            ed.editing_label = false;
+            return false;
         }
         if done {
             ed.editing_label = false;
@@ -737,9 +746,17 @@ impl Game<'_> {
             .as_ref()
             .filter(|e| e.editing_label)
             .and_then(|e| {
-                e.selected_custom
-                    .and_then(|idx| self.mobile.controls.settings.custom_buttons.get(idx))
-                    .map(|b| b.custom_label.clone())
+                if let Some(idx) = e.selected_custom {
+                    self.mobile
+                        .controls
+                        .settings
+                        .custom_buttons
+                        .get(idx)
+                        .map(|b| b.custom_label.clone())
+                } else {
+                    e.selected
+                        .map(|c| self.mobile.controls.settings.control_label(c))
+                }
             })
         {
             mobile_platform::show_unlimited(&lbl);
@@ -1433,387 +1450,6 @@ impl Game<'_> {
             self.mobile.ui.utility_offset_y,
         );
         let p = area.local_point([t.location.x as f32, t.location.y as f32], b.scale);
-        let hub_before = self.mobile.ui.hub_state();
-        if !self.mobile.ui.owns_relative(t.id)
-            && !self.mobile.ui.owns_gesture(t.id)
-            && let Some(menu_act) = self.mobile.ui.floating_menu_touch(
-                &mut b,
-                &self.gui.atlas,
-                t.id,
-                t.phase,
-                p,
-                &mut self.mobile.controls.settings,
-            )
-        {
-            use horizon_client::android_control_ui::InGameMenuAction;
-            self.mobile.controls.clear();
-            self.mobile.controls.ignore(t.id);
-            // The hub answers a finger on an empty part of it with `Close` too, to keep it from the
-            // game: only a tap that did something (an action, or a page, tab or dialog changed)
-            // clicks and buzzes.
-            let did = !matches!(menu_act, InGameMenuAction::Close)
-                || self.mobile.ui.hub_state() != hub_before;
-            if t.phase == TouchPhase::Started && did {
-                self.audio.play_button_click();
-                self.android_touch_haptic(12);
-            }
-            match menu_act {
-                InGameMenuAction::Close => {}
-                InGameMenuAction::OpenControlEditor => {
-                    self.mobile.controls.open_editor();
-                    self.android_sync_pointer();
-                }
-                InGameMenuAction::SetControlStyle(style) => {
-                    self.android_release_touch_keys(true);
-                    self.mobile.ui.classic_in_game_mouse = false;
-                    self.mobile.controls.clear();
-                    let home = horizon_client::logging::game_home();
-                    self.mobile
-                        .controls
-                        .settings
-                        .switch_control_system(&home, style);
-                    self.mobile.ui.classic_mode =
-                        style == horizon_client::android_controls::ControlStyle::Classic;
-                    self.mobile.ui.refresh_presets_cache(style);
-                    self.android_sync_pointer();
-                }
-                InGameMenuAction::SelectPreset(preset_id) => {
-                    let cur_style = self.mobile.controls.settings.control_style;
-                    let home = horizon_client::logging::game_home();
-                    self.mobile
-                        .controls
-                        .settings
-                        .select_preset(&home, cur_style, &preset_id);
-                    self.mobile.ui.refresh_presets_cache(cur_style);
-                }
-                InGameMenuAction::DeletePreset(preset_id) => {
-                    let cur_style = self.mobile.controls.settings.control_style;
-                    let home = horizon_client::logging::game_home();
-                    if let Err(e) =
-                        self.mobile
-                            .controls
-                            .settings
-                            .delete_preset(&home, cur_style, &preset_id)
-                    {
-                        log::warn!("Horizon: control preset {preset_id} was not deleted: {e}");
-                    }
-                    self.mobile.ui.refresh_presets_cache(cur_style);
-                }
-                InGameMenuAction::CopyPreset {
-                    source_id,
-                    name,
-                    description,
-                } => {
-                    let cur_style = self.mobile.controls.settings.control_style;
-                    let home = horizon_client::logging::game_home();
-                    if let Ok(meta) = horizon_client::android_controls::Settings::copy_preset(
-                        &home,
-                        cur_style,
-                        &source_id,
-                        &name,
-                        &description,
-                    ) {
-                        self.mobile
-                            .controls
-                            .settings
-                            .select_preset(&home, cur_style, &meta.id);
-                        self.mobile.ui.refresh_presets_cache(cur_style);
-                    }
-                }
-                InGameMenuAction::UpdatePresetMeta {
-                    id: preset_id,
-                    name,
-                    description,
-                } => {
-                    let cur_style = self.mobile.controls.settings.control_style;
-                    let home = horizon_client::logging::game_home();
-                    let _ = self.mobile.controls.settings.update_preset_meta(
-                        &home,
-                        cur_style,
-                        &preset_id,
-                        &name,
-                        &description,
-                    );
-                    self.mobile.ui.refresh_presets_cache(cur_style);
-                }
-                InGameMenuAction::ApplyPreset(name) => {
-                    self.mobile.controls.settings.apply_preset(name);
-                    let _ = self.mobile.controls.settings.save();
-                }
-                InGameMenuAction::LoadSavedProfile(idx) => {
-                    let home = horizon_client::logging::game_home();
-                    let saved = horizon_client::android_controls::Settings::list_profiles(&home);
-                    if let Some(name) = saved.get(idx) {
-                        self.mobile.controls.settings =
-                            horizon_client::android_controls::Settings::load_profile(&home, name);
-                    }
-                }
-                InGameMenuAction::PresetVisibilityAll => {
-                    self.mobile.controls.settings.apply_visibility_preset_all();
-                    let _ = self.mobile.controls.settings.save();
-                }
-                InGameMenuAction::CycleMovementMode => {
-                    use horizon_client::android_controls::Mode;
-                    self.mobile.controls.settings.mode = match self.mobile.controls.settings.mode {
-                        Mode::Dpad => Mode::Crosshair,
-                        Mode::Crosshair => Mode::Tap,
-                        Mode::Tap => Mode::Dpad,
-                    };
-                    if self.mobile.controls.settings.mode != Mode::Crosshair {
-                        self.mobile.controls.settings.split_controls = false;
-                    }
-                    let _ = self.mobile.controls.settings.save();
-                }
-                InGameMenuAction::CycleJoystickArea => {
-                    self.mobile.controls.settings.joystick_style.move_area = self
-                        .mobile
-                        .controls
-                        .settings
-                        .joystick_style
-                        .move_area
-                        .next();
-                    let _ = self.mobile.controls.settings.save();
-                }
-                InGameMenuAction::ToggleAnalogMovement => {
-                    self.mobile.controls.settings.analog_movement ^= true;
-                    self.mobile.controls.settings.save()?;
-                }
-                InGameMenuAction::ToggleInteractionLook => {
-                    self.mobile.controls.settings.attack_button_look ^= true;
-                    self.mobile.controls.settings.save()?;
-                }
-                InGameMenuAction::ToggleSplitTouch => {
-                    self.mobile.controls.settings.toggle_split_touch();
-                    let _ = self.mobile.controls.settings.save();
-                }
-                InGameMenuAction::ToggleInvertY => {
-                    let next = !self.mobile.controls.settings.invert_y;
-                    self.mobile.controls.settings.invert_y = next;
-                    self.settings.invert_y = next;
-                    let _ = self.mobile.controls.settings.save();
-                    self.settings.save(&Self::options_path());
-                }
-                InGameMenuAction::ToggleLeftHanded => {
-                    self.mobile.controls.settings.left_handed =
-                        !self.mobile.controls.settings.left_handed;
-                    let _ = self.mobile.controls.settings.save();
-                }
-                InGameMenuAction::ToggleSprintMode => {
-                    let next = !self.mobile.controls.settings.sprint_toggle;
-                    self.mobile.controls.settings.sprint_toggle = next;
-                    self.mobile.controls.settings.toggle_sprint = next;
-                    self.settings.toggle_sprint = next;
-                    let _ = self.mobile.controls.settings.save();
-                    self.settings.save(&Self::options_path());
-                }
-                InGameMenuAction::ToggleInventoryControls => {
-                    self.mobile.controls.settings.inventory_controls =
-                        !self.mobile.controls.settings.inventory_controls;
-                    let _ = self.mobile.controls.settings.save();
-                    self.android_sync_pointer();
-                }
-                InGameMenuAction::ToggleVibrate | InGameMenuAction::ToggleUiVibrate => {
-                    let ui = matches!(menu_act, InGameMenuAction::ToggleUiVibrate);
-                    let value = if ui {
-                        &mut self.mobile.controls.settings.ui_vibrate
-                    } else {
-                        &mut self.mobile.controls.settings.vibrate
-                    };
-                    *value = !*value;
-                    let next = *value;
-                    let _ = self.mobile.controls.settings.save();
-                    if next && ui {
-                        self.android_touch_haptic(22);
-                    } else {
-                        mobile_platform::cancel_vibration();
-                    }
-                }
-                InGameMenuAction::ToggleAutoJump => {
-                    let next = !self.mobile.controls.settings.auto_jump;
-                    self.mobile.controls.settings.auto_jump = next;
-                    self.settings.auto_jump = next;
-                    if let Some(player) = &mut self.player {
-                        player.auto_jump_enabled = next;
-                    }
-                    let _ = self.mobile.controls.settings.save();
-                    self.settings.save(&Self::options_path());
-                }
-                InGameMenuAction::ToggleKeyboardButton => {
-                    self.mobile.controls.settings.keyboard_button ^= true;
-                    self.mobile.controls.settings.save()?;
-                }
-                InGameMenuAction::ToggleOffhandButton => {
-                    self.mobile.controls.settings.offhand_button ^= true;
-                    self.mobile.controls.settings.save()?;
-                }
-                InGameMenuAction::ToggleShieldButton => {
-                    self.mobile.controls.settings.shield_button ^= true;
-                    self.mobile.controls.settings.save()?;
-                }
-                InGameMenuAction::ToggleGyro => {
-                    self.mobile.controls.settings.gyroscope =
-                        !self.mobile.controls.settings.gyroscope;
-                    let _ = self.mobile.controls.settings.save();
-                }
-                InGameMenuAction::ToggleVirtualMouse => {
-                    let next = !self.mobile.controls.settings.virtual_mouse_enabled;
-                    self.mobile.controls.settings.virtual_mouse_enabled = next;
-                    self.mobile.ui.pointer_off = !next;
-                    self.mobile.ui.menu_direct_pointer = true;
-                    self.mobile.controls.settings.virtual_mouse_hidden = true;
-                    self.mobile.ui.classic_in_game_mouse = false;
-                    let _ = self.mobile.controls.settings.save();
-                    self.android_sync_pointer();
-                }
-                InGameMenuAction::SetVirtualMouseSpeed(spd) => {
-                    self.mobile.controls.settings.virtual_mouse_sensitivity = spd.clamp(0.25, 3.00);
-                    let _ = self.mobile.controls.settings.save();
-                }
-                InGameMenuAction::StepVirtualMouseSpeed(dir) => {
-                    self.mobile.controls.settings.virtual_mouse_sensitivity =
-                        (self.mobile.controls.settings.virtual_mouse_sensitivity
-                            + dir as f32 * 0.25)
-                            .clamp(0.25, 3.00);
-                    let _ = self.mobile.controls.settings.save();
-                }
-                InGameMenuAction::SetVirtualMousePointerSize(scale) => {
-                    self.mobile.controls.settings.virtual_mouse_pointer_scale =
-                        scale.clamp(0.5, 2.0);
-                    let _ = self.mobile.controls.settings.save();
-                }
-                InGameMenuAction::SetGyroSensitivity(val) => {
-                    self.mobile.controls.settings.gyro_sensitivity = val.clamp(0.10, 3.00);
-                    let _ = self.mobile.controls.settings.save();
-                }
-                InGameMenuAction::StepGyroSensitivity(dir) => {
-                    self.mobile.controls.settings.gyro_sensitivity =
-                        (self.mobile.controls.settings.gyro_sensitivity + dir as f32 * 0.20)
-                            .clamp(0.20, 3.00);
-                    let _ = self.mobile.controls.settings.save();
-                }
-                InGameMenuAction::SetTouchSensitivity(sens) => {
-                    self.mobile.controls.settings.sensitivity = sens.clamp(0.10, 3.00);
-                    let _ = self.mobile.controls.settings.save();
-                }
-                InGameMenuAction::StepTouchSensitivity(dir) => {
-                    self.mobile.controls.settings.sensitivity =
-                        (self.mobile.controls.settings.sensitivity + dir as f32 * 0.15)
-                            .clamp(0.10, 3.0);
-                    let _ = self.mobile.controls.settings.save();
-                }
-                InGameMenuAction::SetButtonScale(val) => {
-                    self.mobile.controls.settings.button_scale = val.clamp(0.50, 2.00);
-                    let _ = self.mobile.controls.settings.save();
-                }
-                InGameMenuAction::StepButtonScale(dir) => {
-                    self.mobile.controls.settings.button_scale =
-                        (self.mobile.controls.settings.button_scale + dir as f32 * 0.10)
-                            .clamp(0.5, 2.0);
-                    let _ = self.mobile.controls.settings.save();
-                }
-                InGameMenuAction::SetControlsOpacity(val) => {
-                    let clamped = val.clamp(0.0, 1.0);
-                    self.mobile.controls.settings.global_opacity = clamped;
-                    self.mobile.controls.hud_opacity_scale = clamped;
-                    horizon_client::android_controls::set_current_hud_opacity_scale(clamped);
-                    let _ = self.mobile.controls.settings.save();
-                }
-                InGameMenuAction::StepControlsOpacity(dir) => {
-                    let next = (self.mobile.controls.settings.global_opacity + dir as f32 * 0.10)
-                        .clamp(0.0, 1.0);
-                    self.mobile.controls.settings.global_opacity = next;
-                    self.mobile.controls.hud_opacity_scale = next;
-                    horizon_client::android_controls::set_current_hud_opacity_scale(next);
-                    let _ = self.mobile.controls.settings.save();
-                }
-                InGameMenuAction::TriggerKey(key) => {
-                    if !self.debug_key(key, KeyAction::Press) {
-                        self.key_pressed(key, key)?;
-                    }
-                    self.debug_key(key, KeyAction::Release);
-                    if matches!(key, KeyCode::KeyT | KeyCode::Slash) && self.screen == Screen::Chat
-                    {
-                        self.android_show_keyboard();
-                    }
-                }
-                InGameMenuAction::OpenKeyboard => {
-                    self.android_show_keyboard();
-                }
-                InGameMenuAction::ForceKill => {
-                    let _ = self.mobile.controls.settings.save();
-                    std::process::exit(0);
-                }
-                InGameMenuAction::OpenLogs => {
-                    // Logs are private to the app; the SAF provider shares the Reports
-                    // folder the diagnostics exporter writes into.
-                    if !mobile_platform::open_documents("reports") {
-                        self.system_message(horizon_client::text::Text::literal(
-                            "Could not open Reports. Logs are in the game folder's logs/ directory.",
-                        ));
-                    }
-                }
-                InGameMenuAction::EditPresetField(description) => {
-                    if let Some(dlg) = self.mobile.ui.preset_dialog.as_mut() {
-                        dlg.editing_desc = description;
-                        mobile_platform::show(if description {
-                            &dlg.desc_input
-                        } else {
-                            &dlg.name_input
-                        });
-                    }
-                }
-                InGameMenuAction::SetResolutionScale(pct) => {
-                    let clamped = pct.clamp(25, 100);
-                    let changed = self.mobile.controls.settings.resolution_scale_percent != clamped
-                        || self.settings.horizon.resolution_scale != clamped;
-                    self.mobile.controls.settings.resolution_scale_percent = clamped;
-                    self.settings.horizon.resolution_scale = clamped;
-                    if let Some(r) = self.renderer.as_mut() {
-                        r.set_world_post(
-                            clamped as f32 / 100.0,
-                            self.settings.horizon.fxaa,
-                            self.settings.horizon.taa,
-                            self.settings.horizon.upscaling.ratio(),
-                            self.settings.horizon.upscaling_sharpness as f32 / 100.0,
-                        );
-                    }
-                    if changed {
-                        let _ = self.mobile.controls.settings.save();
-                        self.settings.save(&Self::options_path());
-                    }
-                }
-                InGameMenuAction::ToggleGameAnimations => {
-                    let next = !self.mobile.controls.settings.disable_game_animations;
-                    self.mobile.controls.settings.disable_game_animations = next;
-                    horizon_client::android_control_theme::motion::set_game_animations_disabled(
-                        next,
-                    );
-                    let _ = self.mobile.controls.settings.save();
-                    if let Some(r) = self.renderer.as_mut() {
-                        r.animated_textures = self.settings.horizon.animated_textures && !next;
-                    }
-                }
-                InGameMenuAction::TogglePauseInBackground => {
-                    // Vanilla's pauseOnLostFocus (F3+P), which `pause_if_inactive` and the sound
-                    // leaving with the focus (`save_when_focus_leaves`) both read.
-                    let next = !self.settings.file.bool("pauseOnLostFocus");
-                    self.settings.file.set(
-                        "pauseOnLostFocus",
-                        horizon_client::options_file::V::Bool(next),
-                    );
-                    self.settings.save(&Self::options_path());
-                    self.mobile.ui.pause_in_background = next;
-                }
-                InGameMenuAction::SendCustomInput(token) => {
-                    self.android_sync_pointer();
-                    self.android_custom_token_tap(&token);
-                }
-            }
-            // Hub actions edit the live controls while Options edits its copy.
-            // Keep that copy current before another option change applies it.
-            self.settings.touch = self.mobile.controls.settings.clone();
-            return Ok(true);
-        }
         if t.phase == TouchPhase::Moved {
             return Ok(false);
         }

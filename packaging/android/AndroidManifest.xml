@@ -102,7 +102,6 @@
         <activity-alias android:name="io.github.juanluci.starling.StarlingActivity"
             android:targetActivity="io.github.juanluci.starling.LauncherActivity"
             android:exported="true">
-            <meta-data android:name="android.app.shortcuts" android:resource="@xml/shortcuts" />
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />

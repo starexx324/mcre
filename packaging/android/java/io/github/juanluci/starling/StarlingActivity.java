@@ -622,7 +622,7 @@ public class StarlingActivity extends NativeActivity {
         if (missing.isEmpty()) {
             return;
         }
-        new AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Dialog_Alert)
+        AlertDialog permDialog = Md2Dialog.light(this)
                 .setTitle("A native mod needs a permission")
                 .setMessage(said + "\n\nAndroid asks you next. You can change it later in the "
                         + "app's settings.")
@@ -638,7 +638,8 @@ public class StarlingActivity extends NativeActivity {
                         NativeMods.declinePermissions(modBuild);
                     }
                 })
-                .show();
+                .create();
+        Md2Dialog.showLight(this, permDialog);
     }
 
     /**
@@ -662,14 +663,15 @@ public class StarlingActivity extends NativeActivity {
         address.setHint("https://example.com");
         address.setText(current);
         float dp = getResources().getDisplayMetrics().density;
-        // The game's own look, not the system's white box; the keyboard leaves the warning in view.
+        // Clean MD2 light input box matching the dialog surface.
         GradientDrawable box = new GradientDrawable();
-        box.setColor(0xFF1E2127);
-        box.setCornerRadius(8 * dp);
-        box.setStroke(Math.round(dp), 0xFF8B7CF6);
+        box.setColor(0xFFF5F5F5);
+        box.setCornerRadius(6 * dp);
+        box.setStroke(Math.round(dp), 0xFF757575);
         address.setBackground(box);
-        address.setTextColor(0xFFFFFFFF);
-        address.setHintTextColor(0xFF8A8F98);
+        address.setTextColor(0xFF1A1A1A);
+        address.setHintTextColor(0xFF757575);
+        address.setTypeface(Md2Dialog.font(this, false));
         address.setPadding(Math.round(12 * dp), Math.round(10 * dp), Math.round(12 * dp),
                 Math.round(10 * dp));
         address.setImeOptions(EditorInfo.IME_FLAG_NO_EXTRACT_UI | EditorInfo.IME_ACTION_DONE);
@@ -690,7 +692,7 @@ public class StarlingActivity extends NativeActivity {
                 + "access, including your worlds and your signed-in account. Only use a server you "
                 + "run yourself or fully trust. Your native mods are the only files sent to it.");
 
-        new AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Dialog_Alert)
+        AlertDialog buildDialog = Md2Dialog.light(this)
                 .setTitle("Build server")
                 .setMessage(message)
                 .setView(frame)
@@ -707,14 +709,15 @@ public class StarlingActivity extends NativeActivity {
                         }
                     }
                 })
-                .setNeutralButton("Use Starling's", new DialogInterface.OnClickListener() {
+                .setNeutralButton("Use default", new DialogInterface.OnClickListener() {
                     @Override
                     public void onClick(DialogInterface dialog, int which) {
                         NativeMods.chooseBuildServer(StarlingActivity.this, null);
                     }
                 })
                 .setNegativeButton("Cancel", null)
-                .show();
+                .create();
+        Md2Dialog.showLight(this, buildDialog);
     }
 
     /** Mod ids as the player reads them: "voicechat" is Voicechat, two are "A and B". */
@@ -976,9 +979,7 @@ public class StarlingActivity extends NativeActivity {
                     }
                     activeAlert = null;
                 }
-                AlertDialog.Builder builder = new AlertDialog.Builder(
-                        StarlingActivity.this,
-                        android.R.style.Theme_DeviceDefault_Light_Dialog_Alert)
+                AlertDialog.Builder builder = Md2Dialog.light(StarlingActivity.this)
                         .setTitle(title)
                         .setMessage(message)
                         .setCancelable(false);
@@ -1019,18 +1020,7 @@ public class StarlingActivity extends NativeActivity {
                 activeAlert = dialog;
                 activeAlertId = id;
                 try {
-                    dialog.show();
-                    int redButton = 0xFFF0323E;
-                    for (int which : new int[] {
-                        DialogInterface.BUTTON_POSITIVE,
-                        DialogInterface.BUTTON_NEUTRAL,
-                        DialogInterface.BUTTON_NEGATIVE
-                    }) {
-                        android.widget.Button btn = dialog.getButton(which);
-                        if (btn != null) {
-                            btn.setTextColor(redButton);
-                        }
-                    }
+                    Md2Dialog.showLight(StarlingActivity.this, dialog);
                 } catch (RuntimeException e) {
                     activeAlert = null;
                     activeAlertId = 0;

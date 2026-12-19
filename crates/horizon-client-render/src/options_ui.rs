@@ -269,7 +269,6 @@ impl Opt {
             Opt::AndroidInputSelection => "Input device",
             Opt::TouchMode => "Control scheme",
             Opt::TouchCrosshairGestures => "Touch gestures",
-            Opt::TouchControlHub => "Control hub button",
             Opt::TouchUiVibration => "UI vibration",
             Opt::TouchGameVibration => "Gameplay vibration",
             Opt::TouchAttackButtonLook => "Look while interacting",
@@ -733,14 +732,6 @@ impl Opt {
             }
             Opt::TouchAttackButtonLook => Some(
                 if s.touch.attack_button_look {
-                    "ON"
-                } else {
-                    "OFF"
-                }
-                .into(),
-            ),
-            Opt::TouchControlHub => Some(
-                if s.touch.show_control_hub {
                     "ON"
                 } else {
                     "OFF"
@@ -1413,7 +1404,6 @@ impl Opt {
             Opt::TouchInventoryControls => s.touch.inventory_controls ^= true,
             Opt::TouchDynamicJoystick => s.touch.dynamic_joystick ^= true,
             Opt::TouchCrosshairGestures => s.touch.crosshair_gestures ^= true,
-            Opt::TouchControlHub => s.touch.show_control_hub ^= true,
             Opt::TouchUiVibration => s.touch.ui_vibrate ^= true,
             Opt::TouchGameVibration => s.touch.vibrate ^= true,
             Opt::TouchAttackButtonLook => s.touch.attack_button_look ^= true,
@@ -2240,13 +2230,11 @@ pub(crate) enum Act {
     ShaderScreen(String),
     /// The creative screen with the inventory beside it, or as the game draws it.
     BedrockInventory,
-    /// The touch layout editor (phones) and Control Hub actions merged into Controls.
+    /// The touch layout editor (phones) and Control actions merged into Controls.
     TouchLayout,
-    TouchPresets,
     TouchResetVisibility,
     TouchTriggerKey(winit::keyboard::KeyCode),
     OpenTouchKeyboard,
-    OpenTouchCustomInput,
     OpenTouchLogs,
     ForceKill,
     /// A key a native mod registered (mod, mapping) waits for a key, or is reset.
@@ -2502,11 +2490,9 @@ pub enum Event {
     NativeSettings(usize),
     /// Close the options and edit the touch controls' layout over the world.
     TouchLayout,
-    TouchPresets,
     TouchResetVisibility,
     TouchTriggerKey(winit::keyboard::KeyCode),
     OpenTouchKeyboard,
-    OpenTouchCustomInput,
     OpenTouchLogs,
     ForceKill,
     /// The Custom Buttons page opened: `Settings::custom_buttons` takes what the layout has.
@@ -4924,20 +4910,12 @@ impl OptionsUi {
                     buf.push(opt_w(Opt::TouchMode));
                     buf.push(opt_w(Opt::PauseOnLostFocus));
                     buf.push(opt_w(Opt::TouchGameAnimations));
-                    buf.push(opt_w(Opt::TouchControlHub));
                     buf.push(button(
                         0.0,
                         0.0,
                         150.0,
                         Text::literal("Customize Controls..."),
                         Act::TouchLayout,
-                    ));
-                    buf.push(button(
-                        0.0,
-                        0.0,
-                        150.0,
-                        Text::literal("Control Presets..."),
-                        Act::TouchPresets,
                     ));
                     buf.push(button(
                         0.0,
@@ -4959,13 +4937,6 @@ impl OptionsUi {
                         150.0,
                         tr("options.mouse_settings"),
                         Act::Push(Page::Mouse),
-                    ));
-                    buf.push(button(
-                        0.0,
-                        0.0,
-                        150.0,
-                        Text::literal("Custom Input..."),
-                        Act::OpenTouchCustomInput,
                     ));
                     flush_buttons(&mut rows, &mut buf);
 
@@ -5132,9 +5103,8 @@ impl OptionsUi {
                     Opt::TouchSensitivityHorizontal,
                     Opt::TouchSensitivityVertical,
                 ]));
-                rows.push(Row::Header("Control Hub & Feedback"));
+                rows.push(Row::Header("Feedback"));
                 rows.extend(pairs(&[
-                    Opt::TouchControlHub,
                     Opt::TouchUiVibration,
                     Opt::TouchGameVibration,
                 ]));
@@ -6777,11 +6747,9 @@ impl OptionsUi {
                             events.push(Event::Changed);
                         }
                         Act::TouchLayout => events.push(Event::TouchLayout),
-                        Act::TouchPresets => events.push(Event::TouchPresets),
                         Act::TouchResetVisibility => events.push(Event::TouchResetVisibility),
                         Act::TouchTriggerKey(key) => events.push(Event::TouchTriggerKey(*key)),
                         Act::OpenTouchKeyboard => events.push(Event::OpenTouchKeyboard),
-                        Act::OpenTouchCustomInput => events.push(Event::OpenTouchCustomInput),
                         Act::OpenTouchLogs => events.push(Event::OpenTouchLogs),
                         Act::ForceKill => events.push(Event::ForceKill),
                         Act::BedrockInventory => s.bedrock_inventory = !s.bedrock_inventory,
@@ -8166,11 +8134,9 @@ impl OptionsUi {
                         | Act::CanvasPlate
                         | Act::CanvasImport(_)
                         | Act::TouchLayout
-                        | Act::TouchPresets
                         | Act::TouchResetVisibility
                         | Act::TouchTriggerKey(_)
                         | Act::OpenTouchKeyboard
-                        | Act::OpenTouchCustomInput
                         | Act::OpenTouchLogs
                         | Act::ForceKill
                         | Act::BedrockInventory

@@ -808,11 +808,15 @@ impl TouchControls {
                         region(b, a, "gui", [236.0, 46.0, 18.0, 18.0], bounds, color)
                     }
                     Control::Offhand | Control::Shield => {
-                        let label = if control == Control::Offhand {
+                        let fallback = if control == Control::Offhand {
                             "Swap"
                         } else {
                             "Shield"
                         };
+                        let label = self
+                            .settings
+                            .control_label_override(control)
+                            .unwrap_or(fallback);
                         text_button(b, a, bounds, label, pressed, color, false);
                     }
                     Control::Inventory => {
@@ -1683,11 +1687,15 @@ pub fn draw_single_mcpe_control(
             region(b, a, "gui", [236.0, 46.0, 18.0, 18.0], bounds, color)
         }
         Control::Offhand | Control::Shield => {
-            let label = if control == Control::Offhand {
+            let fallback = if control == Control::Offhand {
                 "Swap"
             } else {
                 "Shield"
             };
+            let label = tc
+                .settings
+                .control_label_override(control)
+                .unwrap_or(fallback);
             text_button(b, a, bounds, label, pressed, color, false);
         }
         Control::Inventory if a.sprites.contains_key("gui/bedrock/ui/joystick_knob") => {

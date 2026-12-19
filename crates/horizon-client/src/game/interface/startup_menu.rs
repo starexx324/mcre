@@ -1055,10 +1055,8 @@ impl Loading {
                 | Event::NativeSetting(..)
                 | Event::HudEditor
                 | Event::NativeGame(_)
-                | Event::TouchPresets
                 | Event::TouchTriggerKey(_)
                 | Event::OpenTouchKeyboard
-                | Event::OpenTouchCustomInput
                 | Event::OpenTouchLogs => {}
                 Event::TouchResetVisibility => {
                     #[cfg(target_os = "android")]

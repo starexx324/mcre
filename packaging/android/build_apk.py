@@ -2,7 +2,7 @@
 """Build Starling's Android APK (Horizon on Android): horizon-android as a
 NativeActivity library.
 
-The APK holds the game library, the launcher icon, Starling Visuals and what prepares the game
+The APK holds the game library, the launcher icon, and what prepares the game
 files on the phone (the Java launchers in native/ and original exporter classes/sources), and, on
 arm64-v8a, the libadrenotools Vulkan hook libraries for custom GPU drivers. Nothing of
 Minecraft: the resources
@@ -297,10 +297,8 @@ def zip_folder(folder, archive):
 
 
 def assets(out, abi=None):
-    """The APK's assets/: prepare-kit.zip (PREPARE_KIT, with the paths horizon-prepare reads),
-    and StarlingVisuals.zip, the shader pack the app puts in shaderpacks/ (also left in
-    `out` for the release page). The same for every ABI: `abi` is kept for the callers, from when
-    the wasm mods' std went in too (Starling runs no wasm mods since 2026-11-20)."""
+    """The APK's assets/: Monocraft fonts and prepare-kit.zip (PREPARE_KIT, with the paths
+    horizon-prepare reads). Visuals.zip is no longer bundled inside the APK to reduce app size."""
     run(sys.executable, ROOT / "tools/build_android_exporters.py")
     folder = out / "assets"
     shutil.rmtree(folder, ignore_errors=True)
@@ -319,8 +317,6 @@ def assets(out, abi=None):
         manifest = json.loads((bundle / "manifest.json").read_text(encoding="utf-8"))
         for name in ["manifest.json", *sorted(manifest["classes"])]:
             kit.write(bundle / name, "exporters/" + name)
-    zip_folder(HERE.parent / "shaderpacks" / "visuals", folder / "Visuals.zip")
-    shutil.copyfile(folder / "Visuals.zip", out / "Visuals.zip")
     return folder
 
 

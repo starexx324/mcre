@@ -608,15 +608,6 @@ impl Game<'_> {
                     self.dragging = false;
                     self.open_touch_editor();
                 }
-                Event::TouchPresets => {
-                    #[cfg(target_os = "android")]
-                    {
-                        self.settings.save(&Self::options_path());
-                        self.screen = Screen::Playing;
-                        self.dragging = false;
-                        self.open_touch_presets();
-                    }
-                }
                 Event::TouchResetVisibility => {
                     #[cfg(target_os = "android")]
                     {
@@ -647,15 +638,6 @@ impl Game<'_> {
                 Event::OpenTouchKeyboard => {
                     #[cfg(target_os = "android")]
                     self.android_show_keyboard();
-                }
-                Event::OpenTouchCustomInput => {
-                    #[cfg(target_os = "android")]
-                    {
-                        self.settings.save(&Self::options_path());
-                        self.screen = Screen::Playing;
-                        self.dragging = false;
-                        self.open_touch_custom_input();
-                    }
                 }
                 Event::OpenTouchLogs => {
                     #[cfg(target_os = "android")]

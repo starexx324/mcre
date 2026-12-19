@@ -1024,7 +1024,6 @@ pub enum Opt {
     TouchInventoryControls,
     TouchMouseSensitivity,
     TouchCrosshairGestures,
-    TouchControlHub,
     TouchUiVibration,
     TouchGameVibration,
     TouchAttackButtonLook,

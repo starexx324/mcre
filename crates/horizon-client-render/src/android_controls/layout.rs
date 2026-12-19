@@ -573,6 +573,8 @@ pub struct Settings {
     pub floating_menu_pos: [f32; 2],
     #[serde(default)]
     pub snap_to_grid: bool,
+    #[serde(default)]
+    pub control_labels: std::collections::BTreeMap<String, String>,
     #[serde(deserialize_with = "deserialize_layouts")]
     pub layouts: [[Placement; 14]; 3],
 }
@@ -715,11 +717,30 @@ impl Default for Settings {
             joystick_style: JoystickStyle::default(),
             floating_menu_pos: default_floating_pos(),
             snap_to_grid: false,
+            control_labels: std::collections::BTreeMap::new(),
             layouts,
         }
     }
 }
 impl Settings {
+    /// Returns the display label of a built-in control (supporting custom, special, or blank labels).
+    pub fn control_label(&self, c: Control) -> String {
+        self.control_labels
+            .get(&format!("{c:?}"))
+            .cloned()
+            .unwrap_or_else(|| c.name().to_owned())
+    }
+    /// Returns the custom override label for a built-in control, if set (even if blank).
+    pub fn control_label_override(&self, c: Control) -> Option<&str> {
+        self.control_labels
+            .get(&format!("{c:?}"))
+            .map(String::as_str)
+    }
+    /// Sets a custom label override for a built-in control (empty, spaces, symbols, and Unicode allowed).
+    pub fn set_control_label(&mut self, c: Control, label: String) {
+        self.control_labels.insert(format!("{c:?}"), label);
+    }
+
     /// Protected factory Default layout for MCPE Controls.
     pub fn default_mcpe() -> Self {
         Self::default()
@@ -1631,6 +1652,7 @@ impl Settings {
                 second_key: k2.into(),
                 third_key: String::new(),
                 custom_label: label.into(),
+                has_custom_label: !label.is_empty(),
                 always_visible: in_menu,
                 layouts: [p; 3],
             }

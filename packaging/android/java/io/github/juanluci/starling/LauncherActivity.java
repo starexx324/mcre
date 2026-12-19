@@ -68,11 +68,12 @@ public final class LauncherActivity extends Activity {
                 }
             }, "starling-restart").start();
         } else if (file != null) {
-                final AlertDialog copying =
-                        new AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Dialog_Alert)
+                final AlertDialog copying = Md2Dialog.showLight(
+                        this,
+                        Md2Dialog.light(this)
                                 .setMessage("Importing file...")
                                 .setCancelable(false)
-                                .show();
+                                .create());
             receive(this, file, new Runnable() {
                 @Override
                 public void run() {

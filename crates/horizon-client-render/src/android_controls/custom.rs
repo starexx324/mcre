@@ -15,6 +15,8 @@ pub struct CustomButton {
     #[serde(default)]
     pub custom_label: String,
     #[serde(default)]
+    pub has_custom_label: bool,
+    #[serde(default)]
     pub always_visible: bool,
     pub layouts: [Placement; 3],
 }
@@ -25,6 +27,7 @@ impl CustomButton {
             second_key: String::new(),
             third_key: String::new(),
             custom_label: String::new(),
+            has_custom_label: false,
             always_visible: false,
             layouts: [Placement::new(
                 0.68 + (index % 3) as f32 * 0.1,
@@ -118,7 +121,7 @@ impl CustomButton {
         out
     }
     pub fn label(&self) -> String {
-        if !self.custom_label.trim().is_empty() {
+        if self.has_custom_label || !self.custom_label.is_empty() {
             return self.custom_label.clone();
         }
         let tokens = self.active_tokens();

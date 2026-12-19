@@ -189,9 +189,9 @@ impl OptionsUi {
                 } else {
                     ((h - 90.0) / rows).floor().clamp(20.0, 24.0)
                 };
-                let top_gap = 12.0;
-                let block_h = 20.0 + top_gap + rows * step;
-                let top_y = (33.0 + ((h - 66.0 - block_h) * 0.5).floor().max(0.0)).max(29.0);
+                // Top-aligned like original Minecraft OptionsScreen: FOV/Online under the title,
+                // button grid immediately below the header separator.
+                let top_y = 33.0;
                 out.push(option_widget(s, Opt::Fov, cx - 154.0, top_y, 150.0));
                 out.push(button(
                     cx + 4.0,
@@ -200,7 +200,9 @@ impl OptionsUi {
                     tr("options.online"),
                     Act::Push(Page::Online),
                 ));
-                let gy = top_y + 20.0 + top_gap;
+                let gy = (61.0 + 8.0f32)
+                    .min(h - 33.0 - rows * step)
+                    .max(top_y + 24.0);
                 for (i, mut b) in buttons.into_iter().enumerate() {
                     b.x = cx - 158.0 + 4.0 + (i % 2) as f32 * 158.0;
                     b.y = gy + (i / 2) as f32 * step;
