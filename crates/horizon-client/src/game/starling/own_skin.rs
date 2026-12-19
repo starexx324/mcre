@@ -70,7 +70,7 @@ enum Worn {
 
 impl Game<'_> {
     /// Root game/player folder (`home_of` config/).
-    fn player_dir() -> PathBuf {
+    pub(in crate::game) fn player_dir() -> PathBuf {
         horizon_client::logging::home_of(
             Self::options_path()
                 .parent()
