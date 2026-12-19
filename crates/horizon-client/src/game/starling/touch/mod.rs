@@ -1058,7 +1058,7 @@ impl Game<'_> {
             self.touch.context = context;
             self.touch.wanted = matches!(
                 context,
-                Some("chat" | "sign" | "book" | "command" | "mod" | "catalog")
+                Some("chat" | "sign" | "book" | "command" | "mod")
             );
             // The finger that opened it lifts on the new screen: that is not a tap beside its field.
             if self.touch.wanted {
@@ -1197,10 +1197,6 @@ impl Game<'_> {
     }
 
     pub(super) fn text_context(&mut self) -> Option<&'static str> {
-        #[cfg(target_os = "android")]
-        if self.catalog_typing() {
-            return Some("catalog");
-        }
         // A server's dialog takes the input over whatever is under it (`text_field_focused`).
         if self.dialog_open() {
             return self.dialog_typing().then_some("dialog");

@@ -39,6 +39,7 @@
     <application
         android:label="@LABEL@"
         android:icon="@mipmap/ic_launcher"
+        android:roundIcon="@mipmap/ic_launcher"
         android:hasCode="true"
         android:isGame="true"
         android:appCategory="game"
