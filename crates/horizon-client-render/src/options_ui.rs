@@ -286,7 +286,6 @@ impl Opt {
             Opt::TouchOffhand => "Swap hands button",
             Opt::TouchShield => "Raise shield with",
             Opt::TouchButtonScale => "Control button size",
-            Opt::TouchInteract => "Interact button",
             Opt::TouchLeftHand => "Left handed",
             Opt::TouchSprintButton => "Sprint button",
             Opt::TouchSprintToggle => "Toggle sprint button",
@@ -750,14 +749,6 @@ impl Opt {
             ),
             Opt::TouchButtonScale => Some(format!("{:.0}%", s.touch.button_scale * 100.0)),
             Opt::TouchAnalog => Some(if s.touch.analog_movement { "ON" } else { "OFF" }.into()),
-            Opt::TouchInteract => Some(
-                if s.touch.contextual_interact {
-                    "ON"
-                } else {
-                    "OFF"
-                }
-                .into(),
-            ),
             Opt::TouchLeftHand => Some(if s.touch.left_handed { "ON" } else { "OFF" }.into()),
             Opt::TouchSprintButton => Some(if s.touch.sprint_button { "ON" } else { "OFF" }.into()),
             Opt::TouchSprintToggle => Some(if s.touch.sprint_toggle { "ON" } else { "OFF" }.into()),
@@ -1393,7 +1384,6 @@ impl Opt {
             }
             Opt::AndroidGyroscope => s.touch.gyroscope ^= true,
             Opt::TouchAnalog => s.touch.analog_movement ^= true,
-            Opt::TouchInteract => s.touch.contextual_interact ^= true,
             Opt::TouchMouseButton => s.touch.virtual_mouse_enabled ^= true,
             Opt::TouchKeyboardButton => s.touch.keyboard_button ^= true,
             Opt::TouchOffhand => s.touch.offhand_button ^= true,
@@ -2228,15 +2218,13 @@ pub(crate) enum Act {
     ShaderReset,
     ShaderOption(u16),
     ShaderScreen(String),
-    /// The creative screen with the inventory beside it, or as the game draws it.
-    BedrockInventory,
     /// The touch layout editor (phones) and Control actions merged into Controls.
     TouchLayout,
+    TouchCyclePreset,
     TouchResetVisibility,
-    TouchTriggerKey(winit::keyboard::KeyCode),
-    OpenTouchKeyboard,
-    OpenTouchLogs,
-    ForceKill,
+    /// Controller Settings: bind a gamepad action or reset all bindings.
+    PadBind(&'static str),
+    PadResetBinds,
     /// A key a native mod registered (mod, mapping) waits for a key, or is reset.
     ModKey(usize, usize),
     ResetModKey(usize, usize),
@@ -2491,10 +2479,6 @@ pub enum Event {
     /// Close the options and edit the touch controls' layout over the world.
     TouchLayout,
     TouchResetVisibility,
-    TouchTriggerKey(winit::keyboard::KeyCode),
-    OpenTouchKeyboard,
-    OpenTouchLogs,
-    ForceKill,
     /// The Custom Buttons page opened: `Settings::custom_buttons` takes what the layout has.
     OpenCustomButtons,
     /// The player's own touch buttons changed: the layout takes them.
@@ -3491,6 +3475,8 @@ impl OptionsUi {
                     | Page::ModBrowser
                     | Page::ShaderPacks
                     | Page::ShaderOptions
+                    | Page::Controller
+                    | Page::PadBinds
             )
     }
     /// Whether a text field shown now has the focus: the language and settings searches, the
@@ -4138,6 +4124,8 @@ impl OptionsUi {
                 | Page::ModBrowser
                 | Page::ShaderPacks
                 | Page::ShaderOptions
+                | Page::Controller
+                | Page::PadBinds
         ) {
             self.settings_search.set_value("");
             self.settings_search.focused = false;
@@ -4819,6 +4807,8 @@ impl OptionsUi {
             Page::Video => self.filter_option_rows(self.video_rows(s)),
             Page::ShaderPacks => self.filter_option_rows(self.shader_packs_rows(s)),
             Page::ShaderOptions => self.filter_option_rows(self.shader_options_rows(s)),
+            Page::Controller => self.filter_option_rows(self.controller_rows(s)),
+            Page::PadBinds => self.filter_option_rows(self.pad_binds_rows(s)),
             Page::Sound => {
                 // SoundOptionsScreen, without Audio Device: Horizon opens the
                 // output device itself and cannot switch it.
@@ -4910,6 +4900,21 @@ impl OptionsUi {
                     buf.push(opt_w(Opt::TouchMode));
                     buf.push(opt_w(Opt::PauseOnLostFocus));
                     buf.push(opt_w(Opt::TouchGameAnimations));
+                    let preset_label = if s.touch.preset_name.trim().is_empty() {
+                        "Default"
+                    } else {
+                        s.touch.preset_name.trim()
+                    };
+                    buf.push(button(
+                        0.0,
+                        0.0,
+                        150.0,
+                        Text::option_name_value(
+                            Text::literal("Control Preset"),
+                            Text::literal(preset_label),
+                        ),
+                        Act::TouchCyclePreset,
+                    ));
                     buf.push(button(
                         0.0,
                         0.0,
@@ -4947,13 +4952,6 @@ impl OptionsUi {
                     for opt in controls {
                         buf.push(opt_w(opt));
                     }
-                    buf.push(button(
-                        0.0,
-                        0.0,
-                        150.0,
-                        Text::literal("Bedrock Inventory: ").append(on_off(s.bedrock_inventory)),
-                        Act::BedrockInventory,
-                    ));
                     flush_buttons(&mut rows, &mut buf);
 
                     rows.push(Row::SectionTitle("Aiming & Sensitivity".into()));
@@ -4986,7 +4984,6 @@ impl OptionsUi {
                         Opt::TouchSprintButton,
                         Opt::TouchSprintToggle,
                         Opt::TouchInventoryControls,
-                        Opt::TouchInteract,
                         Opt::TouchSwapJumpSneak,
                         Opt::TouchAvoidCutout,
                         Opt::TouchAnalog,
@@ -5009,45 +5006,9 @@ impl OptionsUi {
                     ));
                     flush_buttons(&mut rows, &mut buf);
 
-                    rows.push(Row::SectionTitle("Feedback & Quick Actions".into()));
+                    rows.push(Row::SectionTitle("Feedback".into()));
                     buf.push(opt_w(Opt::TouchUiVibration));
                     buf.push(opt_w(Opt::TouchGameVibration));
-                    for (label, key) in [
-                        ("F1", winit::keyboard::KeyCode::F1),
-                        ("F3", winit::keyboard::KeyCode::F3),
-                        ("F5", winit::keyboard::KeyCode::F5),
-                        ("Inv", winit::keyboard::KeyCode::KeyE),
-                        ("Chat", winit::keyboard::KeyCode::KeyT),
-                    ] {
-                        buf.push(button(
-                            0.0,
-                            0.0,
-                            150.0,
-                            Text::literal(label),
-                            Act::TouchTriggerKey(key),
-                        ));
-                    }
-                    buf.push(button(
-                        0.0,
-                        0.0,
-                        150.0,
-                        Text::literal("Keyboard"),
-                        Act::OpenTouchKeyboard,
-                    ));
-                    buf.push(button(
-                        0.0,
-                        0.0,
-                        150.0,
-                        Text::literal("Open Logs"),
-                        Act::OpenTouchLogs,
-                    ));
-                    buf.push(button(
-                        0.0,
-                        0.0,
-                        150.0,
-                        Text::literal("Force Kill"),
-                        Act::ForceKill,
-                    ));
                     flush_buttons(&mut rows, &mut buf);
                 } else {
                     rows.push(Row::SectionTitle("Controls".into()));
@@ -5079,74 +5040,32 @@ impl OptionsUi {
                         0.0,
                         0.0,
                         150.0,
-                        Text::literal("Bedrock Inventory: ").append(on_off(s.bedrock_inventory)),
-                        Act::BedrockInventory,
-                    ));
-                    buf.push(button(
-                        0.0,
-                        0.0,
-                        150.0,
                         Text::literal("Customize Layout..."),
                         Act::CustomButtons,
                     ));
                     flush_buttons(&mut rows, &mut buf);
                 }
-                self.filter_option_rows(rows)
-            }
-            Page::Touch => {
-                let mut rows = vec![Row::Header("Movement & Look Sensitivity")];
-                rows.push(Row::Big(Opt::TouchMode));
-                rows.extend(pairs(&[
-                    Opt::TouchCrosshairGestures,
-                    Opt::TouchAttackButtonLook,
-                    Opt::TouchSensitivity,
-                    Opt::TouchSensitivityHorizontal,
-                    Opt::TouchSensitivityVertical,
-                ]));
-                rows.push(Row::Header("Feedback"));
-                rows.extend(pairs(&[
-                    Opt::TouchUiVibration,
-                    Opt::TouchGameVibration,
-                ]));
-                rows.push(Row::Header("HUD Buttons & Layout"));
-                rows.extend(pairs(&[
-                    Opt::TouchMouseButton,
-                    Opt::TouchKeyboardButton,
-                    Opt::TouchOffhand,
-                    Opt::TouchShield,
-                    Opt::TouchButtonScale,
-                    Opt::TouchCircleSize,
-                    Opt::TouchAttackSide,
-                    Opt::GuiScale,
-                    Opt::TouchLeftHand,
-                    Opt::TouchSwapJumpSneak,
-                    Opt::TouchAvoidCutout,
-                ]));
-                rows.push(Row::Header("Joystick, Actions & Gyroscope"));
-                rows.extend(pairs(&[
-                    Opt::TouchAnalog,
-                    Opt::TouchSprintButton,
-                    Opt::TouchSprintToggle,
-                    Opt::TouchInventoryControls,
-                    Opt::TouchInteract,
-                    Opt::TouchDynamicJoystick,
-                    Opt::TouchDynamicAreaX,
-                    Opt::TouchDynamicAreaY,
-                    Opt::AndroidGyroscope,
-                    Opt::AndroidGyroSensitivity,
-                ]));
-                rows.push(Row::Buttons(
-                    button(
+                if horizon_extras() {
+                    rows.push(Row::SectionTitle("Extras & Overlay HUD".into()));
+                    buf.push(button(
                         0.0,
                         0.0,
-                        310.0,
-                        Text::literal("Customize Touch & Classic Layout..."),
-                        Act::TouchLayout,
-                    ),
-                    None,
-                ));
+                        150.0,
+                        tr("horizon.pages.open.extras"),
+                        Act::Push(Page::Extras),
+                    ));
+                    buf.push(button(
+                        0.0,
+                        0.0,
+                        150.0,
+                        tr("horizon.pages.open.pvp"),
+                        Act::Push(Page::Pvp),
+                    ));
+                    flush_buttons(&mut rows, &mut buf);
+                }
                 self.filter_option_rows(rows)
             }
+            Page::Touch => Vec::new(),
             Page::Mouse => pairs(MOUSE_OPTIONS),
             Page::Chat => pairs(&[
                 Opt::ChatVisibility,
@@ -5179,6 +5098,23 @@ impl OptionsUi {
                     )),
                 )];
                 rows.extend(pairs(&ACCESSIBILITY_OPTIONS[1..]));
+                if horizon_extras() {
+                    rows.push(Row::SectionTitle("AI".into()));
+                    let mut ai_widgets = Vec::new();
+                    let mut no_ai = self.extra_button(s, crate::extras::Item::NoAi);
+                    no_ai.w = 150.0;
+                    ai_widgets.push(no_ai);
+                    if !s.extras.no_ai {
+                        ai_widgets.push(button(
+                            0.0,
+                            0.0,
+                            150.0,
+                            tr("horizon.pages.open.agent"),
+                            Act::Push(Page::Agent),
+                        ));
+                    }
+                    flush_buttons(&mut rows, &mut ai_widgets);
+                }
                 rows
             }
             Page::Font => pairs(&[Opt::ForceUnicode, Opt::JapaneseGlyphs]),
@@ -5519,45 +5455,21 @@ impl OptionsUi {
             }
         }
         if horizon_extras() {
-            rows.push(Row::SectionTitle("Extras & AI".into()));
-            let mut extra_widgets = vec![
-                button(
-                    0.0,
-                    0.0,
-                    150.0,
-                    tr("horizon.pages.open.extras"),
-                    Act::Push(Page::Extras),
-                ),
-                button(
-                    0.0,
-                    0.0,
-                    150.0,
-                    tr("horizon.pages.open.pvp"),
-                    Act::Push(Page::Pvp),
-                ),
-            ];
-            let mut no_ai = self.extra_button(s, crate::extras::Item::NoAi);
-            no_ai.w = 150.0;
-            extra_widgets.push(no_ai);
-            if !s.extras.no_ai {
-                extra_widgets.push(button(
-                    0.0,
-                    0.0,
-                    150.0,
-                    tr("horizon.pages.open.agent"),
-                    Act::Push(Page::Agent),
-                ));
+            let added = Self::horizon_setting_pages();
+            if !added.is_empty() {
+                rows.push(Row::SectionTitle("More".into()));
+                let mut extra_widgets = Vec::new();
+                for (page, title) in added {
+                    extra_widgets.push(button(
+                        0.0,
+                        0.0,
+                        150.0,
+                        Text::literal(format!("{title}...")),
+                        Act::Push(Page::Added(page)),
+                    ));
+                }
+                flush_buttons(&mut rows, &mut extra_widgets);
             }
-            for (page, title) in Self::horizon_setting_pages() {
-                extra_widgets.push(button(
-                    0.0,
-                    0.0,
-                    150.0,
-                    Text::literal(format!("{title}...")),
-                    Act::Push(Page::Added(page)),
-                ));
-            }
-            flush_buttons(&mut rows, &mut extra_widgets);
         }
         rows
     }
@@ -5669,7 +5581,120 @@ impl OptionsUi {
             }
             flush_buttons(&mut rows, &mut pack_buttons);
         }
-        rows.push(Row::Note(shader_folder_note()));
+        rows
+    }
+    /// Controller Settings rendered with standard Options widgets (no APP-based UI shell).
+    fn controller_rows(&self, s: &Settings) -> Vec<Row> {
+        use crate::controller_ui::{self, Item, Page as CPage};
+        let mut rows = Vec::new();
+        let mut buf = Vec::new();
+        rows.push(Row::SectionTitle("Bindings & Radial".into()));
+        buf.push(button(
+            0.0,
+            0.0,
+            150.0,
+            Text::literal("Bindings..."),
+            Act::Push(Page::PadBinds),
+        ));
+        buf.push(button(
+            0.0,
+            0.0,
+            150.0,
+            Text::literal("Radial Menu..."),
+            Act::Push(Page::ControllerRadial),
+        ));
+        flush_buttons(&mut rows, &mut buf);
+        for (cpage, groups) in controller_ui::rows() {
+            if cpage == CPage::Bindings {
+                continue;
+            }
+            rows.push(Row::SectionTitle(lang::get(cpage.name())));
+            for (group_name, settings) in groups {
+                let mut widgets = Vec::new();
+                let mut info_notes = Vec::new();
+                for setting in settings {
+                    match setting.item {
+                        Item::Option(opt) => {
+                            widgets.push(option_widget_with(s, &self.output, opt, 0.0, 0.0, 150.0));
+                        }
+                        Item::Info(info) => {
+                            let (name, value) = self.controller.screen.context.read(info);
+                            info_notes.push(format!("{}: {value}", lang::get(name)));
+                        }
+                        Item::Bind(_) | Item::ResetBinds | Item::Radial => {}
+                    }
+                }
+                if !group_name.is_empty() && (!widgets.is_empty() || !info_notes.is_empty()) {
+                    rows.push(Row::Heading(lang::get(group_name)));
+                }
+                for note in info_notes {
+                    rows.push(Row::Note(note));
+                }
+                flush_buttons(&mut rows, &mut widgets);
+            }
+        }
+        rows
+    }
+    /// Controller button bindings rendered with standard Options widgets (no APP-based UI shell).
+    fn pad_binds_rows(&self, s: &Settings) -> Vec<Row> {
+        use crate::controller_ui::{self, Item, Page as CPage};
+        use crate::gamepad::{self, GlyphOf};
+        use crate::pad_glyph::Glyph;
+        let mut rows = Vec::new();
+        let glyphs = self.controller.screen.context.glyphs;
+        for (cpage, groups) in controller_ui::rows() {
+            if cpage != CPage::Bindings {
+                continue;
+            }
+            rows.push(Row::SectionTitle(lang::get(cpage.name())));
+            for (group_name, settings) in groups {
+                let mut widgets = Vec::new();
+                for setting in settings {
+                    match setting.item {
+                        Item::Bind(action) => {
+                            let name = lang::get(gamepad::action_caption(action));
+                            let value = if self.selected_pad_action == Some(action) {
+                                Text::literal("> ... <").with_color(text::YELLOW)
+                            } else {
+                                let label = Glyph::of(GlyphOf::Bound(action), &s.controller, glyphs)
+                                    .map_or("Unbound", |g| g.label());
+                                Text::literal(label)
+                            };
+                            widgets.push(button(
+                                0.0,
+                                0.0,
+                                150.0,
+                                Text::option_name_value(Text::literal(name), value),
+                                Act::PadBind(action),
+                            ));
+                        }
+                        Item::Radial => {
+                            widgets.push(button(
+                                0.0,
+                                0.0,
+                                150.0,
+                                Text::literal("Radial Menu..."),
+                                Act::Push(Page::ControllerRadial),
+                            ));
+                        }
+                        Item::ResetBinds => {
+                            widgets.push(button(
+                                0.0,
+                                0.0,
+                                150.0,
+                                Text::literal("Reset All Bindings"),
+                                Act::PadResetBinds,
+                            ));
+                        }
+                        Item::Option(_) | Item::Info(_) => {}
+                    }
+                }
+                if !group_name.is_empty() && !widgets.is_empty() {
+                    rows.push(Row::Heading(lang::get(group_name)));
+                }
+                flush_buttons(&mut rows, &mut widgets);
+            }
+        }
         rows
     }
     /// Shader Options screen styled like Video Settings (yellow main titles, white sub-titles,
@@ -6256,11 +6281,11 @@ impl OptionsUi {
         if self.page() == Page::ControllerRadialName {
             return self.click_radial_name(s, atlas, (x, y), size, drag || right);
         }
+        // Waiting on a controller button: a click cancels the wait.
+        if !drag && self.selected_pad_action.take().is_some() {
+            return Vec::new();
+        }
         if self.shell().is_some() {
-            // Waiting on a controller button: a click cancels the wait.
-            if !drag && self.selected_pad_action.take().is_some() {
-                return Vec::new();
-            }
             // Waiting on a key: a mouse button binds, as on Key Binds.
             if self.selected_key.is_some() && !drag {
                 let button = if right {
@@ -6362,6 +6387,8 @@ impl OptionsUi {
                     | Page::ModBrowser
                     | Page::ShaderPacks
                     | Page::ShaderOptions
+                    | Page::Controller
+                    | Page::PadBinds
             )
         {
             let search = &mut self.settings_search;
@@ -6747,12 +6774,29 @@ impl OptionsUi {
                             events.push(Event::Changed);
                         }
                         Act::TouchLayout => events.push(Event::TouchLayout),
+                        Act::TouchCyclePreset => {
+                            let home = crate::logging::game_home();
+                            let style = s.touch.control_style;
+                            let presets = crate::android_controls::Settings::list_presets(&home, style);
+                            if presets.len() > 1 {
+                                let active = s.touch.active_preset_for(style).to_owned();
+                                let next_idx = presets
+                                    .iter()
+                                    .position(|p| p.id == active)
+                                    .map_or(0, |i| (i + 1) % presets.len());
+                                let next_id = presets[next_idx].id.clone();
+                                s.touch.select_preset(&home, style, &next_id);
+                                events.push(Event::Changed);
+                            }
+                        }
                         Act::TouchResetVisibility => events.push(Event::TouchResetVisibility),
-                        Act::TouchTriggerKey(key) => events.push(Event::TouchTriggerKey(*key)),
-                        Act::OpenTouchKeyboard => events.push(Event::OpenTouchKeyboard),
-                        Act::OpenTouchLogs => events.push(Event::OpenTouchLogs),
-                        Act::ForceKill => events.push(Event::ForceKill),
-                        Act::BedrockInventory => s.bedrock_inventory = !s.bedrock_inventory,
+                        Act::PadBind(action) => {
+                            self.selected_pad_action = Some(*action);
+                        }
+                        Act::PadResetBinds => {
+                            s.controller.reset_bindings();
+                            events.push(Event::Changed);
+                        }
                         Act::HudEditor => events.push(Event::HudEditor),
                         Act::AccessibilityHelp => events.push(Event::AccessibilityHelp),
                         Act::Credits => events.push(Event::Credits),
@@ -7154,7 +7198,7 @@ impl OptionsUi {
                     self.pack_infos.clone(),
                     &self.pack_selection,
                 );
-                screen.browsing_allowed = self.pack_browser;
+                screen.browsing_allowed = false;
                 screen.changed = std::mem::take(&mut self.pack_reselected);
                 self.pack_screen = Some(screen);
             }
@@ -8134,12 +8178,10 @@ impl OptionsUi {
                         | Act::CanvasPlate
                         | Act::CanvasImport(_)
                         | Act::TouchLayout
+                        | Act::TouchCyclePreset
                         | Act::TouchResetVisibility
-                        | Act::TouchTriggerKey(_)
-                        | Act::OpenTouchKeyboard
-                        | Act::OpenTouchLogs
-                        | Act::ForceKill
-                        | Act::BedrockInventory
+                        | Act::PadBind(_)
+                        | Act::PadResetBinds
                         | Act::SkinModel
                         | Act::PickSkin
                         | Act::OpenSkinFolder

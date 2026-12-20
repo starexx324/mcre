@@ -19,7 +19,6 @@ impl OptionsUi {
         match self.page() {
             Page::ControllerRadial => Some(&self.radial),
             Page::ControllerRadialPick => Some(&self.radial_pick),
-            page if Self::controller_page(page).is_some() => Some(&self.controller),
             Page::PackOptions => Some(&self.pack_options),
             _ => None,
         }
@@ -28,7 +27,6 @@ impl OptionsUi {
         match self.page() {
             Page::ControllerRadial => Some(&mut self.radial),
             Page::ControllerRadialPick => Some(&mut self.radial_pick),
-            page if Self::controller_page(page).is_some() => Some(&mut self.controller),
             Page::PackOptions => Some(&mut self.pack_options),
             _ => None,
         }

@@ -217,13 +217,6 @@ impl Game<'_> {
             log::warn!("Controls settings: {e}");
         }
     }
-    pub(in crate::game) fn open_touch_logs(&mut self) {
-        if !mobile_platform::open_documents("reports") {
-            self.system_message(horizon_client::text::Text::literal(
-                "Could not open Reports. Logs are in the game folder's diagnostic/logs/ directory.",
-            ));
-        }
-    }
     pub(in crate::game) fn mobile_options_open(&mut self) {
         self.mobile_init();
         self.settings.touch = self.mobile.controls.settings.clone();
@@ -305,7 +298,8 @@ impl Game<'_> {
         let tc = &mut self.mobile.controls;
         tc.auxiliary_only = self.settings.keypad.enabled;
         tc.shield_available = shield_available;
-        tc.context_use = tc.settings.contextual_interact && context_use;
+        let _ = context_use;
+        tc.context_use = false;
         tc.classic_rendered_by_ui = true;
         tc.break_progress = breaking;
         tc.in_menu = in_menu;

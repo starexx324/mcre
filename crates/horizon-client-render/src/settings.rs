@@ -1017,7 +1017,6 @@ pub enum Opt {
     TouchOffhand,
     TouchShield,
     TouchButtonScale,
-    TouchInteract,
     TouchLeftHand,
     TouchSprintButton,
     TouchSprintToggle,

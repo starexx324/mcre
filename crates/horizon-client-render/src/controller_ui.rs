@@ -420,7 +420,7 @@ const RESET_ALL: &str = "controls.resetAll";
 
 impl Context {
     /// A line to read: its name (a language key) and what it says now.
-    fn read(&self, which: Info) -> (&'static str, String) {
+    pub(crate) fn read(&self, which: Info) -> (&'static str, String) {
         match which {
             Info::Player => ("Player profile", self.player.clone()),
             Info::Device => ("Controller", self.device_name()),

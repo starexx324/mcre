@@ -102,7 +102,7 @@ pub enum ControlStyle {
 impl ControlStyle {
     pub fn label(self) -> &'static str {
         match self {
-            Self::Mcpe => "MCPE (Default)",
+            Self::Mcpe => "MCPE",
             Self::Classic => "Classic",
         }
     }

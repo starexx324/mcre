@@ -25,12 +25,9 @@ pub enum Compat {
 
 /// The line under the title: where packs come from. A phone has no window to drop files on;
 /// they go in the game's folder in its shared storage (`datapacks` for data packs).
+#[allow(unused_variables)]
 fn drop_info(data: bool) -> Text {
-    if cfg!(target_os = "android") {
-        Text::literal(phone_drop_info(data, phone_game_folder().as_deref()))
-    } else {
-        tr("pack.dropInfo")
-    }
+    Text::empty()
 }
 /// The game's folder on a phone, unless it is in the app's own files.
 fn phone_game_folder() -> Option<std::path::PathBuf> {
@@ -1219,16 +1216,8 @@ impl PackScreen {
             }
             return out;
         }
-        let [(tx, ty), (dx, dy), _] = self.header(m);
+        let [(tx, ty), _, _] = self.header(m);
         d::string_widget(&mut out, m, &self.title(), tx, ty, 0);
-        d::string_widget(
-            &mut out,
-            m,
-            &drop_info(self.data).with_color(d::GRAY),
-            dx,
-            dy,
-            0,
-        );
         self.search.draw(&mut out, m, blink_ms, None);
         if self.browser.is_none() && self.search.contains(f64::from(mouse.0), f64::from(mouse.1)) {
             crate::widgets::text_cursor(true, true);
@@ -1243,7 +1232,9 @@ impl PackScreen {
     }
     /// The Add button and the screen it opens. `None` leaves the click to
     /// the vanilla screen beneath.
+    #[allow(unreachable_code, unused_variables)]
     fn browser_click(&mut self, m: &Measure, x: f64, y: f64) -> Option<Action> {
+        return None;
         if !self.browsing_allowed {
             return None;
         }
@@ -1374,7 +1365,9 @@ impl PackScreen {
     /// Horizon's Add button, and the screen it opens. Nothing is drawn
     /// unless the player turned `packBrowser` on, so the screen's vanilla
     /// parity is untouched by default.
+    #[allow(unreachable_code, unused_variables)]
     fn draw_browser(&self, out: &mut Vec<Draw>, m: &Measure, mouse: (i32, i32), now_ms: i64) {
+        return;
         if !self.browsing_allowed {
             return;
         }

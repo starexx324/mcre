@@ -45,7 +45,7 @@ impl std::fmt::Debug for Screen {
     }
 }
 fn rows(h: f32) -> usize {
-    (((h - 136.0) / 24.0).floor() as usize).clamp(1, 8)
+    (((h - 112.0) / 24.0).floor() as usize).clamp(1, 8)
 }
 fn label(p: &Player) -> String {
     let provider = match p {
@@ -350,16 +350,7 @@ impl Screen {
                     ));
                 }
                 out.extend([
-                    b(0.0, h - 76.0, 148.0, tr("previous"), offset > 0, 74),
-                    b(
-                        152.0,
-                        h - 76.0,
-                        148.0,
-                        tr("next"),
-                        offset + n < players.len(),
-                        75,
-                    ),
-                    b(50.0, h - 52.0, 200.0, tr("add"), true, 78),
+                    b(0.0, h - 52.0, 300.0, tr("add"), true, 78),
                     b(0.0, h - 28.0, 148.0, tr("files"), true, 79),
                     b(152.0, h - 28.0, 148.0, tr("done"), true, 69),
                 ]);
@@ -437,8 +428,6 @@ impl Screen {
                 self.page = Page::List;
                 self.dismiss_error = false;
             }
-            74 => self.offset = self.offset.saturating_sub(rows(h)),
-            75 => self.offset += rows(h),
             76 | 77 => {
                 self.clear();
                 self.page = if id == 76 { Page::Ely } else { Page::Offline };

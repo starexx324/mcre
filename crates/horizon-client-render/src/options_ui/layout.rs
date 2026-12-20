@@ -124,6 +124,8 @@ impl OptionsUi {
                 | Page::ModBrowser
                 | Page::ShaderPacks
                 | Page::ShaderOptions
+                | Page::Controller
+                | Page::PadBinds
         ) {
             self.settings_search.x = cx - 100.0;
             self.settings_search.y = 17.0;
@@ -678,6 +680,8 @@ impl OptionsUi {
                         | Page::ModBrowser
                         | Page::ShaderPacks
                         | Page::ShaderOptions
+                        | Page::Controller
+                        | Page::PadBinds
                 ) {
                     top = if page == Page::Video && s.horizon.api != s.startup_api {
                         50.0
@@ -709,6 +713,8 @@ impl OptionsUi {
                             | Page::ModBrowser
                             | Page::ShaderPacks
                             | Page::ShaderOptions
+                            | Page::Controller
+                            | Page::PadBinds
                     ) {
                         4.0
                     } else {

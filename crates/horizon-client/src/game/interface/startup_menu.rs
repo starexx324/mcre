@@ -914,14 +914,7 @@ impl Loading {
                         &additional,
                     );
                 }
-                Event::DownloadPack(i) => {
-                    let dir = packs::packs_dir();
-                    if let Some(screen) = &mut self.menu.options.pack_screen
-                        && let Some(browser) = &mut screen.browser
-                    {
-                        browser.download(i, &dir, horizon_core::VANILLA_VERSION);
-                    }
-                }
+                Event::DownloadPack(_) => {}
                 Event::DataPacks(ids) => {
                     let resources = self.vanilla_root.clone();
                     if let Some(title) = &mut self.menu.title {
@@ -1054,21 +1047,13 @@ impl Loading {
                 Event::NativeSettings(_)
                 | Event::NativeSetting(..)
                 | Event::HudEditor
-                | Event::NativeGame(_)
-                | Event::TouchTriggerKey(_)
-                | Event::OpenTouchKeyboard
-                | Event::OpenTouchLogs => {}
+                | Event::NativeGame(_) => {}
                 Event::TouchResetVisibility => {
                     #[cfg(target_os = "android")]
                     {
                         self.settings.touch.apply_visibility_preset_all();
                         let _ = self.settings.touch.save();
                     }
-                }
-                Event::ForceKill => {
-                    #[cfg(target_os = "android")]
-                    let _ = self.settings.touch.save();
-                    std::process::exit(0);
                 }
                 // Saved by `Changed`; the game reads the native mods' set as it starts.
                 Event::ModToggled(_) => {}

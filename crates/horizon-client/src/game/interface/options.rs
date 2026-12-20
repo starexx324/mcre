@@ -585,14 +585,7 @@ impl Game<'_> {
                 }
                 // Horizon's own Add button: the screen picked a hit, the game
                 // owns the folder it lands in.
-                Event::DownloadPack(i) => {
-                    let dir = super::packs::packs_dir();
-                    if let Some(screen) = &mut self.ui.options.pack_screen
-                        && let Some(browser) = &mut screen.browser
-                    {
-                        browser.download(i, &dir, horizon_core::VANILLA_VERSION);
-                    }
-                }
+                Event::DownloadPack(_) => {}
                 Event::DataPacks(ids) => {
                     let resources = self.vanilla_root();
                     if let Some(title) = &mut self.title {
@@ -615,38 +608,6 @@ impl Game<'_> {
                         let _ = self.settings.touch.save();
                         self.mobile_options_apply(true);
                     }
-                }
-                Event::TouchTriggerKey(key) => {
-                    #[cfg(target_os = "android")]
-                    {
-                        use horizon_client::debug_keys::KeyAction;
-                        self.screen = Screen::Playing;
-                        self.dragging = false;
-                        if !self.debug_key(key, KeyAction::Press) {
-                            let _ = self.key_pressed(key, key);
-                        }
-                        self.debug_key(key, KeyAction::Release);
-                        if matches!(key, KeyCode::KeyT | KeyCode::Slash)
-                            && self.screen == Screen::Chat
-                        {
-                            self.android_show_keyboard();
-                        }
-                    }
-                    #[cfg(not(target_os = "android"))]
-                    let _ = key;
-                }
-                Event::OpenTouchKeyboard => {
-                    #[cfg(target_os = "android")]
-                    self.android_show_keyboard();
-                }
-                Event::OpenTouchLogs => {
-                    #[cfg(target_os = "android")]
-                    self.open_touch_logs();
-                }
-                Event::ForceKill => {
-                    #[cfg(target_os = "android")]
-                    let _ = self.mobile.controls.settings.save();
-                    std::process::exit(0);
                 }
                 // The Mods screen's links go through ConfirmLinkScreen, back to the options.
                 Event::OpenLink(url) => self.confirm_untrusted_link(&url, Screen::Options),

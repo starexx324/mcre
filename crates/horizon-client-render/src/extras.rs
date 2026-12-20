@@ -565,7 +565,6 @@ pub fn rows() -> Vec<Result<Item, &'static str>> {
         Ok(MusicPage),
         Err("horizon.extras.header.menus"),
         Ok(WheelCyclesSettings),
-        Ok(PackBrowser),
     ]
 }
 impl Item {

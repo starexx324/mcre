@@ -893,7 +893,7 @@ const PEAK_POSITIONS: u32 = crate::graphics::PEAK_STEPS + 1;
 impl H {
     pub fn caption(self) -> &'static str {
         match self {
-            H::Preset => "Horizon Preset",
+            H::Preset => "Preset",
             H::LodDistance => "LOD Distance",
             H::FarDetail => "Far Detail",
             H::BlueMapAutoDetect => "Find BlueMap",
@@ -1018,7 +1018,7 @@ impl H {
     fn label(self, s: &Settings, out: &EffectiveOutput) -> Text {
         let g = &s.horizon;
         match self {
-            H::Preset => labelled("Horizon Preset", g.preset.label()),
+            H::Preset => labelled("Preset", g.preset.label()),
             H::LodDistance => match g.lod_distance {
                 0 => labelled("LOD Distance", "Off"),
                 n => labelled("LOD Distance", lang::tr("%s chunks", &[&n])),
@@ -2028,7 +2028,7 @@ mod tests {
         let general = |item| (Page::General, item);
         assert!(found.contains(&general(Item::Horizon(H::Preset))));
         assert!(found.contains(&general(Item::Vanilla(Opt::Preset))));
-        ui.set_search("horizon preset");
+        ui.set_search("preset");
         assert_eq!(ui.listed(&s, SIZE), [general(Item::Horizon(H::Preset))]);
         ui.set_search("hdr");
         let [x, y, w, h] = cols.page(Page::ALL.len() - 1);

@@ -627,6 +627,8 @@ impl OptionsUi {
                 | Page::ModBrowser
                 | Page::ShaderPacks
                 | Page::ShaderOptions
+                | Page::Controller
+                | Page::PadBinds
         ) {
             let mut search = self.settings_search.clone();
             if self.focus == Some(FocusId::Search) {

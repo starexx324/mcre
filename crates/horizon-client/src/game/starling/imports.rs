@@ -310,9 +310,7 @@ impl Imports {
 
     /// Whether the banner is on screen, so the caller draws often enough for it to move.
     pub(super) fn animating(&self) -> bool {
-        self.banner
-            .as_ref()
-            .is_some_and(|b| !b.gone(Instant::now()))
+        false
     }
 
     /// The banner across the top of the screen, while an import runs and for a while after.
@@ -667,37 +665,15 @@ impl super::Game<'_> {
                 _ => {}
             }
         }
-        for chime in self.imports.take_sounds() {
-            self.audio.play_samples(chime.samples(), RATE, chime.gain());
-        }
+        let _ = self.imports.take_sounds();
     }
 
-    pub(super) fn draw_imports(&self, batch: &mut HudBatch) {
-        self.imports.draw(&self.gui.atlas, batch);
-    }
+    pub(super) fn draw_imports(&self, _batch: &mut HudBatch) {}
 }
 
 impl super::Loading {
-    /// The banner's sounds while the game is set up: an output of its own, as the fishing's, the
-    /// game's own sounds not being there yet.
     pub(super) fn play_import_sounds(&mut self) {
-        let chimes = self.imports.take_sounds();
-        if chimes.is_empty() {
-            return;
-        }
-        let audio = self.audio.get_or_insert_with(|| {
-            let mut audio = super::Audio::with_registry(
-                &horizon_assets::resource_source::ResourceSource::directory(
-                    self.vanilla_root.clone(),
-                ),
-                Default::default(),
-            );
-            audio.master = self.settings.master_volume;
-            audio
-        });
-        for chime in chimes {
-            audio.play_samples(chime.samples(), RATE, chime.gain());
-        }
+        let _ = self.imports.take_sounds();
     }
 }
 
