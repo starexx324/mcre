@@ -700,7 +700,7 @@ impl Default for Settings {
             auto_jump: false,
             vibrate: true,
             ui_vibrate: false,
-            show_control_hub: true,
+            show_control_hub: false,
             avoid_cutout: true,
             button_visibility: [0; 14],
             horizontal_margin: 0.0,

@@ -71,8 +71,8 @@ public final class ControlEditorActivity extends Activity {
     private static final int PICK_IMAGE = 5101;
     private static final String PREFS_NAME = "app_prefs";
     private static final String PREF_ACTIVE_MAP = "active_controlmap";
-    private static final int BG_BACKDROP = 0x4D222222; // #222 at 30% opacity
-    private static final int PANEL_BG = 0xE6222222;
+    private static final int BG_BACKDROP = 0xFF333333; // solid #333 matching sidebar
+    private static final int PANEL_BG = 0xFF333333;    // solid #333, no transparency
     private static final int PANEL_BORDER = 0xFF3A3A3A;
     private static final int ACCENT = 0xFF64B5F6;
     private static final int DEFAULT_BTN_COLOR = 0x99000000; // black at 60% opacity
@@ -80,11 +80,19 @@ public final class ControlEditorActivity extends Activity {
 
     private static final String[] KEY_MAPPINGS = {
         "UNKNOWN",
-        "W", "A", "S", "D", "SPACE", "SHIFT", "CTRL", "ALT", "TAB", "ESC", "ENTER",
-        "E", "Q", "F", "T", "/", "1", "2", "3", "4", "5", "6", "7", "8", "9",
-        "F1", "F2", "F3", "F4", "F5", "F6", "F7", "F8", "F9", "F10", "F11", "F12",
-        "MOUSE_LEFT", "MOUSE_RIGHT", "MOUSE_MIDDLE", "VIRTUAL_MOUSE", "GUI", "KEYBOARD",
-        "PERSPECTIVE", "DEBUG", "CHAT", "INV", "DROP", "SWAP"
+        "MOUSE_LEFT", "MOUSE_RIGHT", "MOUSE_MIDDLE",
+        "SPECIAL_MOUSE", "SPECIAL_GUI", "SPECIAL_KEYBOARD",
+        "KEY_W", "KEY_A", "KEY_S", "KEY_D", "KEY_SPACE",
+        "KEY_LEFT_SHIFT", "KEY_RIGHT_SHIFT", "KEY_LEFT_CONTROL", "KEY_RIGHT_CONTROL",
+        "KEY_LEFT_ALT", "KEY_RIGHT_ALT", "KEY_TAB", "KEY_ESCAPE", "KEY_ENTER", "KEY_BACKSPACE",
+        "KEY_Q", "KEY_E", "KEY_R", "KEY_T", "KEY_Y", "KEY_U", "KEY_I", "KEY_O", "KEY_P",
+        "KEY_F", "KEY_G", "KEY_H", "KEY_J", "KEY_K", "KEY_L",
+        "KEY_Z", "KEY_X", "KEY_C", "KEY_V", "KEY_B", "KEY_N", "KEY_M",
+        "KEY_1", "KEY_2", "KEY_3", "KEY_4", "KEY_5", "KEY_6", "KEY_7", "KEY_8", "KEY_9", "KEY_0",
+        "KEY_F1", "KEY_F2", "KEY_F3", "KEY_F4", "KEY_F5", "KEY_F6",
+        "KEY_F7", "KEY_F8", "KEY_F9", "KEY_F10", "KEY_F11", "KEY_F12",
+        "KEY_SLASH", "KEY_PERIOD", "KEY_COMMA", "KEY_MINUS", "KEY_EQUAL", "KEY_GRAVE_ACCENT",
+        "KEY_UP", "KEY_DOWN", "KEY_LEFT", "KEY_RIGHT"
     };
 
     private Typeface noto;
@@ -184,11 +192,18 @@ public final class ControlEditorActivity extends Activity {
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
-        getWindow().setBackgroundDrawable(new ColorDrawable(0xFF1A1A1A));
+        getWindow().setBackgroundDrawable(new ColorDrawable(0xFF333333));
         noto = Typeface.create("sans-serif", Typeface.NORMAL);
 
         SharedPreferences prefs = getSharedPreferences(PREFS_NAME, MODE_PRIVATE);
         String savedFile = prefs.getString(PREF_ACTIVE_MAP, "default.json");
+        try {
+            File activeFile = new File(controlsDir(), "active.txt");
+            if (activeFile.isFile()) {
+                String fromDisk = new String(readAll(new FileInputStream(activeFile)), StandardCharsets.UTF_8).trim();
+                if (!fromDisk.isEmpty()) savedFile = fromDisk;
+            }
+        } catch (Throwable ignored) {}
         activeName = stripJsonExt(savedFile);
         if (activeName.isEmpty()) {
             activeName = "default";
@@ -366,22 +381,22 @@ public final class ControlEditorActivity extends Activity {
     private void seedDefaults() {
         buttons.clear();
         sticks.clear();
-        addPresetBtn("DEBUG", 0.055f, 0.06f, 68f, 32f, "F3");
-        addPresetBtn("CHAT", 0.145f, 0.06f, 62f, 32f, "T");
-        addPresetBtn("KEYBOARD", 0.24f, 0.06f, 76f, 32f, "KEYBOARD");
-        addPresetBtn("TAB", 0.34f, 0.06f, 54f, 32f, "TAB");
-        addPresetBtn("3RD", 0.055f, 0.145f, 68f, 32f, "F5");
-        addPresetBtn("MOUSE", 0.945f, 0.06f, 68f, 32f, "VIRTUAL_MOUSE");
+        addPresetBtn("DEBUG", 0.055f, 0.06f, 68f, 32f, "KEY_F3");
+        addPresetBtn("CHAT", 0.145f, 0.06f, 62f, 32f, "KEY_T");
+        addPresetBtn("KEYBOARD", 0.24f, 0.06f, 76f, 32f, "SPECIAL_KEYBOARD");
+        addPresetBtn("TAB", 0.34f, 0.06f, 54f, 32f, "KEY_TAB");
+        addPresetBtn("3RD", 0.055f, 0.145f, 68f, 32f, "KEY_F5");
+        addPresetBtn("MOUSE", 0.945f, 0.06f, 68f, 32f, "SPECIAL_MOUSE");
         addPresetBtn("PRI", 0.055f, 0.65f, 52f, 52f, "MOUSE_LEFT");
-        addPresetBtn("▲", 0.125f, 0.65f, 52f, 52f, "W");
+        addPresetBtn("▲", 0.125f, 0.65f, 52f, 52f, "KEY_W");
         addPresetBtn("SEC", 0.195f, 0.65f, 52f, 52f, "MOUSE_RIGHT");
-        addPresetBtn("◄", 0.055f, 0.77f, 52f, 52f, "A");
-        addPresetBtn("◇", 0.125f, 0.77f, 52f, 52f, "SHIFT");
-        addPresetBtn("►", 0.195f, 0.77f, 52f, 52f, "D");
-        addPresetBtn("GUI", 0.055f, 0.89f, 52f, 52f, "GUI");
-        addPresetBtn("▼", 0.125f, 0.89f, 52f, 52f, "S");
-        addPresetBtn("INV", 0.195f, 0.89f, 52f, 52f, "E");
-        addPresetBtn("JUMP", 0.90f, 0.80f, 60f, 60f, "SPACE");
+        addPresetBtn("◄", 0.055f, 0.77f, 52f, 52f, "KEY_A");
+        addPresetBtn("◇", 0.125f, 0.77f, 52f, 52f, "KEY_LEFT_SHIFT");
+        addPresetBtn("►", 0.195f, 0.77f, 52f, 52f, "KEY_D");
+        addPresetBtn("GUI", 0.055f, 0.89f, 52f, 52f, "SPECIAL_GUI");
+        addPresetBtn("▼", 0.125f, 0.89f, 52f, 52f, "KEY_S");
+        addPresetBtn("INV", 0.195f, 0.89f, 52f, 52f, "KEY_E");
+        addPresetBtn("JUMP", 0.90f, 0.80f, 60f, 60f, "KEY_SPACE");
     }
 
     private void addPresetBtn(String name, float cx, float cy, float w, float h, String key) {
@@ -522,6 +537,7 @@ public final class ControlEditorActivity extends Activity {
             fos.write(out.toString().getBytes(StandardCharsets.UTF_8));
             fos.close();
             activeName = clean;
+            writeActiveFile(clean + ".json");
             getSharedPreferences(PREFS_NAME, MODE_PRIVATE)
                     .edit()
                     .putString(PREF_ACTIVE_MAP, clean + ".json")
@@ -553,23 +569,79 @@ public final class ControlEditorActivity extends Activity {
         }
     }
 
+    private boolean drawerOnRight = true;
+
+    private void writeActiveFile(String fileName) {
+        try {
+            FileOutputStream af = new FileOutputStream(new File(controlsDir(), "active.txt"));
+            af.write(fileName.getBytes(StandardCharsets.UTF_8));
+            af.close();
+        } catch (Throwable ignored) {}
+    }
+
     private void closeSidebars() {
+        if (!drawerOpen) {
+            selectedBtn = null;
+            selectedStick = null;
+            floatingActions.setVisibility(View.GONE);
+            canvas.invalidate();
+            return;
+        }
         drawerOpen = false;
         contextDrawerOpen = false;
         selectedBtn = null;
         selectedStick = null;
-        drawerScrim.setVisibility(View.GONE);
-        drawerPanel.setVisibility(View.GONE);
         floatingActions.setVisibility(View.GONE);
+        float exitX = drawerOnRight ? dp(276) : -dp(276);
+        drawerPanel.animate().cancel();
+        drawerScrim.animate().cancel();
+        drawerScrim.animate().alpha(0f).setDuration(180).withEndAction(new Runnable() {
+            @Override public void run() {
+                if (!drawerOpen) drawerScrim.setVisibility(View.GONE);
+            }
+        }).start();
+        drawerPanel.animate()
+                .translationX(exitX)
+                .setDuration(200)
+                .setInterpolator(new android.view.animation.DecelerateInterpolator())
+                .withEndAction(new Runnable() {
+                    @Override public void run() {
+                        if (!drawerOpen) drawerPanel.setVisibility(View.GONE);
+                    }
+                })
+                .start();
         canvas.invalidate();
     }
 
     private void dockSidebar(boolean onRight) {
+        boolean wasOpen = drawerOpen && drawerOnRight == onRight;
+        drawerOnRight = onRight;
         FrameLayout.LayoutParams lp = (FrameLayout.LayoutParams) drawerPanel.getLayoutParams();
         lp.gravity = onRight ? Gravity.END : Gravity.START;
         drawerPanel.setLayoutParams(lp);
-        drawerScrim.setVisibility(View.VISIBLE);
-        drawerPanel.setVisibility(View.VISIBLE);
+        drawerPanel.setBackgroundColor(PANEL_BG);
+        drawerPanel.setElevation(dp(8));
+        drawerScrim.setBackgroundColor(0x55000000);
+        drawerPanel.animate().cancel();
+        drawerScrim.animate().cancel();
+        if (!wasOpen) {
+            float startX = onRight ? dp(276) : -dp(276);
+            drawerPanel.setTranslationX(startX);
+            drawerScrim.setAlpha(0f);
+            drawerScrim.setVisibility(View.VISIBLE);
+            drawerPanel.setVisibility(View.VISIBLE);
+            drawerScrim.animate().alpha(1f).setDuration(200).start();
+            drawerPanel.animate()
+                    .translationX(0f)
+                    .setDuration(220)
+                    .setInterpolator(new android.view.animation.DecelerateInterpolator())
+                    .start();
+        } else {
+            drawerPanel.setTranslationX(0f);
+            drawerScrim.setAlpha(1f);
+            drawerScrim.setVisibility(View.VISIBLE);
+            drawerPanel.setVisibility(View.VISIBLE);
+        }
         drawerOpen = true;
     }
 
@@ -788,6 +860,44 @@ public final class ControlEditorActivity extends Activity {
         sizeRow.addView(hEdit, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
         form.addView(sizeRow);
 
+        form.addView(makeLabel("Coordinate"));
+        LinearLayout posRow = new LinearLayout(this);
+        posRow.setOrientation(LinearLayout.HORIZONTAL);
+        posRow.setGravity(Gravity.CENTER_VERTICAL);
+        final float vwRef = Math.max(1f, root.getWidth());
+        final float vhRef = Math.max(1f, root.getHeight());
+        EditText pxEdit = makeBottomOutlinedEdit(trimNum(b.cx * vwRef),
+                InputType.TYPE_CLASS_NUMBER | InputType.TYPE_NUMBER_FLAG_DECIMAL);
+        pxEdit.setGravity(Gravity.CENTER_HORIZONTAL);
+        pxEdit.addTextChangedListener(new SimpleWatcher() {
+            @Override
+            public void after(String s) {
+                try {
+                    float px = Float.parseFloat(s.trim());
+                    b.cx = Math.max(0.02f, Math.min(0.98f, px / vwRef));
+                    canvas.invalidate();
+                } catch (Throwable ignored) {}
+            }
+        });
+        EditText pyEdit = makeBottomOutlinedEdit(trimNum(b.cy * vhRef),
+                InputType.TYPE_CLASS_NUMBER | InputType.TYPE_NUMBER_FLAG_DECIMAL);
+        pyEdit.setGravity(Gravity.CENTER_HORIZONTAL);
+        pyEdit.addTextChangedListener(new SimpleWatcher() {
+            @Override
+            public void after(String s) {
+                try {
+                    float py = Float.parseFloat(s.trim());
+                    b.cy = Math.max(0.02f, Math.min(0.98f, py / vhRef));
+                    canvas.invalidate();
+                } catch (Throwable ignored) {}
+            }
+        });
+        posRow.addView(makeLabel("X "));
+        posRow.addView(pxEdit, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        posRow.addView(makeLabel("  Y "));
+        posRow.addView(pyEdit, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        form.addView(posRow);
+
         form.addView(makeLabel("Mapping"));
         form.addView(makeMappingRow(b, 0, 1));
         form.addView(makeMappingRow(b, 2, 3));
@@ -946,6 +1056,44 @@ public final class ControlEditorActivity extends Activity {
         sizeRow.addView(makeLabel("  x  "));
         sizeRow.addView(hEdit, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
         form.addView(sizeRow);
+
+        form.addView(makeLabel("Coordinate"));
+        LinearLayout posRow = new LinearLayout(this);
+        posRow.setOrientation(LinearLayout.HORIZONTAL);
+        posRow.setGravity(Gravity.CENTER_VERTICAL);
+        final float vwRef = Math.max(1f, root.getWidth());
+        final float vhRef = Math.max(1f, root.getHeight());
+        EditText pxEdit = makeBottomOutlinedEdit(trimNum(j.cx * vwRef),
+                InputType.TYPE_CLASS_NUMBER | InputType.TYPE_NUMBER_FLAG_DECIMAL);
+        pxEdit.setGravity(Gravity.CENTER_HORIZONTAL);
+        pxEdit.addTextChangedListener(new SimpleWatcher() {
+            @Override
+            public void after(String s) {
+                try {
+                    float px = Float.parseFloat(s.trim());
+                    j.cx = Math.max(0.02f, Math.min(0.98f, px / vwRef));
+                    canvas.invalidate();
+                } catch (Throwable ignored) {}
+            }
+        });
+        EditText pyEdit = makeBottomOutlinedEdit(trimNum(j.cy * vhRef),
+                InputType.TYPE_CLASS_NUMBER | InputType.TYPE_NUMBER_FLAG_DECIMAL);
+        pyEdit.setGravity(Gravity.CENTER_HORIZONTAL);
+        pyEdit.addTextChangedListener(new SimpleWatcher() {
+            @Override
+            public void after(String s) {
+                try {
+                    float py = Float.parseFloat(s.trim());
+                    j.cy = Math.max(0.02f, Math.min(0.98f, py / vhRef));
+                    canvas.invalidate();
+                } catch (Throwable ignored) {}
+            }
+        });
+        posRow.addView(makeLabel("X "));
+        posRow.addView(pxEdit, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        posRow.addView(makeLabel("  Y "));
+        posRow.addView(pyEdit, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        form.addView(posRow);
 
         form.addView(makeSwitchRow("Forward lock", j.forwardLock, new CompoundButton.OnCheckedChangeListener() {
             @Override public void onCheckedChanged(CompoundButton cb, boolean on) { j.forwardLock = on; }
@@ -1155,6 +1303,7 @@ public final class ControlEditorActivity extends Activity {
                         String file = names.get(which);
                         activeName = stripJsonExt(file);
                         loadControlMap(new File(controlsDir(), file), false);
+                        writeActiveFile(file);
                         getSharedPreferences(PREFS_NAME, MODE_PRIVATE)
                                 .edit()
                                 .putString(PREF_ACTIVE_MAP, file)

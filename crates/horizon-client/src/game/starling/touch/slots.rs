@@ -804,38 +804,14 @@ impl Game<'_> {
             return;
         };
         let (x, y) = self.touch_slot_gui(p.slot, batch);
+        self.cursor = (x + 8.0, y + 8.0);
         let atlas = &self.gui.atlas;
         if p.half {
             batch.fill(atlas, x + 1.0, y + 1.0, 14.0, 2.0, rgba(60, 60, 60, 255));
             batch.fill(atlas, x + 1.0, y + 1.0, 7.0, 2.0, rgba(85, 255, 85, 255));
         }
-        let window = self.window_image(batch);
-        // Bedrock Inventory's two windows count as one: no slot of either under the tooltip.
-        let (left, right) = if self.screen == Screen::Creative {
-            Self::creative_bounds(batch)
-        } else {
-            (window.left as f32, (window.left + window.width) as f32)
-        };
-        // Clear of the window's frame and of the tooltip's own, on the roomier side; lines too
-        // long for it wrap (a phone's GUI is narrow).
-        const GAP: f32 = 8.0;
-        let (room_right, room_left) = (batch.width - right - GAP - 4.0, left - GAP - 4.0);
-        let room = room_right.max(room_left);
-        let lines = self.wrap_tooltip(self.stack_tooltip(&stack), room);
-        let width = lines
-            .iter()
-            .map(|(t, _)| self.gui.atlas.font.width_text(t))
-            .fold(0.0, f32::max);
-        let (tx, ty) = if width <= room_right {
-            (right + GAP, y + 4.0)
-        } else if width <= room_left {
-            (left - GAP - width, y + 4.0)
-        } else {
-            let bottom = (window.top + window.height) as f32;
-            ((x + 8.0 - width / 2.0).max(4.0), bottom + GAP)
-        };
-        // draw_tooltip puts the box 12 right of and 12 above the point it is given.
-        self.draw_tooltip_lines(batch, &lines, tx - 12.0, ty + 12.0);
+        let lines = self.stack_tooltip(&stack);
+        self.draw_tooltip_lines(batch, &lines, x + 8.0, y + 8.0);
     }
 
     /// Tooltip lines wrapped to `width` GUI pixels (left whole when that is too narrow to read).

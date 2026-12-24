@@ -148,7 +148,7 @@ fn pause_buttons(
     let (x0, y0) = pause_grid(w, h, extra);
     let down = 24.0 * f32::from(extra);
     let mut v = vec![
-        (x0 + 4.0, y0 + 50.0, 204.0, "Continue", 0, true),
+        (x0 + 4.0, y0 + 50.0, 204.0, "menu.returnToGame", 0, true),
         (x0 + 4.0, y0 + 74.0, 98.0, "gui.advancements", 4, true),
         (x0 + 110.0, y0 + 74.0, 98.0, "gui.stats", 3, true),
     ];
@@ -407,7 +407,6 @@ impl Game<'_> {
             let hover = active && (ui::hovered(self.cursor, x, y, bw, 20.0) || is_focused);
             let label = match (id, &additions) {
                 (14, Some((label, _))) => label.clone(),
-                (0, _) => Text::literal("Continue"),
                 (16, _) => Text::literal("Mods..."),
                 _ if self.options.split_guest && key == "menu.disconnect" => {
                     Text::translate("horizon.split.leave", &[])

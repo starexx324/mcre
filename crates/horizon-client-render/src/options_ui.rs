@@ -283,6 +283,7 @@ impl Opt {
             Opt::TouchSensitivityVertical => "Vertical sensitivity",
             Opt::TouchMouseButton => "Virtual Mouse Button",
             Opt::TouchKeyboardButton => "Keyboard Button",
+            Opt::TouchMoreButton => "More (...) button",
             Opt::TouchOffhand => "Swap hands button",
             Opt::TouchShield => "Raise shield with",
             Opt::TouchButtonScale => "Control button size",
@@ -716,6 +717,9 @@ impl Opt {
             ),
             Opt::TouchKeyboardButton => {
                 Some(if s.touch.keyboard_button { "On" } else { "Off" }.into())
+            }
+            Opt::TouchMoreButton => {
+                Some(if s.touch.show_control_hub { "ON" } else { "OFF" }.into())
             }
             Opt::TouchOffhand => Some(if s.touch.offhand_button { "On" } else { "Off" }.into()),
             Opt::TouchShield => Some(
@@ -1386,6 +1390,7 @@ impl Opt {
             Opt::TouchAnalog => s.touch.analog_movement ^= true,
             Opt::TouchMouseButton => s.touch.virtual_mouse_enabled ^= true,
             Opt::TouchKeyboardButton => s.touch.keyboard_button ^= true,
+            Opt::TouchMoreButton => s.touch.show_control_hub ^= true,
             Opt::TouchOffhand => s.touch.offhand_button ^= true,
             Opt::TouchShield => s.touch.shield_button ^= true,
             Opt::TouchLeftHand => s.touch.left_handed ^= true,
@@ -4145,6 +4150,8 @@ impl OptionsUi {
         if page == Page::Language {
             self.language_choice = None;
             self.language_search.set_value("");
+            self.language_search.focused = false;
+            self.focus = None;
             self.center_language = true;
         }
         if page == Page::Packs {
@@ -4969,19 +4976,26 @@ impl OptionsUi {
                 let mut rows = Vec::new();
                 let mut buf = Vec::new();
                 let opt_w = |opt: Opt| option_widget_with(s, &self.output, opt, 0.0, 0.0, 150.0);
-                let preset_label = if s.touch.preset_name.trim().is_empty() {
-                    "Default"
-                } else {
-                    s.touch.preset_name.trim()
-                };
+                let home = crate::logging::game_home();
+                let active_file = std::fs::read_to_string(crate::logging::controls_dir(&home).join("active.txt"))
+                    .ok()
+                    .map(|t| t.trim().trim_end_matches(".json").to_owned())
+                    .filter(|t| !t.is_empty());
+                let preset_label = active_file.unwrap_or_else(|| {
+                    if s.touch.preset_name.trim().is_empty() {
+                        "default".to_owned()
+                    } else {
+                        s.touch.preset_name.trim().to_owned()
+                    }
+                });
                 buf.push(opt_w(Opt::AndroidInputSelection));
-                buf.push(opt_w(Opt::TouchMode));
+                buf.push(opt_w(Opt::TouchMoreButton));
                 buf.push(button(
                     0.0,
                     0.0,
                     150.0,
                     Text::option_name_value(
-                        Text::literal("Control Preset"),
+                        Text::literal("Preset"),
                         Text::literal(preset_label),
                     ),
                     Act::TouchCyclePreset,
@@ -6824,16 +6838,36 @@ impl OptionsUi {
                         Act::TouchLayout => events.push(Event::TouchLayout),
                         Act::TouchCyclePreset => {
                             let home = crate::logging::game_home();
-                            let style = s.touch.control_style;
-                            let presets = crate::android_controls::Settings::list_presets(&home, style);
-                            if presets.len() > 1 {
-                                let active = s.touch.active_preset_for(style).to_owned();
-                                let next_idx = presets
+                            let dir = crate::logging::controls_dir(&home);
+                            let _ = std::fs::create_dir_all(&dir);
+                            let mut files: Vec<String> = std::fs::read_dir(&dir)
+                                .into_iter()
+                                .flatten()
+                                .flatten()
+                                .filter_map(|e| {
+                                    let p = e.path();
+                                    let name = p.file_name()?.to_str()?;
+                                    (p.is_file() && name.to_ascii_lowercase().ends_with(".json"))
+                                        .then(|| name.to_owned())
+                                })
+                                .collect();
+                            files.sort();
+                            if !files.is_empty() {
+                                let active_path = dir.join("active.txt");
+                                let current = std::fs::read_to_string(&active_path)
+                                    .ok()
+                                    .map(|t| t.trim().to_owned())
+                                    .unwrap_or_default();
+                                let next_idx = files
                                     .iter()
-                                    .position(|p| p.id == active)
-                                    .map_or(0, |i| (i + 1) % presets.len());
-                                let next_id = presets[next_idx].id.clone();
-                                s.touch.select_preset(&home, style, &next_id);
+                                    .position(|f| f == &current)
+                                    .map_or(0, |i| (i + 1) % files.len());
+                                let next_file = &files[next_idx];
+                                let _ = std::fs::write(&active_path, next_file);
+                                s.touch.preset_name = next_file
+                                    .strip_suffix(".json")
+                                    .unwrap_or(next_file)
+                                    .to_owned();
                                 events.push(Event::Changed);
                             }
                         }

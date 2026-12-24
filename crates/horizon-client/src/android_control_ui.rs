@@ -26,6 +26,7 @@ pub struct TouchUi {
     /// GUI-space offset below the title screen account button; zero in game.
     pub utility_offset_y: f32,
     pub hub_visible: bool,
+    pub more_button_visible: bool,
     /// Options' pauseOnLostFocus, as the game has it: the Recommended tab's "Pause in the
     /// Background" row.
     pub pause_in_background: bool,
@@ -102,6 +103,7 @@ impl Default for TouchUi {
         Self {
             utility_offset_y: 0.,
             hub_visible: false,
+            more_button_visible: false,
             pause_in_background: true,
             expanded: false,
             floating_menu: false,
@@ -821,31 +823,20 @@ impl TouchUi {
         }
     }
     pub fn action(&self, w: f32, h: f32, p: [f32; 2], menu: bool) -> Option<Action> {
-        if menu
-            && !self.classic_mode
-            && self.virtual_mouse_available
-            && (3.0..23.0).contains(&p[1])
-            && (w - 112.0..w - 56.0).contains(&p[0])
-        {
-            return Some(Action::VirtualMouse);
-        }
-        if !self.classic_mode {
-            if menu && self.virtual_mouse {
-                for ([x, y, width, height], right) in mouse_button_rects(w, h) {
-                    if (x..x + width).contains(&p[0]) && (y..y + height).contains(&p[1]) {
-                        return Some(Action::MouseButton(right));
-                    }
+        if !self.classic_mode && menu && self.virtual_mouse {
+            for ([x, y, width, height], right) in mouse_button_rects(w, h) {
+                if (x..x + width).contains(&p[0]) && (y..y + height).contains(&p[1]) {
+                    return Some(Action::MouseButton(right));
                 }
-            }
-            if menu && (3.0..23.0).contains(&p[1]) && (w - 53.0..w - 3.0).contains(&p[0]) {
-                return Some(Action::Key(KeyCode::Escape));
             }
         }
         let p = [
             p[0] + if self.hub_visible { 0. } else { 36. },
             p[1] - self.utility_offset_y,
         ];
-        if (self.expanded || !self.classic_mode) && (3.0..23.0).contains(&p[1]) {
+        if (self.expanded || (!self.classic_mode && self.more_button_visible))
+            && (3.0..23.0).contains(&p[1])
+        {
             if (39.0..72.0).contains(&p[0]) {
                 return Some(Action::More);
             }
@@ -875,31 +866,20 @@ impl TouchUi {
         None
     }
     pub fn draw(&self, b: &mut HudBatch, a: &HudAtlas, menu: bool) {
-        if menu && !self.classic_mode && self.virtual_mouse_available {
-            button(
-                b,
-                a,
-                if self.virtual_mouse {
-                    "Mouse*"
-                } else {
-                    "Mouse"
-                },
-                b.width - 112.,
-                3.,
-                56.,
-            );
-        }
-        if menu && !self.classic_mode && crate::android_controls::current_hud_opacity_scale() > 0.01
+        if menu
+            && !self.classic_mode
+            && self.virtual_mouse
+            && crate::android_controls::current_hud_opacity_scale() > 0.01
         {
-            button(b, a, "Back", b.width - 53.0, 3.0, 50.0);
-            if self.virtual_mouse {
-                let [lmb, rmb] = mouse_button_rects(b.width, b.height);
-                button(b, a, "LMB", lmb.0[0], lmb.0[1], lmb.0[2]);
-                button(b, a, "RMB", rmb.0[0], rmb.0[1], rmb.0[2]);
-            }
+            let [lmb, rmb] = mouse_button_rects(b.width, b.height);
+            button(b, a, "LMB", lmb.0[0], lmb.0[1], lmb.0[2]);
+            button(b, a, "RMB", rmb.0[0], rmb.0[1], rmb.0[2]);
         }
         if !self.expanded {
-            if !self.classic_mode && crate::android_controls::current_hud_opacity_scale() > 0.01 {
+            if self.more_button_visible
+                && !self.classic_mode
+                && crate::android_controls::current_hud_opacity_scale() > 0.01
+            {
                 button(
                     b,
                     a,
@@ -5706,6 +5686,7 @@ mod tests {
     fn more_moves_into_hidden_hub_space() {
         let mut ui = TouchUi {
             hub_visible: false,
+            more_button_visible: true,
             ..Default::default()
         };
         assert!(matches!(
@@ -5728,10 +5709,7 @@ mod tests {
         let mut controls = crate::android_controls::TouchControls::default();
         controls.settings.virtual_mouse_enabled = true;
         assert!(ui.compute_virtual_mouse_visibility(&controls, true, false, true, false));
-        assert!(matches!(
-            ui.action(427., 267., [330., 13.], true),
-            Some(Action::VirtualMouse)
-        ));
+        assert!(ui.action(427., 267., [330., 13.], true).is_none());
         ui.menu_direct_pointer = true;
         assert!(!ui.compute_virtual_mouse_visibility(&controls, true, false, true, false));
         // Returning to the world with a keypad must not resurrect the cursor.
@@ -5740,10 +5718,7 @@ mod tests {
         controls.settings.control_style = crate::android_controls::ControlStyle::Classic;
         ui.classic_in_game_mouse = true;
         assert!(!ui.compute_virtual_mouse_visibility(&controls, false, false, false, false));
-        assert!(matches!(
-            ui.action(427., 267., [330., 13.], true),
-            Some(Action::VirtualMouse)
-        ));
+        assert!(ui.action(427., 267., [330., 13.], true).is_none());
         ui.menu_direct_pointer = false;
         assert!(ui.compute_virtual_mouse_visibility(&controls, true, false, true, false));
         assert!(controls.settings.virtual_mouse_enabled);

@@ -1010,6 +1010,7 @@ pub enum Opt {
     TouchSensitivityVertical,
     TouchMouseButton,
     TouchKeyboardButton,
+    TouchMoreButton,
     TouchOffhand,
     TouchShield,
     TouchButtonScale,

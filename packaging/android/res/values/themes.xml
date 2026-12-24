@@ -10,7 +10,7 @@
     </style>
     <style name="App.ControlEditor" parent="@android:style/Theme.Material.NoActionBar.Fullscreen">
         <item name="android:windowIsTranslucent">false</item>
-        <item name="android:windowBackground">#FF222222</item>
+        <item name="android:windowBackground">#FF333333</item>
         <item name="android:soundEffectsEnabled">false</item>
     </style>
 </resources>

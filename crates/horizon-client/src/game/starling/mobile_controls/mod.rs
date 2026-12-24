@@ -197,8 +197,9 @@ impl Game<'_> {
             self.mobile.controls.settings = self.settings.touch.clone();
             self.mobile.touch_unsaved = true;
         }
-        self.mobile.ui.classic_mode = self.mobile.controls.settings.control_style
-            == horizon_client::android_controls::ControlStyle::Classic;
+        self.mobile.ui.classic_mode = false;
+        self.mobile.ui.hub_visible = false;
+        self.mobile.ui.more_button_visible = self.mobile.controls.settings.show_control_hub;
         let opacity = self.mobile.controls.settings.global_opacity.clamp(0.0, 1.0);
         self.mobile.controls.hud_opacity_scale = opacity;
         horizon_client::android_controls::set_current_hud_opacity_scale(opacity);
@@ -251,6 +252,7 @@ impl Game<'_> {
     pub(in crate::game) fn mobile_frame(&mut self, events: &dyn super::event_loop::EventLoopCtl) {
         self.mobile_init();
         self.mobile.ui.hub_visible = false;
+        self.mobile.ui.more_button_visible = self.mobile.controls.settings.show_control_hub;
         self.mobile.ui.floating_menu = false;
         self.mobile.ui.pause_in_background = self.settings.file.bool("pauseOnLostFocus");
         self.mobile.ui.utility_offset_y = if self.screen == Screen::Playing
@@ -1418,8 +1420,9 @@ impl Game<'_> {
         events: &dyn super::event_loop::EventLoopCtl,
         id: WindowId,
     ) -> Result<bool> {
-        self.mobile.ui.classic_mode = self.mobile.controls.settings.control_style
-            == horizon_client::android_controls::ControlStyle::Classic;
+        self.mobile.ui.classic_mode = false;
+        self.mobile.ui.hub_visible = false;
+        self.mobile.ui.more_button_visible = self.mobile.controls.settings.show_control_hub;
         if t.phase == TouchPhase::Ended
             && let Some((right, last)) = self.mobile.ui.release_mouse(t.id)
         {
