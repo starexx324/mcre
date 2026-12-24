@@ -2235,6 +2235,29 @@ impl Game<'_> {
         self.ui.toggle_hide_gui();
     }
     /// F2: ScreenShot.grab into `screenshots/` with vanilla's file name.
+    pub(super) fn take_4k_screenshot_hidden_hud(&mut self) -> Option<std::path::PathBuf> {
+        if self.screenshot_sequence.is_some() {
+            return None;
+        }
+        let dir = horizon_client::logging::screenshots_dir(&horizon_client::logging::player_dir());
+        if std::fs::create_dir_all(&dir).is_err() {
+            return None;
+        }
+        let name = screenshot_name(&dir, &self.ui.screenshot_messages);
+        let renderer = self.renderer.as_mut()?;
+        let path = dir.join(name);
+        if let Some(replaced) = renderer.screenshot.as_ref() {
+            self.ui.screenshot_messages.retain(|p| *p != replaced.path);
+        }
+        renderer.screenshot = Some(horizon_client::gfx::ScreenshotRequest {
+            path: path.clone(),
+            size: Some([3840, 2160]),
+            scaled: false,
+            background: false,
+        });
+        self.ui.screenshot_messages.push(path.clone());
+        Some(path)
+    }
     pub(super) fn take_screenshot(&mut self) -> Option<std::path::PathBuf> {
         if self.screenshot_sequence.is_some() {
             return None;
@@ -2355,7 +2378,7 @@ impl Game<'_> {
                         ..Style::default()
                     },
                 );
-                message.unwrap_or_else(|| Text::translate("screenshot.success", &[link]))
+                message.unwrap_or_else(|| Text::literal("Saved as ").append(link))
             }
             Err(e) => Text::translate("screenshot.failure", &[Text::literal(e.clone())]),
         };

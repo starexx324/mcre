@@ -148,23 +148,20 @@ fn pause_buttons(
     let (x0, y0) = pause_grid(w, h, extra);
     let down = 24.0 * f32::from(extra);
     let mut v = vec![
-        (x0 + 4.0, y0 + 50.0, 204.0, "menu.returnToGame", 0, true),
-        (x0 + 4.0, y0 + 74.0, 98.0, "gui.advancements", 4, true),
-        (x0 + 110.0, y0 + 74.0, 98.0, "gui.stats", 3, true),
+        (x0 + 4.0, y0 + 50.0, 98.0, "gui.advancements", 4, true),
+        (x0 + 110.0, y0 + 50.0, 98.0, "gui.stats", 3, true),
     ];
     if additions {
-        // addCustomDialogButtons: one full-width button, labelled with the
-        // dialog's CommonDialogData.computeExternalTitle.
-        v.push((x0 + 4.0, y0 + 122.0, 204.0, "", 14, true));
+        v.push((x0 + 4.0, y0 + 74.0, 204.0, "", 14, true));
     } else if links {
-        // CommonDialogData.computeExternalTitle of Dialogs.SERVER_LINKS.
-        v.push((x0 + 4.0, y0 + 122.0, 204.0, "menu.server_links", 11, true));
+        v.push((x0 + 4.0, y0 + 74.0, 204.0, "menu.server_links", 11, true));
     }
     for (k, &(key, id)) in rows.iter().enumerate() {
-        let y = y0 + 122.0 + 24.0 * (f32::from(u8::from(row3)) + k as f32);
+        let y = y0 + 74.0 + 24.0 * (f32::from(u8::from(row3)) + k as f32);
         v.push((x0 + 4.0, y, 204.0, key, id, true));
     }
     v.extend([
+        (x0 + 4.0, y0 + 98.0 + down, 204.0, "horizon.pages.mods", 16, true),
         (x0 + 4.0, y0 + 122.0 + down, 98.0, "menu.options", 1, true),
         (
             x0 + 110.0,
@@ -186,6 +183,7 @@ fn pause_buttons(
             2,
             true,
         ),
+        (x0 + 4.0, y0 + 170.0 + down, 204.0, "Continue", 0, true),
     ]);
     v
 }
@@ -394,6 +392,22 @@ impl Game<'_> {
             u32::MAX,
             true,
         );
+        let playing_name = horizon_client::accounts::profiles()
+            .player()
+            .map(|p| p.name().to_owned())
+            .unwrap_or_else(|| self.options.player_name());
+        let playing_line = format!("Playing as {playing_name}");
+        let pw = atlas.font.width(&playing_line);
+        let (_, py0) = pause_grid(w, h, u8::from(layout.inputs.links || layout.inputs.additions) + layout.inputs.rows.len() as u8);
+        let pdown = 24.0 * f32::from(u8::from(layout.inputs.links || layout.inputs.additions) + layout.inputs.rows.len() as u8);
+        batch.text(
+            atlas,
+            &playing_line,
+            ((w - pw) / 2.0).floor(),
+            py0 + 194.0 + pdown,
+            rgba(200, 200, 200, 255),
+            true,
+        );
         let additions = self.pause_screen_additions();
         let fallback;
         let layout = match self.built_pause(w, h) {
@@ -409,6 +423,8 @@ impl Game<'_> {
             let hover = active && (ui::hovered(self.cursor, x, y, bw, 20.0) || is_focused);
             let label = match (id, &additions) {
                 (14, Some((label, _))) => label.clone(),
+                (0, _) => Text::literal("Continue"),
+                (16, _) => Text::literal("Mods..."),
                 _ if self.options.split_guest && key == "menu.disconnect" => {
                     Text::translate("horizon.split.leave", &[])
                 }
@@ -501,6 +517,7 @@ impl Game<'_> {
                 self.capture(true);
             }
             1 => self.open_options(false),
+            16 => self.open_options_at(false, horizon_client::options_ui::Page::Mods),
             3 => self.open_stats(),
             4 => self.open_advancements(true),
             9 => self.open_world_options(),

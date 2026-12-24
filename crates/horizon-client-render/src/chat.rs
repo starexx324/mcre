@@ -56,7 +56,7 @@ pub fn filtered_message(
 }
 
 /// `CommandHistory.PERSISTED_COMMANDS_FILE_NAME` and its size cap.
-const COMMAND_HISTORY_FILE: &str = "command_history.txt";
+const COMMAND_HISTORY_FILE: &str = "commands.json";
 const MAX_PERSISTED_COMMAND_HISTORY: usize = 50;
 /// GuiMessageTag.systemSinglePlayer's indicator colour.
 pub const SYSTEM_INDICATOR: u32 = 0xD0D0D0;
@@ -731,8 +731,18 @@ impl Chat {
     /// `new CommandHistory(gameFolder)`: the commands kept from earlier runs
     /// start the chat's history (`ChatComponent`'s constructor).
     pub fn load_history(&mut self, game_folder: &std::path::Path) {
-        let file = game_folder.join(COMMAND_HISTORY_FILE);
+        let file = crate::logging::commands_cache_file(game_folder);
+        if let Some(parent) = file.parent() {
+            let _ = std::fs::create_dir_all(parent);
+        }
         if let Ok(text) = std::fs::read_to_string(&file) {
+            if let Ok(items) = serde_json::from_str::<Vec<String>>(&text) {
+                self.commands = items;
+            } else {
+                self.commands = text.lines().map(str::to_owned).collect();
+            }
+            self.recent.extend(self.commands.iter().cloned());
+        } else if let Ok(text) = std::fs::read_to_string(game_folder.join("command_history.txt")) {
             self.commands = text.lines().map(str::to_owned).collect();
             self.recent.extend(self.commands.iter().cloned());
         }
@@ -752,9 +762,12 @@ impl Chat {
             }
             self.commands.push(message.to_owned());
             if let Some(file) = &self.history_file {
-                let mut text = self.commands.join("\n");
-                text.push('\n');
-                if let Err(e) = std::fs::write(file, text) {
+                if let Some(parent) = file.parent() {
+                    let _ = std::fs::create_dir_all(parent);
+                }
+                if let Ok(json) = serde_json::to_string_pretty(&self.commands)
+                    && let Err(e) = std::fs::write(file, json + "\n")
+                {
                     log::error!(
                         "Failed to write {COMMAND_HISTORY_FILE}, command history will be missing: {e}"
                     );

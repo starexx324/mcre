@@ -194,7 +194,6 @@ pub struct Settings {
     pub attack_indicator: u8,
     pub inactivity_fps_limit: String,
     /// The creative screen with the inventory and a crafting grid beside it, as Bedrock's.
-    pub bedrock_inventory: bool,
     pub prioritize_chunk_updates: u8,
     pub menu_blur: i32,
     pub invert_y: bool,
@@ -305,7 +304,6 @@ impl Default for Settings {
             improved_transparency: false,
             attack_indicator: 1,
             inactivity_fps_limit: "afk".into(),
-            bedrock_inventory: true,
             prioritize_chunk_updates: 0,
             menu_blur: 5,
             invert_y: false,
@@ -442,7 +440,7 @@ impl Settings {
             .parent()
             .map(|dir| crate::mod_list::ModList::load(&crate::logging::shared_dir(dir)))
             .unwrap_or_default();
-        let keypad = crate::keypad::Settings::load(&path.with_file_name("horizon-keypad.json"));
+        let keypad = crate::keypad::Settings::load(&path.with_file_name("keypad.json"));
         let mut settings = match fs::read(path) {
             Ok(bytes) => {
                 let text = String::from_utf8_lossy(&bytes);
@@ -565,7 +563,7 @@ impl Settings {
         let keypad = if keypad_path.is_file() {
             crate::keypad::Settings::load(&keypad_path)
         } else {
-            crate::keypad::Settings::load(&home.join("horizon-keypad.json"))
+            crate::keypad::Settings::load(&home.join("keypad.json"))
         };
         let mut extras = crate::extras::Extras::parse(&extras_text);
         horizon_hooks::settings::engine::load(&mut |file| {
@@ -696,7 +694,6 @@ impl Settings {
             attack_indicator: f.int("attackIndicator") as u8,
             inactivity_fps_limit: f.name("inactivityFpsLimit"),
             // Saved by what turns it off, so a file from before it has it on.
-            bedrock_inventory: !f.bool("javaCreativeInventory"),
             prioritize_chunk_updates: f.int("prioritizeChunkUpdates") as u8,
             menu_blur: f.int("menuBackgroundBlurriness"),
             invert_x: f.bool("invertXMouse"),
@@ -803,7 +800,6 @@ impl Settings {
         put_b(&mut f, "improvedTransparency", self.improved_transparency);
         put_i(&mut f, "attackIndicator", i32::from(self.attack_indicator));
         put_name(&mut f, "inactivityFpsLimit", &self.inactivity_fps_limit);
-        put_b(&mut f, "javaCreativeInventory", !self.bedrock_inventory);
         put_i(
             &mut f,
             "prioritizeChunkUpdates",
@@ -940,7 +936,7 @@ impl Settings {
         if let Some(dir) = path.parent() {
             self.horizon.save(dir);
             self.controller.save(dir);
-            let _ = self.keypad.save(&dir.join("horizon-keypad.json"));
+            let _ = self.keypad.save(&dir.join("keypad.json"));
             let mut extras = self.extras.clone();
             extras.emote_key = self.keys.get("key.emote").to_owned();
             extras.save(dir);

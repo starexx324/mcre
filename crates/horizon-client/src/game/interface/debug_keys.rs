@@ -412,7 +412,18 @@ impl Game<'_> {
             .window
             .as_ref()
             .and_then(|w| w.current_monitor())
-            .and_then(|m| m.refresh_rate_millihertz());
+            .and_then(|m| m.refresh_rate_millihertz())
+            .filter(|&mhz| mhz > 0)
+            .or_else(|| {
+                #[cfg(target_os = "android")]
+                {
+                    crate::android::display_refresh_rate_mhz()
+                }
+                #[cfg(not(target_os = "android"))]
+                {
+                    None
+                }
+            });
         self.debug_refresh.set(Some((Instant::now(), rate)));
         rate
     }

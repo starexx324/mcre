@@ -1,4 +1,4 @@
-package io.github.juanluci.starling;
+package com.starexx.minecraft;
 
 import android.app.Activity;
 import android.content.ContentResolver;
@@ -22,16 +22,16 @@ import java.util.zip.ZipEntry;
 import java.util.zip.ZipOutputStream;
 
 /**
- * Horizon Android's worlds and resource packs brought into Starling, the two ports being one now.
+ * Horizon Android's worlds and resource packs brought into Minecraft Rust, the two ports being one now.
  * Horizon Android shows its files to the system as a documents provider (its
  * HorizonDocumentsProvider: a root "horizon" holding each profile's "p0/worlds", "p0/packs"...),
- * so the system's folder picker, opened on it, gives Starling read access to what the player
+ * so the system's folder picker, opened on it, gives Minecraft Rust read access to what the player
  * picks: the whole folder, its Worlds or Resource Packs, or one world or pack. Each world goes
  * into the game's import inbox as a zip of its folder, each pack as it is (zipped when it is a
- * folder); the game installs them as it does a file opened with Starling
+ * folder); the game installs them as it does a file opened with Minecraft Rust
  * (crates/horizon-client/src/import.rs), a world under a name of its own beside the others.
  */
-final class HorizonImport {
+final class LegacyImport {
     static final String PACKAGE = "dev.horizon.android";
     static final String AUTHORITY = PACKAGE + ".documents";
     /** The provider's root document: its children are "p<profile>/<folder>" (document_store.rs). */
@@ -41,7 +41,7 @@ final class HorizonImport {
     /** What a world keeps that is the running game's, not the world's. */
     private static final String LOCK = "session.lock";
 
-    private HorizonImport() {}
+    private LegacyImport() {}
 
     /** Whether Horizon Android is on the phone (its package is declared in the manifest's queries). */
     static boolean installed(Context context) {
@@ -77,7 +77,7 @@ final class HorizonImport {
                     WorkService.hold(activity, REASON, "", false);
                 }
             }
-        }, "starling-horizon-import").start();
+        }, "legacy-import").start();
     }
 
     /** One document of the tree: its id, its name, and whether it is a folder. */
@@ -127,7 +127,7 @@ final class HorizonImport {
                 brought += bring(files, tree, inbox, path[1], document(files, tree, picked));
             }
         } catch (IOException | RuntimeException e) {
-            android.util.Log.w("starling", "could not read Horizon Android's folder", e);
+            android.util.Log.w("minecraft-rust", "could not read Horizon Android's folder", e);
             return "Could not read Horizon Android's files: close Horizon Android, then try again";
         }
         return brought == 0 ? "Horizon Android has no worlds or resource packs there" : null;
@@ -162,7 +162,7 @@ final class HorizonImport {
             }
             return 1;
         } catch (IOException | RuntimeException e) {
-            android.util.Log.w("starling", "could not bring " + item.name + " over", e);
+            android.util.Log.w("minecraft-rust", "could not bring " + item.name + " over", e);
             if (part != null) {
                 part.delete();
             }

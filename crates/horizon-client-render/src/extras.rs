@@ -5,7 +5,7 @@
 //! (No AI, Agent Control) are kept here too.
 use std::{collections::VecDeque, fs, path::Path};
 
-pub const FILE: &str = "horizon-extras.txt";
+pub const FILE: &str = "extras.txt";
 /// The name the options screen uses while the sort key waits for a key.
 pub const SORT_KEY: &str = "horizon.sort";
 /// The 3D skin layers line, here and in the `options.txt` that held it first.
@@ -183,7 +183,7 @@ impl Default for Extras {
             wheel_cycles_settings: false,
             music_off: Vec::new(),
             music_page: false,
-            three_d_skin_layers: false,
+            three_d_skin_layers: true,
             pvp: Default::default(),
         }
     }

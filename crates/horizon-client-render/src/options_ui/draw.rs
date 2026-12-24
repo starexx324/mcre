@@ -627,6 +627,10 @@ impl OptionsUi {
                 | Page::ModBrowser
                 | Page::ShaderPacks
                 | Page::ShaderOptions
+                | Page::VideoDisplay
+                | Page::VideoAdvanced
+                | Page::ControlsTouch
+                | Page::ControlsOther
                 | Page::Controller
                 | Page::PadBinds
         ) {

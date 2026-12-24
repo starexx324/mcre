@@ -1,4 +1,4 @@
-package io.github.juanluci.starling;
+package com.starexx.minecraft;
 
 import java.io.File;
 import java.io.FileNotFoundException;
@@ -16,7 +16,7 @@ import java.util.List;
 
 /**
  * The game folder as documents, which GameFolderProvider shows to Android's Files app. A document's
- * id is "starling" for the folder and "starling/<path>" for what is in it, so an id still works
+ * id is "minecraft-rust" for the folder and "minecraft/<path>" for what is in it, so an id still works
  * after the folder moves to shared storage. Nothing here touches Android:
  * tests/test_android_game_folder.py runs it on a computer.
  *
@@ -25,7 +25,7 @@ import java.util.List;
  * names stay as they are.
  */
 final class GameFolder {
-    static final String ROOT = "starexx.minecraft";
+    static final String ROOT = ".minecraft";
 
     /** android.rs PLAYER_FILES, which the test compares with this. */
     private static final List<String> PLAYER_FILES = Arrays.asList(
@@ -35,7 +35,7 @@ final class GameFolder {
             "other");
 
     /** Shown in the app's own files but never moved: what players need for a bug report. */
-    private static final List<String> LOGS = Arrays.asList("diagnostic", "logs", "crash-reports");
+    private static final List<String> LOGS = Arrays.asList("diagnostic");
 
     /** Made when the app's own files are listed: nothing can be added at their top. */
     private static final String[] FOLDERS = {"minecraft", "config", "cache", "other"};
@@ -51,7 +51,7 @@ final class GameFolder {
         this.ownFiles = ownFiles;
     }
 
-    /** The folder itself (DiagnosticsActivity's graphics API choice writes its settings file). */
+    /** The folder itself (TelemetryActivity's graphics API choice writes its settings file). */
     File root() {
         return root;
     }

@@ -1,4 +1,4 @@
-package io.github.juanluci.starling;
+package com.starexx.minecraft;
 
 import android.app.Notification;
 import android.app.NotificationChannel;
@@ -17,7 +17,7 @@ import java.util.Map;
  * that happens outside it: the Microsoft sign-in in the browser, the game files downloading.
  * Many phones cut a background app's internet, or end it (battery and data savers, the maker's
  * own rules: a sign-in stopped with "Could not reach Microsoft"); a foreground service is spared
- * both. It runs while one reason holds it (StarlingActivity.keepWorking, from the game).
+ * both. It runs while one reason holds it (MainActivity.keepWorking, from the game).
  */
 public final class WorkService extends Service {
     private static final String CHANNEL = "work";

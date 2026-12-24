@@ -1,4 +1,4 @@
-package io.github.juanluci.starling;
+package com.starexx.minecraft;
 
 import android.Manifest;
 import android.app.AlertDialog;
@@ -22,6 +22,15 @@ import android.net.Network;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
+import android.content.ComponentName;
+import android.content.SharedPreferences;
+import android.database.ContentObserver;
+import android.graphics.Color;
+import android.graphics.drawable.ColorDrawable;
+import android.os.Handler;
+import android.os.Looper;
+import android.provider.MediaStore;
+import android.view.Display;
 import android.os.CombinedVibration;
 import android.os.Environment;
 import android.os.VibrationEffect;
@@ -63,7 +72,7 @@ import javax.crypto.spec.GCMParameterSpec;
 
 /**
  * The game runs in libhorizon_android (NativeActivity); this only does what the NDK cannot:
- * tells the game where its folder is (Starling in shared storage once the player allows it), hides the
+ * tells the game where its folder is (Minecraft Rust in shared storage once the player allows it), hides the
  * system bars, keeps the screen on while the game is in front, tells the game how tall the
  * on-screen keyboard is (it no longer shrinks the window since edge-to-edge) and where the
  * camera cutout reaches into the window, and ends the process with the activity, since the
@@ -72,10 +81,10 @@ import javax.crypto.spec.GCMParameterSpec;
  * file picker, the clipboard, the keyboard's editor (TextMirror), the browser, the keystore, the
  * mouse's capture and the controllers' makers and motors.
  */
-public class StarlingActivity extends NativeActivity {
+public class MainActivity extends NativeActivity {
     private DisplayPreferences displayPreferences;
     private static final int PICK_FILE = 1;
-    /** Horizon Android's folder picked: its worlds and packs come over (HorizonImport). */
+    /** Horizon Android's folder picked: its worlds and packs come over (LegacyImport). */
     private static final int PICK_HORIZON = 2;
     /** Android's answer to the permissions the running build's mods need. */
     private static final int MOD_PERMISSIONS = 3;
@@ -86,14 +95,14 @@ public class StarlingActivity extends NativeActivity {
     private File modBuild;
 
     /** The build with native mods loaded in place of the APK's library (android_lib.rs). */
-    private static final String GAME_LIBRARY = "STARLING_GAME_LIBRARY";
+    private static final String GAME_LIBRARY = "GAME_LIBRARY";
     /** This install of the APK (NativeMods.stamp), for game/native_builds.rs. */
-    private static final String APK_STAMP = "STARLING_APK";
+    private static final String APK_STAMP = "APK_STAMP";
 
     /**
      * Loads the game library with this class loader, so the native methods resolve: a build with
      * native mods when one is chosen (NativeMods), else the APK's own. NativeActivity then loads
-     * the APK's library, whose entry point (starling_on_create, android_lib.rs) hands over to the
+     * the APK's library, whose entry point (game_on_create, android_lib.rs) hands over to the
      * build named by GAME_LIBRARY, the very library loaded here.
      */
     private void loadGame() {
@@ -165,9 +174,125 @@ public class StarlingActivity extends NativeActivity {
 
     /** The game has drawn: the window may show (firstFrame). */
     private volatile boolean drawn;
+    private static final String PREFS_NAME = "app_prefs";
+    private static final String PREF_MONO_LOGO = "monochrome_logo";
+    private Object screenCaptureCallback;
+    private ContentObserver screenshotObserver;
+    private long lastScreenshotMs;
 
-    /** Shared storage's Starling folder when the player allowed the app to use it, else null:
-     *  StarlingDev for Starling Dev (build_apk.py --dev) and StarlingPreview for Starling Preview
+    private native void onScreenshotTaken();
+
+    public float getDisplayRefreshRate() {
+        try {
+            Display display = Build.VERSION.SDK_INT >= 30
+                    ? getDisplay()
+                    : getWindowManager().getDefaultDisplay();
+            if (display != null) {
+                float hz = display.getRefreshRate();
+                if (hz > 0f && Float.isFinite(hz)) {
+                    return hz;
+                }
+            }
+        } catch (RuntimeException ignored) {
+        }
+        return 0f;
+    }
+
+    public void setMonochromeLogo(final boolean monochrome) {
+        SharedPreferences prefs = getSharedPreferences(PREFS_NAME, MODE_PRIVATE);
+        boolean was = prefs.getBoolean(PREF_MONO_LOGO, false);
+        prefs.edit().putBoolean(PREF_MONO_LOGO, monochrome).apply();
+        runOnUiThread(new Runnable() {
+            @Override
+            public void run() {
+                int bg = monochrome ? Color.BLACK : Color.parseColor("#F0323E");
+                getWindow().setBackgroundDrawable(new ColorDrawable(bg));
+                if (was != monochrome) {
+                    try {
+                        PackageManager pm = getPackageManager();
+                        pm.setComponentEnabledSetting(
+                                new ComponentName(MainActivity.this, "com.starexx.minecraft.MainDefault"),
+                                monochrome ? PackageManager.COMPONENT_ENABLED_STATE_DISABLED : PackageManager.COMPONENT_ENABLED_STATE_ENABLED,
+                                PackageManager.DONT_KILL_APP);
+                        pm.setComponentEnabledSetting(
+                                new ComponentName(MainActivity.this, "com.starexx.minecraft.MainMono"),
+                                monochrome ? PackageManager.COMPONENT_ENABLED_STATE_ENABLED : PackageManager.COMPONENT_ENABLED_STATE_DISABLED,
+                                PackageManager.DONT_KILL_APP);
+                    } catch (RuntimeException ignored) {
+                    }
+                }
+            }
+        });
+    }
+
+    private void notifyScreenshotDebounced() {
+        long now = System.currentTimeMillis();
+        if (now - lastScreenshotMs < 1200L) {
+            return;
+        }
+        lastScreenshotMs = now;
+        try {
+            onScreenshotTaken();
+        } catch (UnsatisfiedLinkError ignored) {
+        }
+    }
+
+    private void registerScreenshotListener() {
+        if (Build.VERSION.SDK_INT >= 34) {
+            try {
+                if (screenCaptureCallback == null) {
+                    ScreenCaptureCallback cb = new ScreenCaptureCallback() {
+                        @Override
+                        public void onScreenCaptured() {
+                            notifyScreenshotDebounced();
+                        }
+                    };
+                    screenCaptureCallback = cb;
+                    registerScreenCaptureCallback(getMainExecutor(), cb);
+                }
+                return;
+            } catch (RuntimeException ignored) {
+            }
+        }
+        if (screenshotObserver == null) {
+            screenshotObserver = new ContentObserver(new Handler(Looper.getMainLooper())) {
+                @Override
+                public void onChange(boolean selfChange, Uri uri) {
+                    super.onChange(selfChange, uri);
+                    if (uri != null && uri.toString().toLowerCase(java.util.Locale.ROOT).contains("screenshot")) {
+                        notifyScreenshotDebounced();
+                    }
+                }
+            };
+            try {
+                getContentResolver().registerContentObserver(
+                        MediaStore.Images.Media.EXTERNAL_CONTENT_URI,
+                        true,
+                        screenshotObserver);
+            } catch (RuntimeException ignored) {
+            }
+        }
+    }
+
+    private void unregisterScreenshotListener() {
+        if (Build.VERSION.SDK_INT >= 34 && screenCaptureCallback != null) {
+            try {
+                unregisterScreenCaptureCallback((ScreenCaptureCallback) screenCaptureCallback);
+            } catch (RuntimeException ignored) {
+            }
+            screenCaptureCallback = null;
+        }
+        if (screenshotObserver != null) {
+            try {
+                getContentResolver().unregisterContentObserver(screenshotObserver);
+            } catch (RuntimeException ignored) {
+            }
+            screenshotObserver = null;
+        }
+    }
+
+    /** Shared storage's Minecraft Rust folder when the player allowed the app to use it, else null:
+     *  Minecraft RustDev for Minecraft Rust Dev (build_apk.py --dev) and Minecraft RustPreview for Minecraft Rust Preview
      *  (--preview), which keep out of the release's. */
     static String sharedFolder(Context context) {
         boolean allowed = Build.VERSION.SDK_INT >= 30
@@ -175,8 +300,8 @@ public class StarlingActivity extends NativeActivity {
                 : context.checkSelfPermission(Manifest.permission.WRITE_EXTERNAL_STORAGE)
                         == PackageManager.PERMISSION_GRANTED;
         String id = context.getPackageName();
-        String name = id.endsWith(".dev") ? "starexx.minecraft.dev"
-                : id.endsWith(".preview") ? "starexx.minecraft.preview" : "starexx.minecraft";
+        String name = id.endsWith(".dev") ? ".minecraft.dev"
+                : id.endsWith(".preview") ? ".minecraft.preview" : ".minecraft";
         return allowed
                 ? new File(Environment.getExternalStorageDirectory(), name).getPath()
                 : null;
@@ -184,7 +309,7 @@ public class StarlingActivity extends NativeActivity {
 
     public void openDiagnostics() {
         runOnUiThread(new Runnable() {
-            @Override public void run() { startActivity(new Intent(StarlingActivity.this, DiagnosticsActivity.class)); }
+            @Override public void run() { startActivity(new Intent(MainActivity.this, TelemetryActivity.class)); }
         });
     }
 
@@ -199,7 +324,7 @@ public class StarlingActivity extends NativeActivity {
                 send.setClipData(ClipData.newRawUri("diagnostic report", uri));
                 send.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
                 try { startActivity(Intent.createChooser(send, null)); }
-                catch (ActivityNotFoundException e) { android.util.Log.w("starling", "No report sharing activity", e); }
+                catch (ActivityNotFoundException e) { android.util.Log.w("minecraft-rust", "No report sharing activity", e); }
             }
         });
     }
@@ -209,6 +334,9 @@ public class StarlingActivity extends NativeActivity {
         StartupRecovery.begin(this);
         loadGame();
         // Before super.onCreate starts the game's thread, which reads it first thing.
+        setRequestedOrientation(android.content.pm.ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE);
+        boolean monoLogo = getSharedPreferences(PREFS_NAME, MODE_PRIVATE).getBoolean(PREF_MONO_LOGO, false);
+        getWindow().setBackgroundDrawable(new ColorDrawable(monoLogo ? Color.BLACK : Color.parseColor("#F0323E")));
         onStorage(sharedFolder(this));
         super.onCreate(savedInstanceState);
         displayPreferences = new DisplayPreferences(this);
@@ -489,7 +617,7 @@ public class StarlingActivity extends NativeActivity {
             LauncherActivity.receive(this, data.getData(), null);
         } else if (requestCode == PICK_HORIZON && resultCode == RESULT_OK && data != null
                 && data.getData() != null) {
-            HorizonImport.start(this, data.getData());
+            LegacyImport.start(this, data.getData());
         } else if (requestCode == PICK_DOCUMENT) {
             nativeDocumentResult(requestCode, resultCode,
                     data == null || data.getData() == null ? null : data.getData().toString());
@@ -530,7 +658,7 @@ public class StarlingActivity extends NativeActivity {
             @Override
             public void run() {
                 if (mirror == null) {
-                    mirror = new TextMirror(StarlingActivity.this);
+                    mirror = new TextMirror(MainActivity.this);
                     addContentView(mirror, new android.view.ViewGroup.LayoutParams(1, 1));
                 }
                 mirror.show(text, cursor, anchor, maxLength, flags, generation);
@@ -688,7 +816,7 @@ public class StarlingActivity extends NativeActivity {
                 Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
         message.setSpan(new StyleSpan(Typeface.BOLD), 0, warning.length(),
                 Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
-        message.append("\n\nThe game another server sends back runs inside Starling with full "
+        message.append("\n\nThe game another server sends back runs inside Minecraft Rust with full "
                 + "access, including your worlds and your signed-in account. Only use a server you "
                 + "run yourself or fully trust. Your native mods are the only files sent to it.");
 
@@ -701,9 +829,9 @@ public class StarlingActivity extends NativeActivity {
                     public void onClick(DialogInterface dialog, int which) {
                         String typed = address.getText().toString();
                         if (NativeMods.isBuildServer(typed)) {
-                            NativeMods.chooseBuildServer(StarlingActivity.this, typed);
+                            NativeMods.chooseBuildServer(MainActivity.this, typed);
                         } else {
-                            Toast.makeText(StarlingActivity.this,
+                            Toast.makeText(MainActivity.this,
                                     "That is not an https:// address. Nothing changed.",
                                     Toast.LENGTH_LONG).show();
                         }
@@ -712,7 +840,7 @@ public class StarlingActivity extends NativeActivity {
                 .setNeutralButton("Use default", new DialogInterface.OnClickListener() {
                     @Override
                     public void onClick(DialogInterface dialog, int which) {
-                        NativeMods.chooseBuildServer(StarlingActivity.this, null);
+                        NativeMods.chooseBuildServer(MainActivity.this, null);
                     }
                 })
                 .setNegativeButton("Cancel", null)
@@ -733,13 +861,13 @@ public class StarlingActivity extends NativeActivity {
         return names.toString();
     }
 
-    /** Whether the player allowed the Starling folder (they may have just come back from it). */
+    /** Whether the player allowed the Minecraft Rust folder (they may have just come back from it). */
     public boolean fileAccessAllowed() {
         return sharedFolder(this) != null;
     }
 
     /**
-     * Android's setting that allows the Starling folder, in a task of its own: home and Starling's
+     * Android's setting that allows the Minecraft Rust folder, in a task of its own: home and Minecraft Rust's
      * icon bring the player back to the game, not to the setting.
      */
     public void openFileAccessSettings() {
@@ -862,22 +990,22 @@ public class StarlingActivity extends NativeActivity {
 
     /** Whether Horizon Android is on the phone, so its worlds can come over (the setup asks). */
     public boolean horizonAndroidInstalled() {
-        return HorizonImport.installed(this);
+        return LegacyImport.installed(this);
     }
 
     /**
      * The system's folder picker on Horizon Android's folder; its worlds and packs go to the
-     * game's import inbox (HorizonImport). False when it is not installed or nothing can pick.
+     * game's import inbox (LegacyImport). False when it is not installed or nothing can pick.
      */
     public boolean importFromHorizonAndroid() {
-        if (!HorizonImport.installed(this)) {
+        if (!LegacyImport.installed(this)) {
             return false;
         }
         runOnUiThread(new Runnable() {
             @Override
             public void run() {
                 try {
-                    startActivityForResult(HorizonImport.picker(), PICK_HORIZON);
+                    startActivityForResult(LegacyImport.picker(), PICK_HORIZON);
                 } catch (ActivityNotFoundException e) {
                     // No folder picker: nothing to show.
                 }
@@ -910,12 +1038,12 @@ public class StarlingActivity extends NativeActivity {
             }
         }
         // A folder the Files app can't show at all (the app's own native mods) is the game's to
-        // explain: it offers the Starling folder.
+        // explain: it offers the Minecraft Rust folder.
         if (id != null || shared) {
             runOnUiThread(new Runnable() {
                 @Override
                 public void run() {
-                    Toast.makeText(StarlingActivity.this, R.string.open_folder_failed,
+                    Toast.makeText(MainActivity.this, R.string.open_folder_failed,
                             Toast.LENGTH_LONG).show();
                 }
             });
@@ -941,7 +1069,7 @@ public class StarlingActivity extends NativeActivity {
                 startActivity(intent);
                 return true;
             } catch (ActivityNotFoundException | SecurityException e) {
-                android.util.Log.i("starling", "No folder view in " + app + ": " + e);
+                android.util.Log.i("minecraft-rust", "No folder view in " + app + ": " + e);
             }
         }
         return false;
@@ -979,7 +1107,7 @@ public class StarlingActivity extends NativeActivity {
                     }
                     activeAlert = null;
                 }
-                AlertDialog.Builder builder = Md2Dialog.light(StarlingActivity.this)
+                AlertDialog.Builder builder = Md2Dialog.light(MainActivity.this)
                         .setTitle(title)
                         .setMessage(message)
                         .setCancelable(false);
@@ -1020,7 +1148,7 @@ public class StarlingActivity extends NativeActivity {
                 activeAlert = dialog;
                 activeAlertId = id;
                 try {
-                    Md2Dialog.showLight(StarlingActivity.this, dialog);
+                    Md2Dialog.showLight(MainActivity.this, dialog);
                 } catch (RuntimeException e) {
                     activeAlert = null;
                     activeAlertId = 0;
@@ -1094,7 +1222,7 @@ public class StarlingActivity extends NativeActivity {
         if (clipboard == null) {
             return false;
         }
-        clipboard.setPrimaryClip(ClipData.newPlainText("Starling", text));
+        clipboard.setPrimaryClip(ClipData.newPlainText("Minecraft Rust", text));
         return true;
     }
 
@@ -1134,7 +1262,7 @@ public class StarlingActivity extends NativeActivity {
 
     /**
      * Android's package installer on an update the game downloaded to files/updates/: it asks the
-     * player to allow installing from Starling the first time, then to update; once installed it
+     * player to allow installing from Minecraft Rust the first time, then to update; once installed it
      * offers to open the game again. False where no installer takes it.
      */
     public boolean installUpdate(String name) {
@@ -1151,7 +1279,7 @@ public class StarlingActivity extends NativeActivity {
 
     /** The Android Keystore key the account's tokens are sealed with; it never leaves the
      * Keystore. */
-    private static final String SECRET_KEY = "starling-account";
+    private static final String SECRET_KEY = "minecraft-account";
 
     private static SecretKey secretKey() throws Exception {
         KeyStore store = KeyStore.getInstance("AndroidKeyStore");
@@ -1220,5 +1348,17 @@ public class StarlingActivity extends NativeActivity {
                             | View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION
                             | View.SYSTEM_UI_FLAG_LAYOUT_STABLE);
         }
+    }
+
+    @Override
+    protected void onStart() {
+        super.onStart();
+        registerScreenshotListener();
+    }
+
+    @Override
+    protected void onStop() {
+        unregisterScreenshotListener();
+        super.onStop();
     }
 }

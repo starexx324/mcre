@@ -9,7 +9,7 @@ publish = false
 
 [lib]
 crate-type = ["cdylib"]
-# The entry points Android and the JVM look up by name (android_main, starling_on_create, the
+# The entry points Android and the JVM look up by name (android_main, game_on_create, the
 # Java native methods); the game and its Android hooks are horizon-client's (src/android.rs).
 path = "../horizon-client/src/android_lib.rs"
 

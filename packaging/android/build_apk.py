@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Build Starling's Android APK (Horizon on Android): horizon-android as a
+"""Build Minecraft Rust's Android APK (Horizon on Android): horizon-android as a
 NativeActivity library.
 
 The APK holds the game library, the launcher icon, and what prepares the game
@@ -12,14 +12,14 @@ horizon-prepare makes from the player's own copy are made on the phone, or copie
     python3 packaging/android/build_apk.py --no-build      # package the library built last
     python3 packaging/android/build_apk.py --install       # and adb install it
     python3 packaging/android/build_apk.py --zip           # and a zip of it to send
-    python3 packaging/android/build_apk.py --dev           # Starling Dev, beside the release
-    python3 packaging/android/build_apk.py --preview       # Starling Preview, the organisation's CI build
+    python3 packaging/android/build_apk.py --dev           # Minecraft Rust Dev, beside the release
+    python3 packaging/android/build_apk.py --preview       # Minecraft Rust Preview, the organisation's CI build
 
 Needs the Android SDK (ANDROID_HOME, else the default folder) with the build-tools, platform and
 NDK pinned below, the aarch64-linux-android Rust target, cargo-ndk and a JDK (javac, keytool,
 apksigner), of the pinned Java major (currently 25). Original exporters are compiled
 on the host against checksum-pinned jars, which are never packaged. Without
-HORIZON_ANDROID_KEYSTORE it signs with a debug key kept in target/android.
+ANDROID_KEYSTORE it signs with a debug key kept in target/android.
 """
 
 import argparse
@@ -35,11 +35,12 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 HERE = Path(__file__).resolve().parent
 
-APPLICATION_ID = "com.minecraft.rust"
+APPLICATION_ID = "com.starexx.minecraft"
+LAUNCHER_NAME = "minecraft-rust"
 LABEL = "Minecraft Rust"
 # --dev and --preview: an app of its own, installed beside the release (which a build signed with
-# another key cannot install over), with its own folder (StarlingActivity.sharedFolder: StarlingDev,
-# StarlingPreview) and its own sign-in and game files. Preview is what starling-client/starling's
+# another key cannot install over), with its own folder (Minecraft RustActivity.sharedFolder: Minecraft RustDev,
+# Minecraft RustPreview) and its own sign-in and game files. Preview is what minecraft-client/minecraft's
 # CI builds, signed with that repository's test key: the release key stays out of it.
 DEV_SUFFIX = ".dev"
 VARIANTS = {"dev": (DEV_SUFFIX, " Dev"), "preview": (".preview", " Preview")}
@@ -213,7 +214,7 @@ def build_launchers(ndk, out, abi=ABI):
     clang = ndk_tool(ndk, f"{compiler}{MIN_SDK}-clang")
     source = HERE / "native" / "java_launcher.c"
     libraries = {}
-    for name, flags in (("libstarling_java.so", []), ("libstarling_javac.so", ["-DJAVAC"])):
+    for name, flags in (("libjava_launcher.so", []), ("libjavac_launcher.so", ["-DJAVAC"])):
         target = out / name
         run(
             clang, "-O2", "-fPIE", "-pie", "-Wall", "-Werror", *flags,
@@ -289,7 +290,7 @@ def build_adrenotools(ndk, out, abi=ABI):
 def zip_folder(folder, archive):
     """`folder`'s files in the zip `archive`, all dated alike: the same files make the same zip,
     which the app tells from the next by its bytes."""
-    with zipfile.ZipFile(archive, "w", zipfile.ZIP_DEFLATED) as z:
+    with zipfile.ZipFile(archive, "w", zipfile.ZIP_DEFLATED, compresslevel=9) as z:
         for file in sorted(p for p in folder.rglob("*") if p.is_file()):
             info = zipfile.ZipInfo(file.relative_to(folder).as_posix(), (2026, 1, 1, 0, 0, 0))
             info.compress_type = zipfile.ZIP_DEFLATED
@@ -307,7 +308,7 @@ def assets(out, abi=None):
     fonts.mkdir()
     for name in ("Monocraft.ttf", "Monocraft-SemiBold.ttf", "Monocraft-Bold.ttf"):
         shutil.copyfile(ROOT / "crates/horizon-theme/fonts" / name, fonts / name)
-    with zipfile.ZipFile(folder / "prepare-kit.zip", "w", zipfile.ZIP_DEFLATED) as kit:
+    with zipfile.ZipFile(folder / "prepare-kit.zip", "w", zipfile.ZIP_DEFLATED, compresslevel=9) as kit:
         for entry in PREPARE_KIT:
             path = ROOT / entry
             files = sorted(p for p in path.rglob("*.java")) if path.is_dir() else [path]
@@ -321,16 +322,16 @@ def assets(out, abi=None):
 
 
 def compile_java(build_tools, android_jar, out):
-    """StarlingActivity and LauncherActivity (java/) as classes.dex."""
+    """Minecraft RustActivity and LauncherActivity (java/) as classes.dex."""
     classes, dex = out / "classes", out / "dex"
     for folder in (classes, dex):
         shutil.rmtree(folder, ignore_errors=True)
         folder.mkdir()
-    sources = sorted((HERE / "java").rglob("*.java")) + [out / "generated" / "io/github/juanluci/starling/R.java"]
+    sources = sorted((HERE / "java").rglob("*.java")) + [out / "generated" / "com/starexx/minecraft/R.java"]
     run("javac", "--release", "8", "-nowarn", "-classpath", android_jar, "-d", classes, *sources)
     # A single archive also avoids cmd.exe's command-line limit on Windows.
     archive = out / "classes.jar"
-    with zipfile.ZipFile(archive, "w", zipfile.ZIP_DEFLATED) as jar:
+    with zipfile.ZipFile(archive, "w", zipfile.ZIP_DEFLATED, compresslevel=9) as jar:
         for path in sorted(classes.rglob("*.class")):
             jar.write(path, path.relative_to(classes).as_posix())
     run(
@@ -380,21 +381,21 @@ def link_resources(aapt2, android_jar, out, assets, variant, abi=ABI):
     dark = theme.split("pub const DARK: Palette = Palette {", 1)[1].split("};", 1)[0]
     colors = dict(re.findall(r"(\w+): 0x([0-9a-fA-F]{6})", dark))
     entries = "\n".join(
-        f'<color name="starling_{name}">#{colors[name]}</color>'
+        f'<color name="minecraft_{name}">#{colors[name]}</color>'
         for name in ("page", "rule", "ink", "ink_soft", "accent", "on_accent")
     )
-    (res / "values/starling-colors.xml").write_text(f"<resources>\n{entries}\n</resources>\n", encoding="utf-8")
+    (res / "values/launcher-colors.xml").write_text(f"<resources>\n{entries}\n</resources>\n", encoding="utf-8")
     compiled = out / "compiled"
     shutil.rmtree(compiled, ignore_errors=True)
     compiled.mkdir()
     run(aapt2, "compile", "--dir", res, "-o", compiled)
     (out / "generated").mkdir(exist_ok=True)
     # Debuggable (adb's run-as reaches the app's own files) except when signed for a release.
-    debug = [] if os.environ.get("HORIZON_ANDROID_KEYSTORE") else ["--debug-mode"]
+    debug = [] if os.environ.get("ANDROID_KEYSTORE") else ["--debug-mode"]
     run(
         aapt2, "link", "-o", out / "base.apk",
         "--manifest", out / "AndroidManifest.xml",
-        "--java", out / "generated", "--custom-package", "io.github.juanluci.starling",
+        "--java", out / "generated", "--custom-package", "com.starexx.minecraft",
         "-I", android_jar,
         "--min-sdk-version", MIN_SDK, "--target-sdk-version", TARGET_SDK,
         "--version-code", VERSION_CODE, "--version-name", version_name(variant),
@@ -408,19 +409,19 @@ def add_code(base, libraries, dex, unsigned, abi=ABI):
     """`base` plus the activity's dex and the libraries, compressed: Android extracts them at
     install (extractNativeLibs), as it must for the Java launchers to run."""
     shutil.copyfile(base, unsigned)
-    with zipfile.ZipFile(unsigned, "a") as apk:
+    with zipfile.ZipFile(unsigned, "a", compresslevel=9) as apk:
         apk.write(dex, "classes.dex", compress_type=zipfile.ZIP_DEFLATED)
         for name, path in sorted(libraries.items()):
             apk.write(path, f"lib/{abi}/{name}", compress_type=zipfile.ZIP_DEFLATED)
 
 
 def sign(build_tools, aligned, apk, out):
-    keystore = os.environ.get("HORIZON_ANDROID_KEYSTORE")
-    alias = os.environ.get("HORIZON_ANDROID_KEY_ALIAS", "horizon-debug")
+    keystore = os.environ.get("ANDROID_KEYSTORE")
+    alias = os.environ.get("ANDROID_KEY_ALIAS", "minecraft-rust")
     env = dict(os.environ)
     if not keystore:
         keystore = out / "debug.keystore"
-        env["HORIZON_ANDROID_STORE_PASSWORD"] = env["HORIZON_ANDROID_KEY_PASSWORD"] = "android"
+        env["ANDROID_STORE_PASSWORD"] = env["ANDROID_KEY_PASSWORD"] = "android"
         if not keystore.exists():
             run(
                 "keytool", "-genkeypair", "-keystore", keystore, "-storepass", "android",
@@ -430,8 +431,8 @@ def sign(build_tools, aligned, apk, out):
     apksigner = tool(build_tools, "apksigner")
     run(
         apksigner, "sign", "--ks", keystore, "--ks-key-alias", alias,
-        "--ks-pass", "env:HORIZON_ANDROID_STORE_PASSWORD",
-        "--key-pass", "env:HORIZON_ANDROID_KEY_PASSWORD",
+        "--ks-pass", "env:ANDROID_STORE_PASSWORD",
+        "--key-pass", "env:ANDROID_KEY_PASSWORD",
         "--out", apk, aligned, env=env,
     )
     run(apksigner, "verify", apk)
@@ -502,11 +503,11 @@ def main():
     )
     parser.add_argument(
         "--dev", action="store_true",
-        help=f"Starling Dev ({APPLICATION_ID}{DEV_SUFFIX}), installed beside the release",
+        help=f"Minecraft Rust Dev ({APPLICATION_ID}{DEV_SUFFIX}), installed beside the release",
     )
     parser.add_argument(
         "--preview", action="store_true",
-        help=f"Starling Preview ({APPLICATION_ID}{VARIANTS['preview'][0]}), the organisation's CI build",
+        help=f"Minecraft Rust Preview ({APPLICATION_ID}{VARIANTS['preview'][0]}), the organisation's CI build",
     )
     parser.add_argument("--abi", choices=TARGETS, default=ABI, help="Android ABI (default: arm64-v8a)")
     args = parser.parse_args()
@@ -563,10 +564,8 @@ def main():
     add_code(out / "base.apk", libraries, dex, out / "unsigned.apk", args.abi)
     aligned = out / "aligned.apk"
     run(tool(build_tools, "zipalign"), "-P", "16", "-f", "4", out / "unsigned.apk", aligned)
-    if variant is None and args.abi == "arm64-v8a":
-        apk = out / f"minecraft-{VERSION_NAME}.apk"
-    else:
-        apk = out / f"minecraft{'-' + variant if variant else ''}-{VERSION_NAME}-{args.abi}.apk"
+    prefix = f"{LAUNCHER_NAME}-{variant}" if variant else LAUNCHER_NAME
+    apk = out / f"{prefix}-v{VERSION_NAME}_{args.abi}.apk"
     sign(build_tools, aligned, apk, out)
     print(apk)
     if args.zip:

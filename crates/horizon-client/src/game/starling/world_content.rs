@@ -9,7 +9,7 @@ use std::path::{Path, PathBuf};
 use std::sync::{Mutex, OnceLock, PoisonError};
 
 /// In a world's folder: the content mods it plays with.
-const WORLD_FILE: &str = "horizon-content.json";
+const WORLD_FILE: &str = "content.json";
 /// In the private home: the world the next start enters, and its content mods.
 const NEXT_FILE: &str = "next-start.json";
 /// In the private home: the content mods the last world opened with, and those Options > Mods

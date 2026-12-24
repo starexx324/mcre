@@ -27,7 +27,7 @@ enum Step {
     #[cfg(target_os = "android")]
     Folder(super::files_offer::Stage),
     /// Horizon Android is on the phone: its worlds and resource packs can come over
-    /// (HorizonImport.java). True once its folder was asked for: they are arriving.
+    /// (LegacyImport.java). True once its folder was asked for: they are arriving.
     #[cfg(target_os = "android")]
     Horizon(bool),
     /// Nothing under way: sign in, play offline, or bring resources from a computer.
@@ -341,7 +341,7 @@ fn texts(step: &Step) -> (&'static str, String, Option<String>) {
                 "Minecraft 26.3 requires downloading {:.1} MB of game files from Mojang servers.",
                 *total_bytes as f64 / 1_000_000.0
             ),
-            Some("Files are saved inside starexx.minecraft and verified by hash.".into()),
+            Some("Files are saved inside .minecraft and verified by hash.".into()),
         ),
         Step::Start => ("Minecraft Rust", tr("setup.intro"), None),
         Step::Offline => (
@@ -547,13 +547,8 @@ impl Loading {
             self.setup.resumed = true;
             accounts::resume();
         }
-        if accounts::profiles().player().is_none()
-            && matches!(accounts::state(), State::Offline)
-            && !self.setup.auto_offline_started
-        {
-            self.setup.auto_offline_started = true;
-            accounts::add_offline("Player".into());
-        }
+        // Do not auto-create a temporary "Player" account here; the title screen shows
+        // the first-launch Add Account screen when no account exists yet.
         if preparer::stage() == Stage::Done {
             self.setup.work_hold = None;
             self.setup.last_notif_line.clear();

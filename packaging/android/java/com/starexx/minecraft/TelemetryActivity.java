@@ -1,4 +1,4 @@
-package io.github.juanluci.starling;
+package com.starexx.minecraft;
 
 import android.app.Activity;
 import android.app.AlertDialog;
@@ -38,7 +38,7 @@ import java.util.concurrent.ThreadFactory;
  * Redesigned grey-shade Diagnostics screen in its own process.
  * Opening it does not load the game renderer or create a GPU context.
  */
-public final class DiagnosticsActivity extends Activity {
+public final class TelemetryActivity extends Activity {
     private static final String GRAPHICS_FILE = "config/settings.json";
     private static final String LEGACY_GRAPHICS_FILE = "horizon-graphics.txt";
     private static final String GRAPHICS_KEY = "graphicsApi:";
@@ -231,7 +231,7 @@ public final class DiagnosticsActivity extends Activity {
         View.OnClickListener retry = new View.OnClickListener() {
             @Override
             public void onClick(View view) {
-                startActivity(new Intent(DiagnosticsActivity.this, GameActivity.class)
+                startActivity(new Intent(TelemetryActivity.this, GameActivity.class)
                         .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
                 finish();
             }
@@ -309,7 +309,7 @@ public final class DiagnosticsActivity extends Activity {
         if (files != null) {
             for (File file : files) {
                 if (file.isFile()
-                        && file.getName().matches("(starling-)?diagnostics-[0-9]+\\.zip")
+                        && file.getName().matches("([a-z0-9-]+-)?diagnostics-[0-9]+\\.zip")
                         && (latest == null || latest.compareTo(file.getName()) < 0)) {
                     latest = file.getName();
                 }
@@ -368,7 +368,7 @@ public final class DiagnosticsActivity extends Activity {
     }
 
     private File gameFolder() {
-        return GameFolder.choose(getFilesDir(), StarlingActivity.sharedFolder(this)).root();
+        return GameFolder.choose(getFilesDir(), MainActivity.sharedFolder(this)).root();
     }
 
     private String graphicsApi() {
@@ -457,7 +457,7 @@ public final class DiagnosticsActivity extends Activity {
         busy(true);
         status.setText(R.string.diagnostics_working);
         final String privateFolder = getFilesDir().getAbsolutePath();
-        String shared = StarlingActivity.sharedFolder(this);
+        String shared = MainActivity.sharedFolder(this);
         final String game = shared == null ? privateFolder : shared;
         NATIVE.execute(new Runnable() {
             @Override
@@ -522,7 +522,7 @@ public final class DiagnosticsActivity extends Activity {
                         ClipboardManager cm = (ClipboardManager) getSystemService(Context.CLIPBOARD_SERVICE);
                         if (cm != null) {
                             cm.setPrimaryClip(ClipData.newPlainText("Minecraft Rust Log", result));
-                            Toast.makeText(DiagnosticsActivity.this, "Log copied", Toast.LENGTH_SHORT).show();
+                            Toast.makeText(TelemetryActivity.this, "Log copied", Toast.LENGTH_SHORT).show();
                         }
                     }
                 })

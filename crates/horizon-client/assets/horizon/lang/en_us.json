@@ -1348,9 +1348,9 @@
   "starling.stick_prompt.dont_ask": "Don't ask again",
   "Sets distance, particles, shadows, sky and fog; changing one makes it Custom.": "Sets distance, particles, shadows, sky and fog; changing one makes it Custom.",
   "Full Stats": "Full Stats",
-  "starling.credits.founders": "Minecraft Rust by Ankit Mehta (built on Starling)",
+  "starling.credits.founders": "Minecraft Rust by Ankit Mehta",
   "starling.credits.horizon": "Port of Horizon by Ludovic Marie and the Horizon contributors, MIT License",
-  "starling.diagnostics.title": "Diagnostics",
+  "starling.diagnostics.title": "Telemetry",
   "starling.diagnostics.notice": "Reports stay on this device. Review before sharing.",
   "starling.diagnostics.export": "Export diagnostic ZIP",
   "starling.diagnostics.record": "Start / stop performance recording",
@@ -1449,7 +1449,7 @@
   "starling.account.cancel": "Cancel",
   "starling.account.done": "Done",
   "starling.account.back": "Back",
-  "starling.account.save": "Use profile",
+  "starling.account.save": "Add profile",
   "starling.account.register": "Register",
   "starling.account.remove": "Remove",
   "starling.account.remove_short": "X",
@@ -1596,5 +1596,6 @@
   "Automatic": "Automatic",
   "Inverted automatic": "Inverted automatic",
   "Fixed": "Fixed",
-  "Fixed reversed": "Fixed reversed"
+  "Fixed reversed": "Fixed reversed",
+  "starling.diagnostics.button": "Telemetry..."
 }

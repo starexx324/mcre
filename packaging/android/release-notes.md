@@ -1,9 +1,9 @@
-**Starling 0.9.0: a launcher before the game, Horizon's newest mod API, and the game built for your phone.**
+**Minecraft Rust 0.9.0: a launcher before the game, Horizon's newest mod API, and the game built for your phone.**
 
 ## Install
 
-- **Already have Starling:** tap **Update** inside the game.
-- **New here, or coming from Horizon Android:** download the APK for your phone below and open it. Almost every phone takes **`starling-0.9.0-arm64-v8a.apk`**. Older 32-bit phones take `armeabi-v7a`, and x86 tablets and emulators take `x86_64` or `x86`.
+- **Already have Minecraft Rust:** tap **Update** inside the game.
+- **New here, or coming from Horizon Android:** download the APK for your phone below and open it. Almost every phone takes **`minecraft-rust-0.9.0-arm64-v8a.apk`**. Older 32-bit phones take `armeabi-v7a`, and x86 tablets and emulators take `x86_64` or `x86`.
 
 ## What's new in 0.9.0
 
@@ -29,8 +29,8 @@
 
 ### Mods
 
-- **Mods use Horizon's newest mod API.** Content mods (`.hmod`) from Horizon's catalog load. **Native mods** from Horizon's catalog install from the launcher or the in-game catalog; then **Options > Mods > Compile** downloads a library built for your exact Starling, usually in seconds (64-bit ARM).
-- **Starling's old `.hnmod` mods no longer run.** Mods made for them need their Horizon versions.
+- **Mods use Horizon's newest mod API.** Content mods (`.hmod`) from Horizon's catalog load. **Native mods** from Horizon's catalog install from the launcher or the in-game catalog; then **Options > Mods > Compile** downloads a library built for your exact Minecraft Rust, usually in seconds (64-bit ARM).
+- **Minecraft Rust's old `.hnmod` mods no longer run.** Mods made for them need their Horizon versions.
 - **Mod switches apply once, when you close Options,** and keep your choice.
 - **A mod's recipe for a type no mod adds no longer stops the world from loading.**
 
@@ -49,11 +49,11 @@
 
 ### Newest Horizon
 
-Starling now sits on Horizon's newest base, about 31,000 commits ahead of 0.8.0's, most of it the new mod API the mods above are built on.
+Minecraft Rust now sits on Horizon's newest base, about 31,000 commits ahead of 0.8.0's, most of it the new mod API the mods above are built on.
 
 ## Report a bug
 
-Open an [issue](https://github.com/starling-client/starling/issues/new/choose) with the diagnostic ZIP: **Options > Diagnostics > Export**, or long-press the app icon > **Diagnostics** if the game can't open. On Discord, `/crash` walks you through it.
+Open an [issue](https://github.com/minecraft-rust-client/minecraft-rust/issues/new/choose) with the diagnostic ZIP: **Options > Diagnostics > Export**, or long-press the app icon > **Diagnostics** if the game can't open. On Discord, `/crash` walks you through it.
 
 ## Not sure which APK to install?
 
@@ -61,4 +61,4 @@ Take a screenshot of this page on your phone and send it to an AI assistant, lik
 
 ---
 
-Starling is unofficial: not an official Minecraft product, and not approved by or associated with Mojang or Microsoft. The game is [Horizon](https://github.com/ludovic111/horizon), by Ludovic Marie; Starling, the Android port, formerly Horizon Android, is by its co-founders [@JuanLuci](https://github.com/JuanLuci) and [@Vasysik](https://github.com/Vasysik). MIT licensed.
+Minecraft Rust is unofficial: not an official Minecraft product, and not approved by or associated with Mojang or Microsoft. The game is [Horizon](https://github.com/ludovic111/horizon), by Ludovic Marie; Minecraft Rust, the Android port, formerly Horizon Android, is by its co-founders [@JuanLuci](https://github.com/JuanLuci) and [@Vasysik](https://github.com/Vasysik). MIT licensed.

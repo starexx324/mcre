@@ -113,9 +113,9 @@ pub fn begin(kind: Kind, home: PathBuf) -> std::result::Result<(), String> {
     }
     CANCEL.store(false, Ordering::Relaxed);
     crate::ha_launcher::platform::hide();
-    let cache = crate::ha_launcher::platform::cache_dir()
-        .ok_or("Could not access the Android import cache")?
-        .join("content-imports");
+    let cache = crate::ha_launcher::platform::cache_dir().unwrap_or_else(|| {
+        horizon_client::logging::cache_root(&horizon_client::logging::private_home()).join("import")
+    });
     STATE.lock().unwrap_or_else(|e| e.into_inner()).request = Some(Request {
         kind,
         appearance: None,
@@ -143,9 +143,9 @@ pub fn begin_appearance(
     }
     CANCEL.store(false, Ordering::Relaxed);
     crate::ha_launcher::platform::hide();
-    let cache = crate::ha_launcher::platform::cache_dir()
-        .ok_or("Could not access Android's import cache")?
-        .join("appearance-imports");
+    let cache = crate::ha_launcher::platform::cache_dir().unwrap_or_else(|| {
+        horizon_client::logging::cache_root(&horizon_client::logging::private_home()).join("import")
+    });
     STATE.lock().unwrap_or_else(|e| e.into_inner()).request = Some(Request {
         kind: Kind::Packs,
         appearance: Some(kind),
@@ -168,9 +168,9 @@ pub fn begin_into_dir(target_dir: PathBuf) -> std::result::Result<(), String> {
     }
     CANCEL.store(false, Ordering::Relaxed);
     crate::ha_launcher::platform::hide();
-    let cache = crate::ha_launcher::platform::cache_dir()
-        .ok_or("Could not access the Android import cache")?
-        .join("file-manager-imports");
+    let cache = crate::ha_launcher::platform::cache_dir().unwrap_or_else(|| {
+        horizon_client::logging::cache_root(&horizon_client::logging::private_home()).join("import")
+    });
     STATE.lock().unwrap_or_else(|e| e.into_inner()).request = Some(Request {
         kind: Kind::Packs,
         appearance: None,
@@ -235,7 +235,7 @@ pub fn export_file(
     }
 }
 /// Called by the approved Activity result bridge, never from a game tick:
-/// `StarlingActivity.nativeDocumentResult` (android_lib.rs).
+/// `MainActivity.nativeDocumentResult` (android_lib.rs).
 pub fn document_result(
     mut env: JNIEnv<'_>,
     activity: JObject<'_>,

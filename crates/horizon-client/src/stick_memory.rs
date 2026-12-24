@@ -3,7 +3,7 @@
 use crate::gamepad::ServerStick;
 use std::path::Path;
 
-pub const FILE: &str = "starling-servers.txt";
+pub const FILE: &str = "servers.txt";
 
 fn key(address: &str) -> String {
     address.trim().to_ascii_lowercase()

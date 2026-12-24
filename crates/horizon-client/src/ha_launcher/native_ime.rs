@@ -1,4 +1,4 @@
-//! Horizon Android's keyboard, pointer and screen bridge, over Starling's: StarlingActivity already
+//! Horizon Android's keyboard, pointer and screen bridge, over Starling's: MainActivity already
 //! owns the keyboard's editor (TextMirror), the system bars, the camera cutout's insets, the
 //! pointer's capture and the file picker, and two editors in one activity would fight over the
 //! keyboard. Horizon Android's own (an EditText it added through JNI) is not used.
@@ -91,7 +91,7 @@ pub fn take_keys() -> Vec<Key> {
     std::mem::take(&mut editor().keys)
 }
 
-/// StarlingActivity captures the pointer on its UI thread.
+/// MainActivity captures the pointer on its UI thread.
 pub fn capture_mouse(capture: bool) -> bool {
     crate::android::capture_pointer(capture);
     true
@@ -111,7 +111,7 @@ pub fn viewport_bottom() -> Option<u32> {
 }
 
 /// The system's file picker, whose answer comes back to `documents::document_result`
-/// (StarlingActivity.pickDocument, request 4101).
+/// (MainActivity.pickDocument, request 4101).
 pub fn pick_document() -> bool {
     crate::android::with_activity(|env, activity| {
         env.call_method(activity, "pickDocument", "()V", &[])
@@ -120,6 +120,6 @@ pub fn pick_document() -> bool {
     .is_some()
 }
 
-/// StarlingActivity keeps the system bars hidden and the cutout's insets for the game.
+/// MainActivity keeps the system bars hidden and the cutout's insets for the game.
 pub fn configure_screen(_immersive: bool, _avoid_cutout: bool) {}
 pub fn refresh_bounds() {}

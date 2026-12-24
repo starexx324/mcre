@@ -44,7 +44,7 @@ impl Game<'_> {
         let screen = &mut self.creative_screen;
         let items = self.bedrock_items.unwrap_or(screen.selected);
         let inventory = screen.tabs.iter().position(|t| t.inventory);
-        let both = self.settings.bedrock_inventory
+        let both = false
             && self.screen == Screen::Creative
             && width >= BEDROCK_SHIFT * 2.0 + Creative::WIDTH
             && screen.tabs.get(items).is_some_and(|t| !t.inventory);

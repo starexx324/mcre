@@ -124,6 +124,10 @@ impl OptionsUi {
                 | Page::ModBrowser
                 | Page::ShaderPacks
                 | Page::ShaderOptions
+                | Page::VideoDisplay
+                | Page::VideoAdvanced
+                | Page::ControlsTouch
+                | Page::ControlsOther
                 | Page::Controller
                 | Page::PadBinds
         ) {
@@ -148,11 +152,8 @@ impl OptionsUi {
                     list: false,
                     row: 0,
                 });
-                let mut tail = vec![("options.credits_and_attribution", Some(Page::Credits))];
-                if !horizon_extras() {
-                    tail.insert(0, ("options.telemetry", None));
-                }
-                let tail = with_diagnostics(tail);
+                let mut tail = with_diagnostics(Vec::new());
+                tail.push(("options.credits_and_attribution", Some(Page::Credits)));
 
                 let base: [(&str, Option<Page>); 8] = [
                     // Everywhere for the layers and Main Hand; `skin_page` adds the name and skin.
@@ -680,6 +681,10 @@ impl OptionsUi {
                         | Page::ModBrowser
                         | Page::ShaderPacks
                         | Page::ShaderOptions
+                        | Page::VideoDisplay
+                        | Page::VideoAdvanced
+                        | Page::ControlsTouch
+                        | Page::ControlsOther
                         | Page::Controller
                         | Page::PadBinds
                 ) {
@@ -713,6 +718,10 @@ impl OptionsUi {
                             | Page::ModBrowser
                             | Page::ShaderPacks
                             | Page::ShaderOptions
+                            | Page::VideoDisplay
+                            | Page::VideoAdvanced
+                            | Page::ControlsTouch
+                            | Page::ControlsOther
                             | Page::Controller
                             | Page::PadBinds
                     ) {

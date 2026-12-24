@@ -4,7 +4,7 @@
 //! task of its own; once allowed, a restart moves the player's files (android.rs
 //! `game_folder`). Turned down, it comes back from the folder buttons (Open Pack Folder...).
 //!
-//! After it, the offer of Horizon Android's worlds and resource packs (HorizonImport.java), for a
+//! After it, the offer of Horizon Android's worlds and resource packs (LegacyImport.java), for a
 //! player who set Starling up before the setup made it (game/setup.rs): on a start while Horizon
 //! Android is installed, until they answer it (Bring them over, then Done; or Not now).
 use super::Game;

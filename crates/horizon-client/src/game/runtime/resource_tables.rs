@@ -158,7 +158,12 @@ pub struct UiResources {
 impl Game<'_> {
     /// A title screen over the current resources and their splash pool.
     pub(crate) fn new_title(&self, saves: PathBuf) -> Title {
-        Title::new(saves, &self.options.resources, &self.gui.splashes)
+        let mut title = Title::new(saves, &self.options.resources, &self.gui.splashes);
+        #[cfg(target_os = "android")]
+        if horizon_client::accounts::profiles().players().is_empty() {
+            title.open_first_launch_accounts();
+        }
+        title
     }
 }
 

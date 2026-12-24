@@ -731,7 +731,7 @@ impl Loading {
                 "Horizon: loading screen shown after {} ms",
                 self.started.elapsed().as_millis()
             );
-            // The system's starting window stayed over the app until now (StarlingActivity).
+            // The system's starting window stayed over the app until now (MainActivity).
             #[cfg(target_os = "android")]
             crate::android::first_frame_shown();
         }

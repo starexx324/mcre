@@ -113,7 +113,7 @@ pub fn game_home() -> PathBuf {
     }
     match std::env::var_os("HORIZON_HOME").filter(|h| !h.is_empty()) {
         Some(h) => PathBuf::from(h),
-        None => data_dir().join("starexx.minecraft"),
+        None => data_dir().join(".minecraft"),
     }
 }
 
@@ -166,11 +166,14 @@ pub fn resourcepacks_dir(home: &Path) -> PathBuf {
 pub fn datapacks_dir(home: &Path) -> PathBuf {
     minecraft_dir(home).join("datapack")
 }
+pub fn wardrobe_dir(home: &Path) -> PathBuf {
+    minecraft_dir(home).join("wardrobe")
+}
 pub fn skins_dir(home: &Path) -> PathBuf {
-    minecraft_dir(home).join("skins")
+    wardrobe_dir(home)
 }
 pub fn capes_dir(home: &Path) -> PathBuf {
-    minecraft_dir(home).join("capes")
+    wardrobe_dir(home)
 }
 pub fn mods_dir(home: &Path) -> PathBuf {
     minecraft_dir(home).join("mods")
@@ -187,14 +190,20 @@ pub fn logs_dir(home: &Path) -> PathBuf {
 pub fn crash_reports_dir(home: &Path) -> PathBuf {
     diagnostic_dir(home).join("reports")
 }
+pub fn benchmark_dir(home: &Path) -> PathBuf {
+    diagnostic_dir(home).join("benchmark")
+}
 pub fn cache_root(home: &Path) -> PathBuf {
     home_of(home).join("cache")
 }
+pub fn terrains_dir(home: &Path) -> PathBuf {
+    cache_root(home).join("terrains")
+}
+pub fn commands_cache_file(home: &Path) -> PathBuf {
+    cache_root(home).join("commands.json")
+}
 pub fn index_cache_file(home: &Path) -> PathBuf {
     cache_root(home).join("index.json")
-}
-pub fn browser_cache_dir(home: &Path) -> PathBuf {
-    cache_root(home).join("browser")
 }
 pub fn config_dir(home: &Path) -> PathBuf {
     home_of(home).join("config")

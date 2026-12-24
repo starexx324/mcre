@@ -146,8 +146,8 @@ fn run(resources: &Path, started: Instant) -> Result<(), String> {
     std::fs::create_dir_all(&temp).map_err(|e| format!("{}: {e}", temp.display()))?;
     let env = |path: &Path| path.display().to_string();
     horizon_prepare::java::supply(horizon_prepare::java::Supplied {
-        java: library.join("libstarling_java.so"),
-        javac: library.join("libstarling_javac.so"),
+        java: library.join("libjava_launcher.so"),
+        javac: library.join("libjavac_launcher.so"),
         env: vec![
             ("STARLING_JAVA_HOME".into(), env(&jre)),
             // The runtime's libraries need one another by name (libnio.so libnet.so): Android's

@@ -35,6 +35,7 @@ pub struct Screen {
     dismiss_error: bool,
     show_password: bool,
     microsoft: bool,
+    first_launch: bool,
 }
 impl std::fmt::Debug for Screen {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
@@ -58,6 +59,13 @@ fn label(p: &Player) -> String {
     format!("{} ({provider})", p.name())
 }
 impl Screen {
+    pub fn first_launch() -> Self {
+        Self {
+            page: Page::Add,
+            first_launch: true,
+            ..Self::default()
+        }
+    }
     fn status(&self) -> Option<String> {
         self.status_for(&accounts::state())
     }
@@ -141,7 +149,9 @@ impl Screen {
     ) {
         let (w, h) = (batch.width.ceil(), batch.height.ceil());
         crate::ui::menu_background(batch, atlas, 0.0, 0.0, w, h, false);
-        centered(atlas, batch, &tr("title"), 20.0, u32::MAX);
+        if !self.first_launch {
+            centered(atlas, batch, &tr("title"), 20.0, u32::MAX);
+        }
         if let Some(message) = self.status() {
             let mut y = 50.0;
             for text in message.lines() {
@@ -262,12 +272,17 @@ impl Screen {
         }
         match self.page {
             Page::Signing => vec![b(50.0, h - 28.0, 200.0, tr("done"), true, 69)],
-            Page::Add => vec![
-                b(50.0, 80.0, 200.0, "Microsoft".into(), true, 60),
-                b(50.0, 104.0, 200.0, "Ely.by".into(), true, 76),
-                b(50.0, 128.0, 200.0, tr("offline"), true, 77),
-                b(50.0, h - 28.0, 200.0, tr("back"), true, 70),
-            ],
+            Page::Add => {
+                let mut out = vec![
+                    b(50.0, 80.0, 200.0, "Microsoft".into(), true, 60),
+                    b(50.0, 104.0, 200.0, "Ely.by".into(), true, 76),
+                    b(50.0, 128.0, 200.0, tr("offline"), true, 77),
+                ];
+                if !self.first_launch {
+                    out.push(b(50.0, h - 28.0, 200.0, tr("back"), true, 70));
+                }
+                out
+            },
             Page::Offline | Page::Ely => {
                 let valid = !self.username.trim().is_empty()
                     && (self.page == Page::Offline || !self.password.is_empty());
@@ -362,6 +377,7 @@ impl Screen {
         match id {
             69 => {
                 self.clear();
+                self.first_launch = false;
                 return true;
             }
             60 => {

@@ -1,4 +1,4 @@
-package io.github.juanluci.starling;
+package com.starexx.minecraft;
 
 import android.content.pm.ActivityInfo;
 import android.content.res.Configuration;
@@ -16,7 +16,7 @@ import android.view.WindowMetrics;
 /** Applies the game's display options on the activity's UI thread. */
 @SuppressWarnings("deprecation")
 final class DisplayPreferences {
-    private final StarlingActivity activity;
+    private final MainActivity activity;
     private final OrientationEventListener sensor;
     private final int defaultGravity;
     private int cutout, orientations, rotation, aspectWidth, aspectHeight;
@@ -27,7 +27,7 @@ final class DisplayPreferences {
     private int lastDisplayRotation = -1;
     private DisplayCutout api28Cutout;
 
-    DisplayPreferences(StarlingActivity activity) {
+    DisplayPreferences(MainActivity activity) {
         this.activity = activity;
         defaultGravity = activity.getWindow().getAttributes().gravity;
         sensor = new OrientationEventListener(activity) {

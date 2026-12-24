@@ -28,7 +28,7 @@ pub struct Renderer {
     pub suspended: bool,
     pub config: Surface,
     pub info: wgpu::AdapterInfo,
-    /// The first frame reached the screen: StarlingActivity holds its window back until then.
+    /// The first frame reached the screen: MainActivity holds its window back until then.
     shown: bool,
 }
 

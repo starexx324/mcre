@@ -72,7 +72,7 @@ impl Game<'_> {
             (None, None, Some(remote)) => std::env::current_dir().ok().map(|home| {
                 use horizon_client::server_terrain as terrain;
                 let address = &remote.session.address;
-                let root = home.join("server-terrain");
+                let root = horizon_client::logging::terrains_dir(&home);
                 let dir = terrain::level_dir(&root, address, remote.hashed_seed, &remote.level);
                 self.lod_level = Some(remote.level.clone());
                 // Past them, the server's BlueMap, if the player named it or

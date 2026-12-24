@@ -100,6 +100,7 @@ impl Game<'_> {
     fn slot_touch_at(&mut self, p: PhysicalPosition<f64>) -> (Option<usize>, bool) {
         let batch = self.touch_gui_batch();
         let gui = self.interface_point([p.x as f32, p.y as f32], batch.scale);
+        self.cursor = gui;
         if self.touch.slots.spread.is_none() {
             self.bedrock_side(gui.0, batch.width);
         }
@@ -753,7 +754,6 @@ impl Game<'_> {
             stack.count
         };
         let share = count / slots.len().max(1) as u32;
-        let white = rgba(255, 255, 255, 255);
         for slot in slots {
             let there = self.slot_view(slot);
             if there
@@ -764,10 +764,6 @@ impl Game<'_> {
             }
             let (x, y) = self.touch_slot_gui(slot, batch);
             let atlas = &self.gui.atlas;
-            batch.fill(atlas, x - 1.0, y - 1.0, 18.0, 1.0, white);
-            batch.fill(atlas, x - 1.0, y + 16.0, 18.0, 1.0, white);
-            batch.fill(atlas, x - 1.0, y, 1.0, 16.0, white);
-            batch.fill(atlas, x + 16.0, y, 1.0, 16.0, white);
             if share > 0 {
                 let mut shown = stack.clone();
                 shown.count = (there.map_or(0, |s| s.count) + share).min(max);
@@ -809,13 +805,7 @@ impl Game<'_> {
             return;
         };
         let (x, y) = self.touch_slot_gui(p.slot, batch);
-        let white = rgba(255, 255, 255, 255);
         let atlas = &self.gui.atlas;
-        batch.fill(atlas, x - 1.0, y - 1.0, 18.0, 1.0, white);
-        batch.fill(atlas, x - 1.0, y + 16.0, 18.0, 1.0, white);
-        batch.fill(atlas, x - 1.0, y, 1.0, 16.0, white);
-        batch.fill(atlas, x + 16.0, y, 1.0, 16.0, white);
-        batch.fill(atlas, x, y, 16.0, 16.0, rgba(255, 255, 255, 60));
         if p.half {
             batch.fill(atlas, x + 1.0, y + 1.0, 14.0, 2.0, rgba(60, 60, 60, 255));
             batch.fill(atlas, x + 1.0, y + 1.0, 7.0, 2.0, rgba(85, 255, 85, 255));

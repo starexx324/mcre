@@ -4,12 +4,12 @@
 //! player makes here depart from it.
 use std::{fs, path::Path};
 
-pub const FILE: &str = "horizon-graphics.txt";
+pub const FILE: &str = "graphics.txt";
 /// Written beside it before a window's HDR output is switched on, naming the graphics driver it
 /// starts on ([`hdr_marker_text`]), and removed once the first HDR frame is presented. Found at
 /// the next start, it means HDR output took the game down there: HDR output is held back on
 /// that driver ([`Graphics::hdr_failed_start`]), and the mode stays as the player chose it.
-pub const HDR_MARKER: &str = "horizon-hdr-pending";
+pub const HDR_MARKER: &str = "hdr-pending";
 /// The marker's text for a window whose HDR output starts on `driver`
 /// (`gfx::output::window_driver`).
 pub fn hdr_marker_text(driver: &str) -> String {
@@ -26,7 +26,7 @@ fn marker_driver(text: &str) -> &str {
 /// presented a frame (`gfx::Renderer::forget_start_marker`). Found at the next start, the
 /// graphics driver took the game down while starting (a native crash the game can't catch,
 /// like the PowerVR GE8320's in `vkQueueSubmit`), so Auto and Vulkan become OpenGL ES.
-pub const RENDERER_MARKER: &str = "horizon-renderer-pending";
+pub const RENDERER_MARKER: &str = "renderer-pending";
 
 /// The `RENDERER_MARKER`s this process wrote ([`note_start_marker`]).
 static START_MARKERS: std::sync::Mutex<Vec<std::path::PathBuf>> = std::sync::Mutex::new(Vec::new());

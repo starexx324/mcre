@@ -129,7 +129,18 @@ impl Library {
         let path = Self::image(root, &id)?;
         std::fs::create_dir_all(path.parent().unwrap())
             .map_err(|_| "Could not create image storage.")?;
-        std::fs::write(path, png).map_err(|_| "Could not keep this image.")?;
+        std::fs::write(path, &png).map_err(|_| "Could not keep this image.")?;
+        let player_name: String = crate::accounts::profiles()
+            .player()
+            .map(|p| p.name().to_owned())
+            .unwrap_or_else(|| "Player".into())
+            .chars()
+            .filter(|c| c.is_ascii_alphanumeric() || *c == '_' || *c == '-')
+            .collect();
+        let safe = if player_name.is_empty() { "Player" } else { &player_name };
+        let suffix = match kind { Kind::Skin => "skin", Kind::Cape => "cape" };
+        let _ = std::fs::create_dir_all(root);
+        let _ = std::fs::write(root.join(format!("{safe}_{suffix}.png")), &png);
         if !self.entries.iter().any(|e| e.id == id && e.kind == kind) {
             self.entries.push(Entry {
                 id: id.clone(),

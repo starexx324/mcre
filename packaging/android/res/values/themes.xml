@@ -1,8 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="mojang_loading_bg">#FFF0323E</color>
-    <!-- Solid Mojang red safety background while the native window initializes. -->
-    <style name="Starling.Game" parent="@android:style/Theme.Black.NoTitleBar.Fullscreen">
-        <item name="android:windowBackground">@color/mojang_loading_bg</item>
+    <color name="loading_bg">#FFF0323E</color>
+    <color name="loading_bg_dark">#FF000000</color>
+    <style name="App.Game" parent="@android:style/Theme.Black.NoTitleBar.Fullscreen">
+        <item name="android:windowBackground">@color/loading_bg</item>
+    </style>
+    <style name="App.Game.Mono" parent="@android:style/Theme.Black.NoTitleBar.Fullscreen">
+        <item name="android:windowBackground">@color/loading_bg_dark</item>
     </style>
 </resources>

@@ -326,7 +326,7 @@ pub fn game_started(folder: &Path, home: &Path) {
     client::ui_theme::set_ui_scale_percent(config.ui_scale_percent);
 }
 
-/// `StarlingActivity.nativeDocumentResult`: the file the launcher's picker chose (android_lib.rs).
+/// `MainActivity.nativeDocumentResult`: the file the launcher's picker chose (android_lib.rs).
 pub fn document_result(
     env: jni::JNIEnv<'_>,
     activity: jni::objects::JObject<'_>,

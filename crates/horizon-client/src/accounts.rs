@@ -30,12 +30,12 @@ pub fn dir() -> PathBuf {
     crate::logging::private_home().join("accounts")
 }
 
-/// Where the official version jars and libraries go (`starexx.minecraft/other/minecraft`).
+/// Where the official version jars and libraries go (`.minecraft/other/minecraft`).
 pub fn files_root() -> PathBuf {
     crate::logging::other_dir(&crate::logging::game_home()).join("minecraft")
 }
 
-/// Where Mojang's game assets go (`starexx.minecraft/minecraft/assets`).
+/// Where Mojang's game assets go (`.minecraft/minecraft/assets`).
 pub fn assets_root() -> PathBuf {
     crate::logging::assets_dir(&crate::logging::game_home())
 }
@@ -369,6 +369,17 @@ fn renew(generation: u64) -> Result<State, String> {
     }
 }
 fn finish(generation: u64, result: Result<State, String>) {
+    let should_drop_temp = matches!(&result, Ok(State::SignedIn(_)))
+        || matches!(&result, Ok(State::OfflineProfile(name)) if name != "Player");
+    if should_drop_temp {
+        let temp_key = starling_account::Player::Offline("Player".into()).key();
+        let _ = starling_account::remove_profile_if(
+            store().as_ref(),
+            &dir(),
+            &temp_key,
+            &|| false,
+        );
+    }
     let mut s = shared();
     if s.generation == generation {
         s.profiles = Some(starling_account::Accounts::load(&dir()));
@@ -433,7 +444,18 @@ pub fn add_offline(name: String) {
         }
         let result =
             starling_account::add_offline_if(&dir(), &name, &|| cancel.load(Ordering::Relaxed))
-                .and_then(|()| renew(generation));
+                .and_then(|()| {
+                    if name != "Player" {
+                        let temp_key = starling_account::Player::Offline("Player".into()).key();
+                        let _ = starling_account::remove_profile_if(
+                            store().as_ref(),
+                            &dir(),
+                            &temp_key,
+                            &|| false,
+                        );
+                    }
+                    renew(generation)
+                });
         finish(generation, result);
     });
 }

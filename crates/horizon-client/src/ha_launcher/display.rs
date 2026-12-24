@@ -36,7 +36,7 @@ pub fn migrate_preferences(config: &super::catalog::Config, home: &Path) {
     .collect();
     let scale = config.render_scale.filter(|scale| {
         scale.percent() != 100
-            && !std::fs::read_to_string(game.join("horizon-graphics.txt"))
+            && !std::fs::read_to_string(game.join("graphics.txt"))
                 .is_ok_and(|file| has_option(&file, "resolutionScale"))
     });
     if !pending.is_empty() || scale.is_some() {

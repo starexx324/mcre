@@ -593,6 +593,37 @@ impl Game<'_> {
     /// needs the level running normally. `HORIZON_STILL` keeps both with the world.
     pub(super) fn tick_frame_visuals(&mut self, running: bool) {
         self.hold_fullbright();
+        #[cfg(target_os = "android")]
+        {
+            static RESTORE_GUI: std::sync::Mutex<Option<bool>> = std::sync::Mutex::new(None);
+            if let Ok(mut pending) = RESTORE_GUI.lock() {
+                if pending.is_some()
+                    && self
+                        .renderer
+                        .as_ref()
+                        .is_none_or(|r| r.screenshot.is_none())
+                {
+                    if let Some(prev) = pending.take() {
+                        self.ui.hide_gui = prev;
+                    }
+                }
+            }
+            if crate::android::take_screenshot_taken() {
+                if let Ok(mut pending) = RESTORE_GUI.lock() {
+                    if pending.is_none() {
+                        *pending = Some(self.ui.hide_gui);
+                    }
+                }
+                self.ui.hide_gui = true;
+                if self.take_4k_screenshot_hidden_hud().is_none() {
+                    if let Ok(mut pending) = RESTORE_GUI.lock() {
+                        if let Some(prev) = pending.take() {
+                            self.ui.hide_gui = prev;
+                        }
+                    }
+                }
+            }
+        }
         if running || !self.clock.still() {
             self.fog.tick_flicker();
         }

@@ -300,7 +300,7 @@ impl Opt {
             Opt::TouchAvoidCutout => "Avoid camera cutout",
             Opt::TouchControlStyle => "Control style",
             Opt::TouchJoystickArea => "Joystick area",
-            Opt::TouchPointerSize => "Pointer size",
+            Opt::TouchPointerSize => "Virtual mouse scale",
             Opt::TouchOpacity => "Controls opacity",
             Opt::TouchGameAnimations => "In-game animations",
             Opt::PauseOnLostFocus => "Pause on lost focus",
@@ -1749,7 +1749,7 @@ fn with_diagnostics(
 ) -> Vec<(&'static str, Option<Page>)> {
     let mut all = entries.into();
     if ON_A_PHONE {
-        all.push(("starling.diagnostics.title", Some(Page::Diagnostics)));
+        all.push(("starling.diagnostics.button", Some(Page::Diagnostics)));
     }
     all
 }
@@ -2081,8 +2081,12 @@ pub enum Page {
     Diagnostics,
     Main,
     Video,
+    VideoDisplay,
+    VideoAdvanced,
     Sound,
     Controls,
+    ControlsTouch,
+    ControlsOther,
     Touch,
     KeyBinds,
     Mouse,
@@ -3475,6 +3479,10 @@ impl OptionsUi {
                     | Page::ModBrowser
                     | Page::ShaderPacks
                     | Page::ShaderOptions
+                    | Page::VideoDisplay
+                    | Page::VideoAdvanced
+                    | Page::ControlsTouch
+                    | Page::ControlsOther
                     | Page::Controller
                     | Page::PadBinds
             )
@@ -4124,6 +4132,10 @@ impl OptionsUi {
                 | Page::ModBrowser
                 | Page::ShaderPacks
                 | Page::ShaderOptions
+                | Page::VideoDisplay
+                | Page::VideoAdvanced
+                | Page::ControlsTouch
+                | Page::ControlsOther
                 | Page::Controller
                 | Page::PadBinds
         ) {
@@ -4179,10 +4191,14 @@ impl OptionsUi {
             Page::Diagnostics => "starling.diagnostics.title",
             Page::Main => "options.title",
             Page::Video => "options.videoTitle",
+            Page::VideoDisplay => "Display",
+            Page::VideoAdvanced => "Advanced",
             Page::Sound => "options.sounds.title",
             Page::Skin => "options.accountSettings.title",
             Page::Online => "options.online.title",
             Page::Controls => "controls.title",
+            Page::ControlsTouch => "Touch Controls",
+            Page::ControlsOther => "Other Controls",
             Page::Touch => "Touch Controls",
             Page::KeyBinds => "controls.keybinds.title",
             Page::Mouse => "options.mouse_settings.title",
@@ -4668,8 +4684,6 @@ impl OptionsUi {
                 // SkinCustomizationScreen: the seven layers, then Main Hand; in the game's own
                 // options, the player's name and skin before them.
                 let mut opts: Vec<Opt> = (0..MODEL_PART_KEYS.len()).map(Opt::ModelPart).collect();
-                // Horizon's own: the outer layer as real pixels, not one box.
-                opts.push(Opt::SkinLayers3d);
                 opts.push(Opt::MainHand);
                 let layers = pairs(&opts);
                 let account_label = format!(
@@ -4804,7 +4818,9 @@ impl OptionsUi {
                 rows.extend(layers);
                 rows
             }
-            Page::Video => self.filter_option_rows(self.video_rows(s)),
+            Page::Video => self.filter_option_rows(self.video_rows_group(s, 0)),
+            Page::VideoDisplay => self.filter_option_rows(self.video_rows_group(s, 1)),
+            Page::VideoAdvanced => self.filter_option_rows(self.video_rows_group(s, 2)),
             Page::ShaderPacks => self.filter_option_rows(self.shader_packs_rows(s)),
             Page::ShaderOptions => self.filter_option_rows(self.shader_options_rows(s)),
             Page::Controller => self.filter_option_rows(self.controller_rows(s)),
@@ -4873,7 +4889,7 @@ impl OptionsUi {
                         button(
                             0.0,
                             0.0,
-                            150.0,
+                            308.0,
                             tr("starling.account.title"),
                             Act::OpenAccounts,
                         ),
@@ -4892,29 +4908,44 @@ impl OptionsUi {
                 let android = cfg!(target_os = "android");
                 let mut rows = Vec::new();
                 let mut buf = Vec::new();
-                let opt_w = |opt: Opt| option_widget_with(s, &self.output, opt, 0.0, 0.0, 150.0);
                 if android {
-                    rows.push(Row::SectionTitle("Input & System".into()));
-                    buf.push(opt_w(Opt::AndroidInputSelection));
-                    buf.push(opt_w(Opt::TouchControlStyle));
-                    buf.push(opt_w(Opt::TouchMode));
-                    buf.push(opt_w(Opt::PauseOnLostFocus));
-                    buf.push(opt_w(Opt::TouchGameAnimations));
-                    let preset_label = if s.touch.preset_name.trim().is_empty() {
-                        "Default"
-                    } else {
-                        s.touch.preset_name.trim()
-                    };
                     buf.push(button(
                         0.0,
                         0.0,
                         150.0,
-                        Text::option_name_value(
-                            Text::literal("Control Preset"),
-                            Text::literal(preset_label),
-                        ),
-                        Act::TouchCyclePreset,
+                        Text::literal("Touch Controls..."),
+                        Act::Push(Page::ControlsTouch),
                     ));
+                }
+                buf.push(button(
+                    0.0,
+                    0.0,
+                    150.0,
+                    tr("horizon.pages.open.controller"),
+                    Act::Push(Page::Controller),
+                ));
+                buf.push(button(
+                    0.0,
+                    0.0,
+                    150.0,
+                    tr("options.mouse_settings"),
+                    Act::Push(Page::Mouse),
+                ));
+                buf.push(button(
+                    0.0,
+                    0.0,
+                    150.0,
+                    Text::literal("Other Controls..."),
+                    Act::Push(Page::ControlsOther),
+                ));
+                buf.push(button(
+                    0.0,
+                    0.0,
+                    150.0,
+                    tr("controls.keybinds"),
+                    Act::Push(Page::KeyBinds),
+                ));
+                if android {
                     buf.push(button(
                         0.0,
                         0.0,
@@ -4922,120 +4953,7 @@ impl OptionsUi {
                         Text::literal("Customize Controls..."),
                         Act::TouchLayout,
                     ));
-                    buf.push(button(
-                        0.0,
-                        0.0,
-                        150.0,
-                        tr("horizon.pages.open.controller"),
-                        Act::Push(Page::Controller),
-                    ));
-                    buf.push(button(
-                        0.0,
-                        0.0,
-                        150.0,
-                        tr("controls.keybinds"),
-                        Act::Push(Page::KeyBinds),
-                    ));
-                    buf.push(button(
-                        0.0,
-                        0.0,
-                        150.0,
-                        tr("options.mouse_settings"),
-                        Act::Push(Page::Mouse),
-                    ));
-                    flush_buttons(&mut rows, &mut buf);
-
-                    rows.push(Row::SectionTitle("Controls".into()));
-                    let mut controls = vanilla_control_options();
-                    let at = controls.iter().position(|o| *o == Opt::AutoJump).unwrap() + 1;
-                    controls.insert(at, Opt::TouchAutoSprint);
-                    for opt in controls {
-                        buf.push(opt_w(opt));
-                    }
-                    flush_buttons(&mut rows, &mut buf);
-
-                    rows.push(Row::SectionTitle("Aiming & Sensitivity".into()));
-                    for opt in [
-                        Opt::TouchCrosshairGestures,
-                        Opt::TouchAttackButtonLook,
-                        Opt::TouchSensitivity,
-                        Opt::TouchSensitivityHorizontal,
-                        Opt::TouchSensitivityVertical,
-                        Opt::TouchMouseSensitivity,
-                        Opt::TouchPointerSize,
-                        Opt::AndroidGyroscope,
-                        Opt::AndroidGyroSensitivity,
-                    ] {
-                        buf.push(opt_w(opt));
-                    }
-                    flush_buttons(&mut rows, &mut buf);
-
-                    rows.push(Row::SectionTitle("Buttons & Layout".into()));
-                    for opt in [
-                        Opt::TouchButtonScale,
-                        Opt::TouchOpacity,
-                        Opt::TouchCircleSize,
-                        Opt::TouchAttackSide,
-                        Opt::TouchMouseButton,
-                        Opt::TouchKeyboardButton,
-                        Opt::TouchOffhand,
-                        Opt::TouchShield,
-                        Opt::TouchLeftHand,
-                        Opt::TouchSprintButton,
-                        Opt::TouchSprintToggle,
-                        Opt::TouchInventoryControls,
-                        Opt::TouchSwapJumpSneak,
-                        Opt::TouchAvoidCutout,
-                        Opt::TouchAnalog,
-                        Opt::TouchDynamicJoystick,
-                        Opt::TouchJoystickArea,
-                        Opt::TouchDynamicAreaX,
-                        Opt::TouchDynamicAreaY,
-                        Opt::TouchHorizontalMargin,
-                        Opt::TouchVerticalMargin,
-                        Opt::GuiScale,
-                    ] {
-                        buf.push(opt_w(opt));
-                    }
-                    buf.push(button(
-                        0.0,
-                        0.0,
-                        150.0,
-                        Text::literal("Reset Visibility"),
-                        Act::TouchResetVisibility,
-                    ));
-                    flush_buttons(&mut rows, &mut buf);
-
-                    rows.push(Row::SectionTitle("Feedback".into()));
-                    buf.push(opt_w(Opt::TouchUiVibration));
-                    buf.push(opt_w(Opt::TouchGameVibration));
-                    flush_buttons(&mut rows, &mut buf);
                 } else {
-                    rows.push(Row::SectionTitle("Controls".into()));
-                    buf.push(button(
-                        0.0,
-                        0.0,
-                        150.0,
-                        tr("controls.keybinds"),
-                        Act::Push(Page::KeyBinds),
-                    ));
-                    buf.push(button(
-                        0.0,
-                        0.0,
-                        150.0,
-                        tr("options.mouse_settings"),
-                        Act::Push(Page::Mouse),
-                    ));
-                    buf.push(button(
-                        0.0,
-                        0.0,
-                        150.0,
-                        tr("horizon.pages.open.controller"),
-                        Act::Push(Page::Controller),
-                    ));
-                    for opt in vanilla_control_options() {
-                        buf.push(opt_w(opt));
-                    }
                     buf.push(button(
                         0.0,
                         0.0,
@@ -5043,10 +4961,92 @@ impl OptionsUi {
                         Text::literal("Customize Layout..."),
                         Act::CustomButtons,
                     ));
-                    flush_buttons(&mut rows, &mut buf);
+                }
+                flush_buttons(&mut rows, &mut buf);
+                self.filter_option_rows(rows)
+            }
+            Page::ControlsTouch => {
+                let mut rows = Vec::new();
+                let mut buf = Vec::new();
+                let opt_w = |opt: Opt| option_widget_with(s, &self.output, opt, 0.0, 0.0, 150.0);
+                let preset_label = if s.touch.preset_name.trim().is_empty() {
+                    "Default"
+                } else {
+                    s.touch.preset_name.trim()
+                };
+                buf.push(opt_w(Opt::AndroidInputSelection));
+                buf.push(opt_w(Opt::TouchControlStyle));
+                buf.push(opt_w(Opt::TouchMode));
+                buf.push(button(
+                    0.0,
+                    0.0,
+                    150.0,
+                    Text::option_name_value(
+                        Text::literal("Control Preset"),
+                        Text::literal(preset_label),
+                    ),
+                    Act::TouchCyclePreset,
+                ));
+                for opt in [
+                    Opt::TouchCrosshairGestures,
+                    Opt::TouchAttackButtonLook,
+                    Opt::TouchSensitivity,
+                    Opt::TouchSensitivityHorizontal,
+                    Opt::TouchSensitivityVertical,
+                    Opt::TouchMouseSensitivity,
+                    Opt::TouchPointerSize,
+                    Opt::AndroidGyroscope,
+                    Opt::AndroidGyroSensitivity,
+                    Opt::TouchButtonScale,
+                    Opt::TouchOpacity,
+                    Opt::TouchCircleSize,
+                    Opt::TouchAttackSide,
+                    Opt::TouchKeyboardButton,
+                    Opt::TouchOffhand,
+                    Opt::TouchShield,
+                    Opt::TouchLeftHand,
+                    Opt::TouchSprintButton,
+                    Opt::TouchSprintToggle,
+                    Opt::TouchInventoryControls,
+                    Opt::TouchSwapJumpSneak,
+                    Opt::TouchAvoidCutout,
+                    Opt::TouchAnalog,
+                    Opt::TouchDynamicJoystick,
+                    Opt::TouchJoystickArea,
+                    Opt::TouchDynamicAreaX,
+                    Opt::TouchDynamicAreaY,
+                    Opt::TouchHorizontalMargin,
+                    Opt::TouchVerticalMargin,
+                    Opt::TouchUiVibration,
+                    Opt::TouchGameVibration,
+                ] {
+                    buf.push(opt_w(opt));
+                }
+                buf.push(button(
+                    0.0,
+                    0.0,
+                    150.0,
+                    Text::literal("Reset Visibility"),
+                    Act::TouchResetVisibility,
+                ));
+                flush_buttons(&mut rows, &mut buf);
+                self.filter_option_rows(rows)
+            }
+            Page::ControlsOther => {
+                let mut rows = Vec::new();
+                let mut buf = Vec::new();
+                let opt_w = |opt: Opt| option_widget_with(s, &self.output, opt, 0.0, 0.0, 150.0);
+                let mut controls = vanilla_control_options();
+                if cfg!(target_os = "android") {
+                    let at = controls.iter().position(|o| *o == Opt::AutoJump).unwrap() + 1;
+                    controls.insert(at, Opt::TouchAutoSprint);
+                    buf.push(opt_w(Opt::PauseOnLostFocus));
+                    buf.push(opt_w(Opt::TouchGameAnimations));
+                }
+                for opt in controls {
+                    buf.push(opt_w(opt));
                 }
                 if horizon_extras() {
-                    rows.push(Row::SectionTitle("Extras & Overlay HUD".into()));
                     buf.push(button(
                         0.0,
                         0.0,
@@ -5061,12 +5061,28 @@ impl OptionsUi {
                         tr("horizon.pages.open.pvp"),
                         Act::Push(Page::Pvp),
                     ));
-                    flush_buttons(&mut rows, &mut buf);
                 }
+                flush_buttons(&mut rows, &mut buf);
                 self.filter_option_rows(rows)
             }
             Page::Touch => Vec::new(),
-            Page::Mouse => pairs(MOUSE_OPTIONS),
+            Page::Mouse => {
+                let mut rows = pairs(MOUSE_OPTIONS);
+                if cfg!(target_os = "android") {
+                    rows.push(Row::Buttons(
+                        option_widget_with(s, &self.output, Opt::TouchPointerSize, 0.0, 0.0, 150.0),
+                        Some(option_widget_with(
+                            s,
+                            &self.output,
+                            Opt::TouchMouseSensitivity,
+                            0.0,
+                            0.0,
+                            150.0,
+                        )),
+                    ));
+                }
+                rows
+            },
             Page::Chat => pairs(&[
                 Opt::ChatVisibility,
                 Opt::ChatColors,
@@ -5099,7 +5115,6 @@ impl OptionsUi {
                 )];
                 rows.extend(pairs(&ACCESSIBILITY_OPTIONS[1..]));
                 if horizon_extras() {
-                    rows.push(Row::SectionTitle("AI".into()));
                     let mut ai_widgets = Vec::new();
                     let mut no_ai = self.extra_button(s, crate::extras::Item::NoAi);
                     no_ai.w = 150.0;
@@ -5318,9 +5333,39 @@ impl OptionsUi {
     /// (`graphics_ui::rows`), plus Extras, PvP & HUD, No AI and AI Agent, packed 2 per row with
     /// yellow main titles and white sub-titles.
     fn video_rows(&self, s: &Settings) -> Vec<Row> {
-        use crate::graphics_ui::{CALIBRATE_NOTE, H, Item};
+        self.video_rows_group(s, 0)
+    }
+    fn video_rows_group(&self, s: &Settings, mode: u8) -> Vec<Row> {
+        use crate::graphics_ui::{CALIBRATE_NOTE, H, Item, Page as GPage};
         let mut rows = Vec::new();
+        if mode == 0 {
+            let mut top_nav = vec![
+                button(
+                    0.0,
+                    0.0,
+                    150.0,
+                    Text::literal("Display..."),
+                    Act::Push(Page::VideoDisplay),
+                ),
+                button(
+                    0.0,
+                    0.0,
+                    150.0,
+                    Text::literal("Advanced..."),
+                    Act::Push(Page::VideoAdvanced),
+                ),
+            ];
+            flush_buttons(&mut rows, &mut top_nav);
+        }
         for (gfx_page, groups) in crate::graphics_ui::rows() {
+            let include = match mode {
+                1 => matches!(gfx_page, GPage::Display),
+                2 => matches!(gfx_page, GPage::Performance | GPage::Advanced),
+                _ => !matches!(gfx_page, GPage::Display | GPage::Performance | GPage::Advanced),
+            };
+            if !include {
+                continue;
+            }
             let page_name = lang::get(gfx_page.name());
             let mut page_rows = Vec::new();
             for (group_name, group_rows) in groups {
@@ -5454,7 +5499,7 @@ impl OptionsUi {
                 rows.extend(page_rows);
             }
         }
-        if horizon_extras() {
+        if mode == 0 && horizon_extras() {
             let added = Self::horizon_setting_pages();
             if !added.is_empty() {
                 rows.push(Row::SectionTitle("More".into()));
@@ -6387,6 +6432,10 @@ impl OptionsUi {
                     | Page::ModBrowser
                     | Page::ShaderPacks
                     | Page::ShaderOptions
+                    | Page::VideoDisplay
+                    | Page::VideoAdvanced
+                    | Page::ControlsTouch
+                    | Page::ControlsOther
                     | Page::Controller
                     | Page::PadBinds
             )

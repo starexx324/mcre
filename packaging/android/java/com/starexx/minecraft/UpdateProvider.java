@@ -1,4 +1,4 @@
-package io.github.juanluci.starling;
+package com.starexx.minecraft;
 
 import android.content.ContentProvider;
 import android.content.ContentValues;
@@ -29,12 +29,12 @@ public final class UpdateProvider extends ContentProvider {
         boolean report = uri.getPathSegments().size() == 2
                 && "diagnostics".equals(uri.getPathSegments().get(0));
         if (name == null || !(report
-                ? name.matches("(starling-)?diagnostics-[0-9]+\\.zip")
+                ? name.matches("([a-z0-9-]+-)?diagnostics-[0-9]+\\.zip")
                 : uri.getPathSegments().size() == 1 && name.matches("[A-Za-z0-9._-]+\\.apk"))) {
             throw new FileNotFoundException(String.valueOf(uri));
         }
         File base = report
-                ? new File(GameFolder.choose(getContext().getFilesDir(), StarlingActivity.sharedFolder(getContext())).root(), "diagnostic/reports")
+                ? new File(GameFolder.choose(getContext().getFilesDir(), MainActivity.sharedFolder(getContext())).root(), "diagnostic/reports")
                 : new File(getContext().getFilesDir(), "updates");
         File file = new File(base, name);
         if (!file.isFile()) {

@@ -301,6 +301,7 @@ pub enum Action {
     Key(KeyCode),
     Keyboard,
     VirtualMouse,
+    ToggleGui,
     MouseButton(bool),
     More,
 }
@@ -324,7 +325,7 @@ const KEYS: [(&str, KeyCode); 28] = [
     ("Adv", KeyCode::KeyL),
     ("Chat", KeyCode::KeyT),
     ("/", KeyCode::Slash),
-    ("Enter", KeyCode::Enter),
+    ("Alt", KeyCode::AltLeft),
     ("Esc", KeyCode::Escape),
     ("Shift", KeyCode::ShiftLeft),
     ("Ctrl", KeyCode::ControlLeft),
@@ -820,19 +821,6 @@ impl TouchUi {
         }
     }
     pub fn action(&self, w: f32, h: f32, p: [f32; 2], menu: bool) -> Option<Action> {
-        let right = w - if self.virtual_mouse_available {
-            115.
-        } else {
-            56.
-        };
-        if menu
-            && !self.classic_mode
-            && self.keyboard_button
-            && (3.0..23.0).contains(&p[1])
-            && (right - 56.0..right).contains(&p[0])
-        {
-            return Some(Action::Keyboard);
-        }
         if menu
             && !self.classic_mode
             && self.virtual_mouse_available
@@ -861,17 +849,11 @@ impl TouchUi {
             if (39.0..72.0).contains(&p[0]) {
                 return Some(Action::More);
             }
-            if self.expanded && (75.0..108.0).contains(&p[0]) {
-                return Some(Action::Key(KeyCode::F3));
+            if self.expanded && (75.0..123.0).contains(&p[0]) {
+                return Some(Action::VirtualMouse);
             }
-            if self.expanded && (111.0..144.0).contains(&p[0]) {
-                return Some(Action::Key(KeyCode::F5));
-            }
-            if self.expanded && (147.0..180.0).contains(&p[0]) {
-                return Some(Action::Key(KeyCode::KeyT));
-            }
-            if self.expanded && (183.0..222.0).contains(&p[0]) {
-                return Some(Action::Keyboard);
+            if self.expanded && (126.0..162.0).contains(&p[0]) {
+                return Some(Action::ToggleGui);
             }
         }
         let p = [p[0] - if self.hub_visible { 0. } else { 36. }, p[1]];
@@ -893,15 +875,6 @@ impl TouchUi {
         None
     }
     pub fn draw(&self, b: &mut HudBatch, a: &HudAtlas, menu: bool) {
-        if menu && !self.classic_mode && self.keyboard_button {
-            let right = b.width
-                - if self.virtual_mouse_available {
-                    115.
-                } else {
-                    56.
-                };
-            button(b, a, "Keys", right - 56., 3., 56.);
-        }
         if menu && !self.classic_mode && self.virtual_mouse_available {
             button(
                 b,
@@ -940,19 +913,21 @@ impl TouchUi {
         }
         for (label, x, width) in [
             ("...", 39.0, 33.0),
-            ("F3", 75.0, 33.0),
-            ("F5", 111.0, 33.0),
-            ("Chat", 147.0, 33.0),
-            ("Keys", 183.0, 39.0),
+            (
+                if self.virtual_mouse {
+                    "Mouse*"
+                } else {
+                    "Mouse"
+                },
+                75.0,
+                48.0,
+            ),
+            ("GUI", 126.0, 36.0),
         ] {
             button(
                 b,
                 a,
-                if label == "F3" && self.key_held(KeyCode::F3) {
-                    "F3*"
-                } else {
-                    label
-                },
+                label,
                 x - if self.hub_visible { 0. } else { 36. },
                 3.0 + self.utility_offset_y,
                 width,

@@ -1,19 +1,19 @@
 name: android
-# All four Starling APKs, on GitHub's runners: branch pushes and pull requests build each ABI and keep it
-# as an artifact, signed with the debug key in STARLING_DEBUG_KEYSTORE_BASE64 so one installs over another (a
+# All four Minecraft Rust APKs, on GitHub's runners: branch pushes and pull requests build each ABI and keep it
+# as an artifact, signed with the debug key in ANDROID_KEYSTORE_BASE64 so one installs over another (a
 # throwaway key where that secret is missing, as in a fork's pull request). A tag v* signs it with the release key held
-# in the secrets of the `release` environment (STARLING_KEYSTORE_BASE64, STARLING_KEY_ALIAS, STARLING_STORE_PASSWORD,
-# STARLING_KEY_PASSWORD) and publishes it as the latest release, with packaging/android/release-notes.md. The APK holds
+# in the secrets of the `release` environment (ANDROID_KEYSTORE_BASE64, ANDROID_KEY_ALIAS, ANDROID_STORE_PASSWORD,
+# ANDROID_KEY_PASSWORD) and publishes it as the latest release, with packaging/android/release-notes.md. The APK holds
 # no game files: players prepare those from their own copy.
 #
-# The release key is starling-client/starling's, in its `release` environment, which only the protected `starling`
-# branch and v* tags reach (a ruleset lets only admins push those tags); JuanLuci/starling held it before. Every other
-# build, and every build elsewhere, is Starling Preview (io.github.juanluci.starling.preview, build_apk.py --preview),
-# installed beside the release and signed with the repository's own test key in STARLING_DEBUG_KEYSTORE_BASE64 (alias
-# horizon-debug, password android); a tag elsewhere publishes nothing.
+# The release key is starexx324/mcre's, in its `release` environment, which only the protected `minecraft-rust`
+# branch and v* tags reach (a ruleset lets only admins push those tags); JuanLuci/minecraft-rust held it before. Every other
+# build, and every build elsewhere, is Minecraft Rust Preview (com.starexx.minecraft.preview, build_apk.py --preview),
+# installed beside the release and signed with the repository's own test key in ANDROID_KEYSTORE_BASE64 (alias
+# minecraft-rust, password android); a tag elsewhere publishes nothing.
 on:
   push:
-    branches: [main, master, android, starling, integration]
+    branches: [main, master, android, minecraft-rust, integration]
     tags: ['v*']
   pull_request:
     types: [opened, synchronize, reopened]
@@ -38,8 +38,8 @@ on:
 permissions:
   contents: read
 env:
-  RELEASE_BUILD: ${{ (github.event_name != 'pull_request' && (github.repository == 'starexx324/mcre' || (github.repository == 'starling-client/starling' && (startsWith(github.ref, 'refs/tags/v') || inputs.release_key)))) && 'true' || 'false' }}
-  PREVIEW: ${{ !(github.event_name != 'pull_request' && (github.repository == 'starexx324/mcre' || (github.repository == 'starling-client/starling' && (startsWith(github.ref, 'refs/tags/v') || inputs.release_key)))) && 'true' || 'false' }}
+  RELEASE_BUILD: ${{ (github.event_name != 'pull_request' && (github.repository == 'starexx324/mcre' || (github.repository == 'starexx324/mcre' && (startsWith(github.ref, 'refs/tags/v') || inputs.release_key)))) && 'true' || 'false' }}
+  PREVIEW: ${{ !(github.event_name != 'pull_request' && (github.repository == 'starexx324/mcre' || (github.repository == 'starexx324/mcre' && (startsWith(github.ref, 'refs/tags/v') || inputs.release_key)))) && 'true' || 'false' }}
 concurrency:
   group: android-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
@@ -50,11 +50,8 @@ jobs:
       matrix:
         include:
           - { abi: arm64-v8a, target: aarch64-linux-android }
-          - { abi: armeabi-v7a, target: armv7-linux-androideabi }
-          - { abi: x86, target: i686-linux-android }
-          - { abi: x86_64, target: x86_64-linux-android }
-    # The release key's environment, for upstream starling-client/starling only.
-    environment: ${{ (github.repository == 'starling-client/starling' && (startsWith(github.ref, 'refs/tags/v') || inputs.release_key)) && 'release' || '' }}
+    # The release key's environment, for upstream starexx324/mcre only.
+    environment: ${{ (github.repository == 'starexx324/mcre' && (startsWith(github.ref, 'refs/tags/v') || inputs.release_key)) && 'release' || '' }}
     runs-on: ubuntu-latest
     # A release's fast profile builds slower (fewer codegen units, fewer at once: below).
     timeout-minutes: 150
@@ -81,24 +78,26 @@ jobs:
       - uses: Swatinem/rust-cache@v2
         with:
           shared-key: android-${{ matrix.abi }}
-          save-if: ${{ github.ref == 'refs/heads/main' || github.ref == 'refs/heads/android' || github.ref == 'refs/heads/starling' }}
+          save-if: ${{ github.ref == 'refs/heads/main' || github.ref == 'refs/heads/android' || github.ref == 'refs/heads/minecraft-rust' }}
       - name: Unpack signing keystore
         env:
-          KEYSTORE: ${{ secrets.STARLING_KEYSTORE_BASE64 }}
-          KEY_ALIAS: ${{ secrets.STARLING_KEY_ALIAS }}
-          STORE_PASSWORD: ${{ secrets.STARLING_STORE_PASSWORD }}
-          KEY_PASSWORD: ${{ secrets.STARLING_KEY_PASSWORD }}
-          DEBUG_KEYSTORE: ${{ secrets.STARLING_DEBUG_KEYSTORE_BASE64 }}
+          KEYSTORE: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          STORE_PASSWORD: ${{ secrets.ANDROID_STORE_PASSWORD }}
+          KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+          DEBUG_KEYSTORE: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
         run: |
           if [ "$RELEASE_BUILD" = true ] && [ -n "$KEYSTORE" ]; then
-            echo "$KEYSTORE" | base64 -d > "$RUNNER_TEMP/starling-release.jks"
-            echo "HORIZON_ANDROID_KEYSTORE=$RUNNER_TEMP/starling-release.jks" >> "$GITHUB_ENV"
-            echo "HORIZON_ANDROID_KEY_ALIAS=${KEY_ALIAS:-horizon-debug}" >> "$GITHUB_ENV"
-            echo "HORIZON_ANDROID_STORE_PASSWORD=$STORE_PASSWORD" >> "$GITHUB_ENV"
-            echo "HORIZON_ANDROID_KEY_PASSWORD=$KEY_PASSWORD" >> "$GITHUB_ENV"
+            echo "$KEYSTORE" | base64 -d > "$RUNNER_TEMP/minecraft-rust-release.jks"
+            echo "ANDROID_KEYSTORE=$RUNNER_TEMP/minecraft-rust-release.jks" >> "$GITHUB_ENV"
+            echo "ANDROID_KEY_ALIAS=${KEY_ALIAS:-minecraft-rust}" >> "$GITHUB_ENV"
+            echo "ANDROID_STORE_PASSWORD=$STORE_PASSWORD" >> "$GITHUB_ENV"
+            echo "ANDROID_KEY_PASSWORD=$KEY_PASSWORD" >> "$GITHUB_ENV"
           elif [ -n "$DEBUG_KEYSTORE" ]; then
             mkdir -p target/android
             echo "$DEBUG_KEYSTORE" | base64 -d > target/android/debug.keystore
+          else
+            echo "::warning::ANDROID_KEYSTORE_BASE64 is not set; using an ephemeral debug keystore. Set ANDROID_KEYSTORE_BASE64, ANDROID_KEY_ALIAS, ANDROID_STORE_PASSWORD, and ANDROID_KEY_PASSWORD in GitHub Secrets so updates install cleanly."
           fi
       # Swap prevents OOM when linking fast profile on 16 GB GitHub runners.
       - name: Make room for the release build
@@ -142,14 +141,14 @@ jobs:
           done
           bash packaging/android/native_build.sh . "$RUNNER_TEMP/native" "${bundles[@]}"
           mkdir -p target/android
-          for apk in "$RUNNER_TEMP"/native/minecraft-*.apk "$RUNNER_TEMP"/native/starling-*.apk; do
+          for apk in "$RUNNER_TEMP"/native/minecraft-*.apk "$RUNNER_TEMP"/native/minecraft-rust-*.apk; do
             [ -e "$apk" ] || continue
             cp "$apk" "target/android/$(basename "${apk%.apk}")-$(echo $MODS | tr ' ' '-').apk"
           done
       - uses: actions/upload-artifact@v4
         with:
           name: minecraft-apk-${{ matrix.abi }}
-          path: target/android/minecraft-*.apk
+          path: target/android/minecraft-rust-*.apk
           if-no-files-found: error
           # A test build with the release key installs over a release: anyone may download a public
           # repository's artifacts, so it goes after a day.
@@ -158,7 +157,7 @@ jobs:
       # (docs/android-diagnostics.md). Builds with native mods don't make one.
       - uses: actions/upload-artifact@v4
         with:
-          name: starling-symbols-${{ matrix.abi }}
+          name: symbols-${{ matrix.abi }}
           path: target/android/lib*-symbols.so
           if-no-files-found: ignore
           retention-days: 90
@@ -170,14 +169,14 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: inputs.wasm_probe && matrix.abi == 'arm64-v8a'
         with:
-          name: starling-wasm-probe
+          name: wasm-probe
           path: packaging/android/wasm-probe/target/horizon-mod/*.hmod
           if-no-files-found: error
 
   release:
     # Publish once, only after every architecture has built and signed successfully.
     needs: apk
-    if: github.event_name != 'pull_request' && (github.repository == 'starexx324/mcre' || (github.repository == 'starling-client/starling' && startsWith(github.ref, 'refs/tags/v')))
+    if: github.event_name != 'pull_request' && (github.repository == 'starexx324/mcre' || (github.repository == 'starexx324/mcre' && startsWith(github.ref, 'refs/tags/v')))
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -189,7 +188,7 @@ jobs:
           pattern: minecraft-apk-*
           path: target/android
           merge-multiple: true
-      - name: Check all release APKs and build shared visuals
+      - name: Check all release APKs
         run: |
           APK_VERSION=$(python3 -c 'import sys; sys.path.insert(0, "packaging/android"); import build_apk; print(build_apk.VERSION_NAME)')
           python3 packaging/android/release_assets.py --version "v$APK_VERSION"
@@ -205,18 +204,17 @@ jobs:
             TAG="v${APK_VERSION}"
           fi
           if gh release view "$TAG" >/dev/null 2>&1; then
-            gh release upload "$TAG" target/android/minecraft-*.apk target/android/Visuals.zip --clobber
+            gh release upload "$TAG" target/android/minecraft-rust-*.apk --clobber
             gh release edit "$TAG" --title "Minecraft Rust $TAG" --latest
           else
-            gh release create "$TAG" target/android/minecraft-*.apk \
-              target/android/Visuals.zip \
+            gh release create "$TAG" target/android/minecraft-rust-*.apk \
               --target "$GITHUB_SHA" \
               --title "Minecraft Rust $TAG" --notes-file packaging/android/release-notes.md \
               --latest
           fi
-      # Upstream's native mod workflow dispatch on tagged starling-client/starling releases.
+      # Upstream's native mod workflow dispatch on tagged starexx324/mcre releases.
       - name: Build its native mods
-        if: github.repository == 'starling-client/starling' && startsWith(github.ref, 'refs/tags/v')
+        if: github.repository == 'starexx324/mcre' && startsWith(github.ref, 'refs/tags/v')
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh workflow run native-mods.yml -R "$GITHUB_REPOSITORY" --ref starling -f version="${GITHUB_REF_NAME#v}"
+        run: gh workflow run native-mods.yml -R "$GITHUB_REPOSITORY" --ref minecraft-rust -f version="${GITHUB_REF_NAME#v}"

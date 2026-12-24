@@ -4,7 +4,7 @@
 //! (native-mods.yml) and published as assets of the native-builds release, the organisation's
 //! repository's and Starling's own both asked (starling_releases). This card lists the
 //! builds for this version, downloads one (its SHA-256 checked against the build's JSON), and
-//! chooses it for the next start: StarlingActivity loads it in place of the APK's library
+//! chooses it for the next start: MainActivity loads it in place of the APK's library
 //! (NativeMods.java). It also stops using one, asks GitHub for another set (an issue the player
 //! submits), and says when the activity set a build aside. The Mods page says, above the mods,
 //! which game runs and which the next start runs (`native_game`).
@@ -34,7 +34,7 @@ use winit::event::{Touch, TouchPhase};
 /// The mod build service (packaging/android/mod_build_server.py), while the file that says where it
 /// is now (`releases::BUILD_SERVER_URL`) has never been read.
 const BUILD_SERVER: &str = "https://191-234-193-205.sslip.io";
-/// Beside the builds: the player's own build server (StarlingActivity.askBuildServer), and the last
+/// Beside the builds: the player's own build server (MainActivity.askBuildServer), and the last
 /// address the project published.
 const CUSTOM_SERVER: &str = "build-server";
 const PUBLISHED_SERVER: &str = "published-build-server";
@@ -58,9 +58,9 @@ const QUIET_TRIES: u32 = 15;
 /// The library's name in a build's folder, as NativeMods.java loads it.
 const LIBRARY: &str = "libhorizon_android.so";
 /// Beside it: the install of the APK it was made under, the only one that loads it
-/// (NativeMods.stamp, which StarlingActivity puts in [`APK_STAMP`]).
+/// (NativeMods.stamp, which MainActivity puts in [`APK_STAMP`]).
 const APK: &str = "apk";
-const APK_STAMP: &str = "STARLING_APK";
+const APK_STAMP: &str = "APK_STAMP";
 /// Rows of builds the card shows.
 const SHOWN: usize = 4;
 /// Options > Mods' row that opens the card, after the native mods' own rows: a native mod's page
@@ -191,9 +191,9 @@ fn chosen() -> Option<String> {
     (!name.is_empty()).then(|| name.to_owned())
 }
 
-/// The build this game runs, when it is one (StarlingActivity names it).
+/// The build this game runs, when it is one (MainActivity names it).
 fn running() -> Option<String> {
-    let path = PathBuf::from(std::env::var_os("STARLING_GAME_LIBRARY")?);
+    let path = PathBuf::from(std::env::var_os("GAME_LIBRARY")?);
     Some(path.parent()?.file_name()?.to_string_lossy().into_owned())
 }
 

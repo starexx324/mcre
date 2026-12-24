@@ -8,13 +8,13 @@
 use winit::platform::android::activity::AndroidApp;
 
 /// NativeActivity's entry point (the manifest's `android.app.func_name`): the game of this
-/// library, or of the build with native mods StarlingActivity loaded in its place.
+/// library, or of the build with native mods MainActivity loaded in its place.
 ///
 /// # Safety
 ///
 /// NativeActivity's call: an `ANativeActivity` and its saved state.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn starling_on_create(
+pub unsafe extern "C" fn game_on_create(
     activity: *mut std::ffi::c_void,
     saved: *mut std::ffi::c_void,
     saved_size: usize,
@@ -57,7 +57,7 @@ fn install_platform() -> Result<(), String> {
 
 /// Where the native mod libraries for this game build are, in the app's own storage
 /// (`HORIZON_PRIVATE`): `native-mods.json`, each mod's library, and each mod's package in
-/// `horizon-native-mods/<id>/`, as the desktop keeps them beside its fixed executable.
+/// `native-mods/<id>/`, as the desktop keeps them beside its fixed executable.
 const NATIVE_LIBRARIES: &str = "native-libs";
 
 /// The engine's start with the native mod libraries of [`NATIVE_LIBRARIES`], loaded as the
@@ -111,9 +111,9 @@ fn native_libraries() -> (
     }
 }
 
-/// `StarlingActivity.onStorage`, called on the UI thread before the game's thread starts.
+/// `MainActivity.onStorage`, called on the UI thread before the game's thread starts.
 #[unsafe(no_mangle)]
-extern "system" fn Java_io_github_juanluci_starling_StarlingActivity_onStorage(
+extern "system" fn Java_com_starexx_minecraft_MainActivity_onStorage(
     mut env: jni::JNIEnv,
     _class: jni::objects::JClass,
     folder: jni::objects::JString,
@@ -126,9 +126,9 @@ extern "system" fn Java_io_github_juanluci_starling_StarlingActivity_onStorage(
     }
 }
 
-/// `StarlingActivity.nativeDocumentResult`: the launcher's file picker answered (request 4101).
+/// `MainActivity.nativeDocumentResult`: the launcher's file picker answered (request 4101).
 #[unsafe(no_mangle)]
-extern "system" fn Java_io_github_juanluci_starling_StarlingActivity_nativeDocumentResult(
+extern "system" fn Java_com_starexx_minecraft_MainActivity_nativeDocumentResult(
     env: jni::JNIEnv,
     activity: jni::objects::JObject,
     request: i32,
@@ -138,9 +138,9 @@ extern "system" fn Java_io_github_juanluci_starling_StarlingActivity_nativeDocum
     horizon_client::ha_launcher::document_result(env, activity, request, result, uri);
 }
 
-/// `StarlingActivity.onImeHeight` (packaging/android/java), called on the UI thread.
+/// `MainActivity.onImeHeight` (packaging/android/java), called on the UI thread.
 #[unsafe(no_mangle)]
-extern "system" fn Java_io_github_juanluci_starling_StarlingActivity_onImeHeight(
+extern "system" fn Java_com_starexx_minecraft_MainActivity_onImeHeight(
     _env: *mut std::ffi::c_void,
     _class: *mut std::ffi::c_void,
     pixels: i32,
@@ -148,9 +148,9 @@ extern "system" fn Java_io_github_juanluci_starling_StarlingActivity_onImeHeight
     horizon_client::android::set_ime_height(pixels);
 }
 
-/// `StarlingActivity.onSafeInsets` (packaging/android/java), called on the UI thread.
+/// `MainActivity.onSafeInsets` (packaging/android/java), called on the UI thread.
 #[unsafe(no_mangle)]
-extern "system" fn Java_io_github_juanluci_starling_StarlingActivity_onSafeInsets(
+extern "system" fn Java_com_starexx_minecraft_MainActivity_onSafeInsets(
     _env: *mut std::ffi::c_void,
     _class: *mut std::ffi::c_void,
     left: i32,
@@ -163,7 +163,7 @@ extern "system" fn Java_io_github_juanluci_starling_StarlingActivity_onSafeInset
 
 /// `TextMirror.onMirrorEdit`, called on the UI thread.
 #[unsafe(no_mangle)]
-extern "system" fn Java_io_github_juanluci_starling_TextMirror_onMirrorEdit(
+extern "system" fn Java_com_starexx_minecraft_TextMirror_onMirrorEdit(
     mut env: jni::JNIEnv,
     _class: jni::objects::JClass,
     text: jni::objects::JString,
@@ -179,7 +179,7 @@ extern "system" fn Java_io_github_juanluci_starling_TextMirror_onMirrorEdit(
 
 /// `TextMirror.onMirrorAction`, called on the UI thread.
 #[unsafe(no_mangle)]
-extern "system" fn Java_io_github_juanluci_starling_TextMirror_onMirrorAction(
+extern "system" fn Java_com_starexx_minecraft_TextMirror_onMirrorAction(
     _env: *mut std::ffi::c_void,
     _class: *mut std::ffi::c_void,
 ) {
@@ -188,7 +188,7 @@ extern "system" fn Java_io_github_juanluci_starling_TextMirror_onMirrorAction(
 
 /// `TextMirror.onMirrorKey`, called on the UI thread.
 #[unsafe(no_mangle)]
-extern "system" fn Java_io_github_juanluci_starling_TextMirror_onMirrorKey(
+extern "system" fn Java_com_starexx_minecraft_TextMirror_onMirrorKey(
     _env: *mut std::ffi::c_void,
     _class: *mut std::ffi::c_void,
     code: i32,
@@ -196,18 +196,18 @@ extern "system" fn Java_io_github_juanluci_starling_TextMirror_onMirrorKey(
     horizon_client::android::mirror_key(code);
 }
 
-/// `StarlingActivity.onPointerCaptureLost`, called on the UI thread.
+/// `MainActivity.onPointerCaptureLost`, called on the UI thread.
 #[unsafe(no_mangle)]
-extern "system" fn Java_io_github_juanluci_starling_StarlingActivity_onPointerCaptureLost(
+extern "system" fn Java_com_starexx_minecraft_MainActivity_onPointerCaptureLost(
     _env: *mut std::ffi::c_void,
     _class: *mut std::ffi::c_void,
 ) {
     horizon_client::android::note_pointer_capture_lost();
 }
 
-/// `StarlingActivity.onAlertChoice`, called on the UI thread when a native AlertDialog button is tapped.
+/// `MainActivity.onAlertChoice`, called on the UI thread when a native AlertDialog button is tapped.
 #[unsafe(no_mangle)]
-extern "system" fn Java_io_github_juanluci_starling_StarlingActivity_onAlertChoice(
+extern "system" fn Java_com_starexx_minecraft_MainActivity_onAlertChoice(
     _env: *mut std::ffi::c_void,
     _class: *mut std::ffi::c_void,
     id: i32,
@@ -218,7 +218,7 @@ extern "system" fn Java_io_github_juanluci_starling_StarlingActivity_onAlertChoi
 
 /// The system diagnostics window calls this on its worker, without starting the game.
 #[unsafe(no_mangle)]
-extern "system" fn Java_io_github_juanluci_starling_DiagnosticsActivity_makeReport(
+extern "system" fn Java_com_starexx_minecraft_TelemetryActivity_makeReport(
     mut env: jni::JNIEnv,
     activity: jni::objects::JObject,
     private: jni::objects::JString,
@@ -252,4 +252,13 @@ extern "system" fn Java_io_github_juanluci_starling_DiagnosticsActivity_makeRepo
             std::ptr::null_mut()
         }
     }
+}
+
+/// `MainActivity.onScreenshotTaken`, called when Android detects a screenshot.
+#[unsafe(no_mangle)]
+extern "system" fn Java_com_starexx_minecraft_MainActivity_onScreenshotTaken(
+    _env: *mut std::ffi::c_void,
+    _class: *mut std::ffi::c_void,
+) {
+    horizon_client::android::note_screenshot_taken();
 }

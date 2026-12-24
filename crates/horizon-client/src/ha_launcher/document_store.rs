@@ -16,7 +16,7 @@ const CONFIG_FILES: &[&str] = &[
     "skins.json",
     "debug-profile.json",
     "options.txt",
-    "horizon-graphics.txt",
+    "graphics.txt",
     "horizon-touch.json",
     "horizon-keypad.json",
 ];

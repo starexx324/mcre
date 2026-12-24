@@ -2,12 +2,12 @@
 //! process's start-up on a NativeActivity.
 //!
 //! The cdylib (horizon-android, `android_lib.rs`) is only the entry points Android and the JVM look
-//! up by name (`android_main`, `starling_on_create`, the `Java_...` native methods): they call the
+//! up by name (`android_main`, `game_on_create`, the `Java_...` native methods): they call the
 //! functions here. `main` gives the process what the desktop binary gets from its launcher (the
 //! game folder as the current directory and `HORIZON_HOME`, the command line) and then starts the
 //! game as `entry::main` does.
 //!
-//! The game folder is `Starling` in shared storage once the player allows it (StarlingActivity
+//! The game folder is `Starling` in shared storage once the player allows it (MainActivity
 //! says so before this starts), else the app's own files. The prepared resources, the caches,
 //! the import inbox and the test arguments always stay in the app's own files
 //! (`HORIZON_PRIVATE`).
@@ -21,7 +21,7 @@ static ARGS: OnceLock<Vec<String>> = OnceLock::new();
 /// Shared storage's Starling folder, when the player allowed the app to use it.
 static SHARED_FOLDER: OnceLock<PathBuf> = OnceLock::new();
 
-/// `StarlingActivity.onStorage`, called on the UI thread before the game's thread starts.
+/// `MainActivity.onStorage`, called on the UI thread before the game's thread starts.
 pub fn set_shared_folder(folder: PathBuf) {
     let _ = SHARED_FOLDER.set(folder);
 }
@@ -41,8 +41,8 @@ pub fn native_libs_opened() -> &'static [&'static str] {
 }
 
 /// NativeActivity's entry point (the manifest's `android.app.func_name`, through the cdylib's
-/// `starling_on_create`): the game of this library, or of the build with native mods
-/// StarlingActivity loaded in its place (`STARLING_GAME_LIBRARY`, NativeMods.java). The activity
+/// `game_on_create`): the game of this library, or of the build with native mods
+/// MainActivity loaded in its place (`GAME_LIBRARY`, NativeMods.java). The activity
 /// loaded that build first, for its Java native methods; dlopen finds it loaded, so the activity
 /// and the game share one library.
 ///
@@ -64,7 +64,7 @@ pub unsafe fn on_create(
     }
     type OnCreate = unsafe extern "C" fn(*mut std::ffi::c_void, *mut std::ffi::c_void, usize);
     let own: OnCreate = ANativeActivity_onCreate;
-    if let Some(path) = std::env::var_os("STARLING_GAME_LIBRARY") {
+    if let Some(path) = std::env::var_os("GAME_LIBRARY") {
         use std::os::unix::ffi::OsStrExt;
         let path = std::ffi::CString::new(path.as_bytes()).unwrap_or_default();
         // SAFETY: NUL-terminated names; RTLD_NOW (2). The symbol is android-activity's entry
@@ -135,7 +135,7 @@ pub(crate) fn apply_display_settings(settings: &horizon_client::settings::Settin
     }
 }
 
-/// The platform hooks (horizon_client::platform): StarlingActivity's public methods.
+/// The platform hooks (horizon_client::platform): MainActivity's public methods.
 fn open_folder(dir: &Path) -> bool {
     with_activity(|env, activity| {
         let path = env.new_string(dir.to_string_lossy())?;
@@ -341,12 +341,12 @@ fn load_custom_driver() -> Vec<(log::Level, String)> {
     notes
 }
 
-/// `data` sealed by StarlingActivity.sealSecret (the Android Keystore's key).
+/// `data` sealed by MainActivity.sealSecret (the Android Keystore's key).
 fn seal_secret(data: &[u8]) -> Option<Vec<u8>> {
     secret_call("sealSecret", data)
 }
 
-/// What [`seal_secret`] sealed, by StarlingActivity.openSecret.
+/// What [`seal_secret`] sealed, by MainActivity.openSecret.
 fn open_secret(sealed: &[u8]) -> Option<Vec<u8>> {
     secret_call("openSecret", sealed)
 }
@@ -386,7 +386,7 @@ fn clipboard_set(text: &str) -> bool {
     .unwrap_or(false)
 }
 
-/// The active network's DNS servers (StarlingActivity.dnsServers), for SRV lookups.
+/// The active network's DNS servers (MainActivity.dnsServers), for SRV lookups.
 fn dns_servers() -> Vec<std::net::SocketAddr> {
     with_activity(|env, activity| {
         let list = env
@@ -407,7 +407,7 @@ fn dns_servers() -> Vec<std::net::SocketAddr> {
     .unwrap_or_default()
 }
 
-/// The foreground service for `reason`, by StarlingActivity.keepWorking (WorkService.java).
+/// The foreground service for `reason`, by MainActivity.keepWorking (WorkService.java).
 fn keep_working(reason: &str, line: &str, on: bool) {
     with_activity(|env, activity| {
         let reason = env.new_string(reason)?;
@@ -444,7 +444,7 @@ fn notify_alert(id: i32, title: &str, line: &str) {
     });
 }
 
-/// The system's browser on an https:// page, by StarlingActivity.openLink.
+/// The system's browser on an https:// page, by MainActivity.openLink.
 fn open_link(url: &str) -> bool {
     with_activity(|env, activity| {
         let url = env.new_string(url)?;
@@ -479,7 +479,7 @@ pub fn horizon_android_installed() -> bool {
 }
 
 /// The system's folder picker on Horizon Android's folder: the worlds and packs picked arrive in
-/// the import inbox (StarlingActivity, HorizonImport.java). False when it could not open.
+/// the import inbox (MainActivity, LegacyImport.java). False when it could not open.
 pub fn import_horizon_android() -> bool {
     with_activity(|env, activity| {
         env.call_method(activity, "importFromHorizonAndroid", "()Z", &[])?
@@ -519,7 +519,7 @@ pub fn first_frame_shown() {
 }
 
 /// The dialog that chooses another build server for native mods, with its warning; it writes the
-/// choice itself (StarlingActivity.askBuildServer, game/native_builds.rs reads it).
+/// choice itself (MainActivity.askBuildServer, game/native_builds.rs reads it).
 pub fn ask_build_server(current: &str) {
     with_activity(|env, activity| {
         let current = env.new_string(current)?;
@@ -558,7 +558,7 @@ pub fn restart_app_saying(message: &str) {
     let _ = call_restart(message);
 }
 
-/// `StarlingActivity.restart(String)`: the restart screen shows `message`.
+/// `MainActivity.restart(String)`: the restart screen shows `message`.
 pub(crate) fn call_restart(message: &str) -> bool {
     keep_restart_look();
     with_activity(|env, activity| {
@@ -638,7 +638,7 @@ pub fn install_update(name: &str) -> bool {
 /// (tests/test_android_game_folder.py), and the logs.
 const PLAYER_FILES: &[&str] = &["minecraft", "config", "cache", "other"];
 
-/// Folders inside `starexx.minecraft/` created ahead of time with `.nomedia` (except screenshots)
+/// Folders inside `.minecraft/` created ahead of time with `.nomedia` (except screenshots)
 /// so the gallery never lists game assets, skins, capes, or world thumbnails.
 const NO_MEDIA_SUBDIRS: &[&str] = &[
     "minecraft/assets",
@@ -646,14 +646,14 @@ const NO_MEDIA_SUBDIRS: &[&str] = &[
     "minecraft/shaderpacks",
     "minecraft/resourcepacks",
     "minecraft/datapack",
-    "minecraft/skins",
-    "minecraft/capes",
+    "minecraft/wardrobe",
     "minecraft/mods",
     "diagnostic",
     "diagnostic/reports",
     "diagnostic/logs",
+    "diagnostic/benchmark",
     "cache",
-    "cache/browser",
+    "cache/terrains",
     "config",
     "config/controls",
     "config/controls/controller",
@@ -791,10 +791,10 @@ fn copy_tree(from: &Path, to: &Path) -> std::io::Result<()> {
     Ok(())
 }
 
-/// The on-screen keyboard's height in window pixels, from StarlingActivity's insets listener.
+/// The on-screen keyboard's height in window pixels, from MainActivity's insets listener.
 static IME_HEIGHT: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
 
-/// `StarlingActivity.onImeHeight` (packaging/android/java), called on the UI thread.
+/// `MainActivity.onImeHeight` (packaging/android/java), called on the UI thread.
 pub fn set_ime_height(pixels: i32) {
     IME_HEIGHT.store(pixels.max(0) as u32, std::sync::atomic::Ordering::Relaxed);
 }
@@ -804,11 +804,11 @@ pub fn ime_height() -> u32 {
     IME_HEIGHT.load(std::sync::atomic::Ordering::Relaxed)
 }
 
-/// The camera cutout's safe insets in window pixels, from StarlingActivity's insets listener:
+/// The camera cutout's safe insets in window pixels, from MainActivity's insets listener:
 /// 16 bits each, left lowest, then top, right and bottom, so a frame never reads half a change.
 static SAFE_INSETS: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
 
-/// `StarlingActivity.onSafeInsets` (packaging/android/java), called on the UI thread.
+/// `MainActivity.onSafeInsets` (packaging/android/java), called on the UI thread.
 pub fn set_safe_insets(insets: [i32; 4]) {
     let packed = insets.iter().rev().fold(0u64, |packed, &pixels| {
         (packed << 16) | pixels.clamp(0, 0xFFFF) as u64
@@ -823,7 +823,7 @@ pub fn safe_insets() -> [u32; 4] {
     std::array::from_fn(|i| ((packed >> (16 * i)) & 0xFFFF) as u32)
 }
 
-/// Start or stop listening to the gyroscope (StarlingActivity.gyroscope); false when the phone
+/// Start or stop listening to the gyroscope (MainActivity.gyroscope); false when the phone
 /// has none.
 pub fn gyroscope(on: bool) -> bool {
     with_activity(|env, activity| {
@@ -839,7 +839,7 @@ pub fn gyroscope(on: bool) -> bool {
 }
 
 /// What the gyroscope turned since the last call (radians about the device's x and y) and the
-/// display's rotation (StarlingActivity.takeGyro). Asked every frame, so its array goes with a
+/// display's rotation (MainActivity.takeGyro). Asked every frame, so its array goes with a
 /// local frame of its own.
 pub fn take_gyro() -> Option<[f32; 3]> {
     with_activity(|env, activity| {
@@ -853,7 +853,7 @@ pub fn take_gyro() -> Option<[f32; 3]> {
     })
 }
 
-/// A short buzz of the phone (StarlingActivity.vibrate): the touch controls' feedback.
+/// A short buzz of the phone (MainActivity.vibrate): the touch controls' feedback.
 pub fn vibrate(millis: u32) {
     let millis = jni::objects::JValue::Int(millis.min(1000) as i32);
     with_activity(|env, activity| {
@@ -919,7 +919,7 @@ pub fn mirror_key(code: i32) {
 }
 
 /// The text field in the keyboard's editor: shown, focused and the keyboard up
-/// (StarlingActivity.showTextMirror), or told the field's own change (updateTextMirror).
+/// (MainActivity.showTextMirror), or told the field's own change (updateTextMirror).
 /// Positions are in characters, -1 to keep the editor's; `max` 0 is no limit.
 pub fn text_mirror(
     show: bool,
@@ -957,7 +957,7 @@ pub fn text_mirror(
     });
 }
 
-/// The keyboard and its editor put away (StarlingActivity.hideTextMirror).
+/// The keyboard and its editor put away (MainActivity.hideTextMirror).
 pub fn hide_text_mirror() {
     with_activity(|env, activity| {
         env.call_method(activity, "hideTextMirror", "()V", &[])
@@ -1158,10 +1158,10 @@ mod input {
 
 pub use input::{MouseEvent, keyboard_used, pad_state, take_mouse_events};
 
-/// Android took the captured pointer back while the game held it (StarlingActivity).
+/// Android took the captured pointer back while the game held it (MainActivity).
 static POINTER_LOST: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
 
-/// `StarlingActivity.onPointerCaptureLost`, called on the UI thread.
+/// `MainActivity.onPointerCaptureLost`, called on the UI thread.
 pub fn note_pointer_capture_lost() {
     POINTER_LOST.store(true, std::sync::atomic::Ordering::Relaxed);
 }
@@ -1172,7 +1172,7 @@ pub fn pointer_capture_lost() -> bool {
     POINTER_LOST.swap(false, std::sync::atomic::Ordering::Relaxed)
 }
 
-/// Capture the mouse for the game's mouse look, or let it go (StarlingActivity.capturePointer):
+/// Capture the mouse for the game's mouse look, or let it go (MainActivity.capturePointer):
 /// captured, its moves come as relative motion and its pointer hides.
 pub fn capture_pointer(capture: bool) {
     with_activity(|env, activity| {
@@ -1186,7 +1186,7 @@ pub fn capture_pointer(capture: bool) {
     });
 }
 
-/// A controller's maker, its USB vendor id (StarlingActivity.padVendor), for its button pictures.
+/// A controller's maker, its USB vendor id (MainActivity.padVendor), for its button pictures.
 pub fn pad_vendor(device: i32) -> Option<u16> {
     with_activity(|env, activity| {
         env.call_method(
@@ -1201,7 +1201,7 @@ pub fn pad_vendor(device: i32) -> Option<u16> {
     .filter(|vendor| *vendor != 0)
 }
 
-/// A controller's name (StarlingActivity.padName), for the log; `None` once it is gone.
+/// A controller's name (MainActivity.padName), for the log; `None` once it is gone.
 pub fn pad_name(device: i32) -> Option<String> {
     with_activity(|env, activity| {
         let name = env
@@ -1221,7 +1221,7 @@ pub fn pad_name(device: i32) -> Option<String> {
 }
 
 /// Vibrate a controller for `millis` ms, its heavy motor at `strong` and its light one at `weak`
-/// (0 to 255): StarlingActivity.vibratePad.
+/// (0 to 255): MainActivity.vibratePad.
 pub fn vibrate_pad(device: i32, millis: i32, strong: i32, weak: i32) {
     use jni::objects::JValue;
     with_activity(|env, activity| {
@@ -1259,7 +1259,7 @@ fn command_line(home: &Path) -> (Vec<String>, Vec<(String, String)>) {
         home.join("resources").display().to_string(),
     ];
     let mut env = Vec::new();
-    let text = std::fs::read_to_string(home.join("horizon-args.txt")).unwrap_or_default();
+    let text = std::fs::read_to_string(home.join("args.txt")).unwrap_or_default();
     for line in text.lines().map(str::trim) {
         if line.is_empty() || line.starts_with('#') {
             continue;
@@ -1762,7 +1762,7 @@ pub fn open_recovery() {
 
 static ALERT_CHOICES: std::sync::Mutex<Vec<(i32, i32)>> = std::sync::Mutex::new(Vec::new());
 
-/// Called from `StarlingActivity.onAlertChoice` on the UI thread.
+/// Called from `MainActivity.onAlertChoice` on the UI thread.
 pub fn note_alert_choice(id: i32, button: i32) {
     ALERT_CHOICES
         .lock()
@@ -1813,4 +1813,54 @@ pub fn dismiss_alert(id: i32) {
         )
         .map(drop)
     });
+}
+
+
+static SCREENSHOT_PENDING: std::sync::atomic::AtomicBool =
+    std::sync::atomic::AtomicBool::new(false);
+
+pub fn note_screenshot_taken() {
+    SCREENSHOT_PENDING.store(true, std::sync::atomic::Ordering::Release);
+}
+
+pub fn take_screenshot_taken() -> bool {
+    SCREENSHOT_PENDING.swap(false, std::sync::atomic::Ordering::AcqRel)
+}
+
+/// Current Android display refresh rate in millihertz via `Display.getRefreshRate()`.
+pub fn display_refresh_rate_mhz() -> Option<u32> {
+    #[cfg(target_os = "android")]
+    {
+        let hz = with_activity(|env, activity| {
+            env.call_method(activity, "getDisplayRefreshRate", "()F", &[])?
+                .f()
+        })?;
+        if hz.is_finite() && hz > 0.0 {
+            return Some((hz * 1000.0).round() as u32);
+        }
+        None
+    }
+    #[cfg(not(target_os = "android"))]
+    {
+        None
+    }
+}
+
+/// Persist monochrome logo mode in Android SharedPreferences, swap launcher icon alias,
+/// and update window background color.
+pub fn set_monochrome_logo(on: bool) {
+    #[cfg(target_os = "android")]
+    {
+        let _ = with_activity(|env, activity| {
+            env.call_method(
+                activity,
+                "setMonochromeLogo",
+                "(Z)V",
+                &[jni::objects::JValue::Bool(u8::from(on))],
+            )?;
+            Ok(())
+        });
+    }
+    #[cfg(not(target_os = "android"))]
+    let _ = on;
 }

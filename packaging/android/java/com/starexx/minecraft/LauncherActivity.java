@@ -1,4 +1,4 @@
-package io.github.juanluci.starling;
+package com.starexx.minecraft;
 
 import android.app.Activity;
 import android.app.AlertDialog;
@@ -28,17 +28,17 @@ import java.io.InputStream;
 import java.io.OutputStream;
 
 /**
- * What runs before the game (StarlingActivity) when it is handed something, in a process and a
- * task of its own: a file opened with Starling or shared to it (a resource pack, a world, a mod,
+ * What runs before the game (MainActivity) when it is handed something, in a process and a
+ * task of its own: a file opened with Minecraft Rust or shared to it (a resource pack, a world, a mod,
  * the prepared resources) is copied into the game's import inbox, which the game installs from
  * (crates/horizon-client/src/import.rs); and a restart the game asked for starts it again once
  * its old process has ended.
  */
 public final class LauncherActivity extends Activity {
     /** The game's process id: start the game again once it has ended. */
-    static final String AFTER = "io.github.juanluci.starling.AFTER";
-    /** What the restart screen says while the game starts again (StarlingActivity.restart). */
-    static final String MESSAGE = "io.github.juanluci.starling.MESSAGE";
+    static final String AFTER = "com.starexx.minecraft.AFTER";
+    /** What the restart screen says while the game starts again (MainActivity.restart). */
+    static final String MESSAGE = "com.starexx.minecraft.MESSAGE";
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -66,7 +66,7 @@ public final class LauncherActivity extends Activity {
                         }
                     });
                 }
-            }, "starling-restart").start();
+            }, "app-restart").start();
         } else if (file != null) {
                 final AlertDialog copying = Md2Dialog.showLight(
                         this,
@@ -314,7 +314,7 @@ public final class LauncherActivity extends Activity {
                     }
                 } catch (Exception e) {
                     part.delete();
-                    android.util.Log.w("starling", "could not receive " + name, e);
+                    android.util.Log.w("minecraft-rust", "could not receive " + name, e);
                 }
                 if (part.exists() && !part.renameTo(new File(inbox, name))) {
                     part.delete();
@@ -323,7 +323,7 @@ public final class LauncherActivity extends Activity {
                     activity.runOnUiThread(done);
                 }
             }
-        }, "starling-receive").start();
+        }, "app-receive").start();
     }
 
     /** The file's name as the app it came from shows it, without folders. */

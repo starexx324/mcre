@@ -134,6 +134,10 @@ impl StartupMenu {
             if !cfg!(target_os = "android") && settings.file.bool("onboardAccessibility") {
                 title.start_onboarding();
             }
+            #[cfg(target_os = "android")]
+            if horizon_client::accounts::profiles().players().is_empty() {
+                title.open_first_launch_accounts();
+            }
             self.title = Some(title);
         }
         if let Some(title) = &mut self.title {
@@ -857,6 +861,8 @@ impl Loading {
                 // No world debug list exists before Game construction, nor a renderer to test.
                 Event::DebugEntriesChanged | Event::PerfLab(_) | Event::Calibrate(_) => {}
                 Event::Changed => {
+                    #[cfg(target_os = "android")]
+                    crate::android::set_monochrome_logo(self.settings.file.bool("darkMojangStudiosBackground"));
                     self.save_menu_settings();
                     // Starling: the touch options (vibration, ...) live in horizon-touch.json,
                     // which options.txt's save leaves alone; the game loads them from there.

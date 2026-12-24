@@ -1,6 +1,6 @@
 //! Android's controllers (Starling's): the pads android.rs keeps from the system's key and
 //! motion events (horizon_client::gamepad::android), their makers for the button pictures, and
-//! their motors through the activity (StarlingActivity.vibratePad). The desktop's are gilrs'
+//! their motors through the activity (MainActivity.vibratePad). The desktop's are gilrs'
 //! (pad/hardware.rs).
 use super::{super::Game, Pads};
 use horizon_client::gamepad::{GlyphStyle, PadState, Pulse, Rumble};

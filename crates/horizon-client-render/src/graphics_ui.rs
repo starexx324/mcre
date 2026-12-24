@@ -204,11 +204,6 @@ pub fn rows() -> Vec<(Page, Vec<(&'static str, Vec<Setting>)>)> {
                             None,
                             "Sets distance, particles, shadows, sky and fog; changing one makes it Custom.",
                         ),
-                        v(
-                            Opt::Preset,
-                            None,
-                            "Vanilla's own preset: sets only vanilla's options, as Minecraft does.",
-                        ),
                     ],
                 ),
                 (

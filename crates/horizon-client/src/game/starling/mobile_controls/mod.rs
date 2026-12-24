@@ -591,7 +591,22 @@ impl Game<'_> {
                 [p[0] - left, p[1] - top],
             )
         {
+            use std::sync::Mutex;
+            use std::time::{Duration, Instant};
+            static LAST_HOTBAR_TAP: Mutex<Option<(usize, Instant)>> = Mutex::new(None);
+            let now = Instant::now();
+            let double_tap = {
+                let mut guard = LAST_HOTBAR_TAP.lock().unwrap_or_else(|e| e.into_inner());
+                let matched = guard
+                    .is_some_and(|(prev, at)| prev == slot && now.duration_since(at) <= Duration::from_millis(350));
+                *guard = if matched { None } else { Some((slot, now)) };
+                matched
+            };
             self.selected = slot;
+            if double_tap {
+                let _ = self.pad_action("action:key.swapOffhand", true)
+                    .and_then(|()| self.pad_action("action:key.swapOffhand", false));
+            }
             self.mobile.controls.ignore(t.id);
             return;
         }
@@ -1505,12 +1520,24 @@ impl Game<'_> {
                             self.android_menu_mouse(events, id, right, false)?;
                         }
                         self.mobile.ui.cancel();
-                        self.mobile.ui.menu_direct_pointer = !self.mobile.ui.menu_direct_pointer;
-                        self.mobile.controls.settings.virtual_mouse_hidden =
-                            self.mobile.ui.menu_direct_pointer;
-                        self.settings.touch = self.mobile.controls.settings.clone();
-                        self.mobile.controls.settings.save()?;
-                        self.android_sync_pointer();
+                        if matches!(self.screen, Screen::Playing) {
+                            self.mobile.controls.settings.virtual_mouse_enabled =
+                                !self.mobile.controls.settings.virtual_mouse_enabled;
+                            self.mobile.ui.virtual_mouse =
+                                self.mobile.controls.settings.virtual_mouse_enabled;
+                            self.settings.touch = self.mobile.controls.settings.clone();
+                            let _ = self.mobile.controls.settings.save();
+                        } else {
+                            self.mobile.ui.menu_direct_pointer = !self.mobile.ui.menu_direct_pointer;
+                            self.mobile.controls.settings.virtual_mouse_hidden =
+                                self.mobile.ui.menu_direct_pointer;
+                            self.settings.touch = self.mobile.controls.settings.clone();
+                            self.mobile.controls.settings.save()?;
+                            self.android_sync_pointer();
+                        }
+                    }
+                    Action::ToggleGui => {
+                        self.ui.hide_gui = !self.ui.hide_gui;
                     }
                     Action::More => self.mobile.ui.expanded = !self.mobile.ui.expanded,
                     Action::Keyboard => {
@@ -1526,7 +1553,7 @@ impl Game<'_> {
                             self.pad_back()?;
                         } else if matches!(
                             key,
-                            KeyCode::Tab | KeyCode::ShiftLeft | KeyCode::ControlLeft
+                            KeyCode::Tab | KeyCode::ShiftLeft | KeyCode::ControlLeft | KeyCode::AltLeft
                         ) {
                             let down = if key == KeyCode::Tab {
                                 if self.physical_keys.remove(&key) {

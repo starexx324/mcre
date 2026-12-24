@@ -146,7 +146,7 @@ listed = []
 for folder in sorted(pathlib.Path(mods).iterdir()):
     mod = tomllib.loads((folder / "horizon-mixin.toml").read_text())["mod"]
     entry = {"id": mod["id"], "version": mod["version"]}
-    # What the player is asked for when the build runs (StarlingActivity): the mod is not changed.
+    # What the player is asked for when the build runs (MainActivity): the mod is not changed.
     wanted = needs(folder)
     if wanted:
         entry["permissions"] = wanted

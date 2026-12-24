@@ -795,6 +795,9 @@ impl Title {
     pub fn open_accounts(&mut self) {
         self.set_mode(Mode::Account(account::Screen::default()));
     }
+    pub fn open_first_launch_accounts(&mut self) {
+        self.set_mode(Mode::Account(account::Screen::first_launch()));
+    }
     pub fn set_mode(&mut self, mut mode: Mode) {
         if let Mode::Create { options, .. } = &mut mode {
             options.set_additional_data_packs(self.additional_data_packs.clone());
