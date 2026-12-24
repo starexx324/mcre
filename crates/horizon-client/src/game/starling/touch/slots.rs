@@ -763,7 +763,6 @@ impl Game<'_> {
                 continue;
             }
             let (x, y) = self.touch_slot_gui(slot, batch);
-            let atlas = &self.gui.atlas;
             if share > 0 {
                 let mut shown = stack.clone();
                 shown.count = (there.map_or(0, |s| s.count) + share).min(max);

@@ -392,6 +392,15 @@ impl Game<'_> {
             u32::MAX,
             true,
         );
+        let additions = self.pause_screen_additions();
+        let fallback;
+        let layout = match self.built_pause(w, h) {
+            Some(layout) => layout,
+            None => {
+                fallback = self.pause_layout(w, h);
+                &fallback
+            }
+        };
         let playing_name = horizon_client::accounts::profiles()
             .player()
             .map(|p| p.name().to_owned())
@@ -408,15 +417,6 @@ impl Game<'_> {
             rgba(200, 200, 200, 255),
             true,
         );
-        let additions = self.pause_screen_additions();
-        let fallback;
-        let layout = match self.built_pause(w, h) {
-            Some(layout) => layout,
-            None => {
-                fallback = self.pause_layout(w, h);
-                &fallback
-            }
-        };
         let mut tooltip = None;
         for &(x, y, bw, key, id, active) in &layout.buttons {
             let is_focused = self.pause_focus == Some(id);
