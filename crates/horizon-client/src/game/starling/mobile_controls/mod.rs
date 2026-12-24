@@ -271,6 +271,7 @@ impl Game<'_> {
         self.mobile.controls.in_inventory = matches!(self.screen, Screen::Inventory | Screen::Creative);
         self.mobile.touch_shield = false;
         self.pad.set_touch_state(Default::default());
+        self.sync_controls_overlay();
 
         self.android_custom_events();
         self.android_virtual_mouse_clicks(events);
@@ -284,6 +285,27 @@ impl Game<'_> {
         }
         self.touch_gyro();
     }
+    fn sync_controls_overlay(&mut self) {
+        let [w, h] = self.touch_size();
+        let b = HudBatch::new([w, h], self.settings.gui_scale_inputs());
+        let density = self
+            .window
+            .as_ref()
+            .map_or(2.0, |win| win.scale_factor() as f32);
+        let dp_to_gui = density.max(1.0) / b.scale.max(0.5);
+        let in_menu = self.pad_in_menu();
+        let in_world = self.screen == Screen::Playing && self.player.is_some();
+        let visible = (self.has_touch() || self.settings.keypad.enabled)
+            && controls_drawn(in_menu, self.mobile.controls.in_menu, in_world);
+        self.mobile.new_controls.sync_overlay(
+            visible,
+            in_menu,
+            self.ui.hide_gui,
+            self.mobile.controls.settings.global_opacity,
+            [b.width, b.height],
+            dp_to_gui,
+        );
+    }
     pub(in crate::game) fn mobile_draw(&self, b: &mut HudBatch) {
         use horizon_client::android_control_ui as ui;
         if !self.has_touch() && !self.settings.keypad.enabled {
@@ -291,20 +313,6 @@ impl Game<'_> {
         }
         let tc = &self.mobile.controls;
         let in_menu = self.pad_in_menu();
-        let in_world = self.screen == Screen::Playing && self.player.is_some();
-        let density = self.window.as_ref().map_or(2.0, |w| w.scale_factor() as f32);
-        let global_opacity = tc.settings.global_opacity.clamp(0.0, 1.0);
-        if controls_drawn(in_menu, tc.in_menu, in_world) {
-            self.mobile.new_controls.draw(
-                b,
-                &self.gui.atlas,
-                density,
-                in_menu,
-                in_world,
-                self.ui.hide_gui,
-                global_opacity,
-            );
-        }
         if !self.ui.hide_gui {
             let insets = self.button_safe_insets(b);
             let area = hud_room::HudArea::begin(b, insets);
@@ -370,6 +378,16 @@ impl Game<'_> {
         self.mobile.controls.in_menu = effective_menu;
         let density = self.window.as_ref().map_or(2.0, |win| win.scale_factor() as f32);
         let dp_to_gui = density.max(1.0) / b.scale.max(0.5);
+        let auto_sprint = self.mobile.controls.settings.sprint_with_joystick;
+        let [left, top, right, bottom] = self.hud_safe_insets(&b);
+        let hotbar_hit = !in_menu
+            && t.phase == TouchPhase::Started
+            && horizon_client::android_controls::hotbar_slot(
+                b.width - left - right,
+                b.height - top - bottom,
+                [p[0] - left, p[1] - top],
+            )
+            .is_some();
         let (consumed, ctrl_events, haptic) = self.mobile.new_controls.handle_touch(
             t.id,
             t.phase,
@@ -378,8 +396,11 @@ impl Game<'_> {
             dp_to_gui,
             effective_menu,
             self.ui.hide_gui,
+            auto_sprint,
+            !effective_menu && !hotbar_hit,
         );
         self.dispatch_new_control_events(ctrl_events);
+        self.sync_controls_overlay();
         if haptic {
             self.android_touch_haptic(10);
         }
@@ -405,7 +426,6 @@ impl Game<'_> {
             self.android_menu_touch(t, events, id);
             return;
         }
-        let [left, top, right, bottom] = self.hud_safe_insets(&b);
         if t.phase == TouchPhase::Started
             && let Some(slot) = horizon_client::android_controls::hotbar_slot(
                 b.width - left - right,

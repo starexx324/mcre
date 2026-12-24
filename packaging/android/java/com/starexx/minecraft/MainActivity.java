@@ -176,11 +176,9 @@ public class MainActivity extends NativeActivity {
     private volatile boolean drawn;
     private static final String PREFS_NAME = "app_prefs";
     private static final String PREF_MONO_LOGO = "monochrome_logo";
-    private Object screenCaptureCallback;
-    private ContentObserver screenshotObserver;
-    private long lastScreenshotMs;
-
-    private native void onScreenshotTaken();
+    private ControlsOverlayView controlsOverlay;
+    private boolean overlayHiddenForEditor;
+    private boolean lastOverlayVisible;
 
     public float getDisplayRefreshRate() {
         try {
@@ -225,82 +223,45 @@ public class MainActivity extends NativeActivity {
         });
     }
 
-    private void notifyScreenshotDebounced() {
-        long now = System.currentTimeMillis();
-        if (now - lastScreenshotMs < 1200L) {
-            return;
-        }
-        lastScreenshotMs = now;
-        try {
-            onScreenshotTaken();
-        } catch (Throwable ignored) {
-        }
-    }
-
-    private static final class Api34Screenshot {
-        static Object register(final MainActivity activity) {
-            android.app.Activity.ScreenCaptureCallback cb =
-                    new android.app.Activity.ScreenCaptureCallback() {
-                        @Override
-                        public void onScreenCaptured() {
-                            activity.notifyScreenshotDebounced();
-                        }
-                    };
-            activity.registerScreenCaptureCallback(activity.getMainExecutor(), cb);
-            return cb;
-        }
-
-        static void unregister(MainActivity activity, Object cb) {
-            activity.unregisterScreenCaptureCallback(
-                    (android.app.Activity.ScreenCaptureCallback) cb);
-        }
-    }
-
-    private void registerScreenshotListener() {
-        if (Build.VERSION.SDK_INT >= 34) {
-            try {
-                if (screenCaptureCallback == null) {
-                    screenCaptureCallback = Api34Screenshot.register(this);
+    public void updateControlsOverlay(
+            final boolean visible,
+            final boolean inMenu,
+            final boolean hideGui,
+            final float globalOpacity,
+            final String activeBtns,
+            final int activeStickIdx,
+            final float stickAnchorX,
+            final float stickAnchorY,
+            final float stickKnobX,
+            final float stickKnobY,
+            final boolean forwardLocked) {
+        runOnUiThread(new Runnable() {
+            @Override
+            public void run() {
+                if (controlsOverlay == null) {
+                    return;
                 }
-                return;
-            } catch (Throwable ignored) {
-            }
-        }
-        if (screenshotObserver == null) {
-            screenshotObserver = new ContentObserver(new Handler(Looper.getMainLooper())) {
-                @Override
-                public void onChange(boolean selfChange, Uri uri) {
-                    super.onChange(selfChange, uri);
-                    if (uri != null && uri.toString().toLowerCase(java.util.Locale.ROOT).contains("screenshot")) {
-                        notifyScreenshotDebounced();
-                    }
+                lastOverlayVisible = visible;
+                if (!visible || overlayHiddenForEditor) {
+                    controlsOverlay.setVisibility(View.GONE);
+                    return;
                 }
-            };
-            try {
-                getContentResolver().registerContentObserver(
-                        MediaStore.Images.Media.EXTERNAL_CONTENT_URI,
-                        true,
-                        screenshotObserver);
-            } catch (Throwable ignored) {
+                controlsOverlay.updateState(
+                        inMenu,
+                        hideGui,
+                        globalOpacity,
+                        activeBtns,
+                        activeStickIdx,
+                        stickAnchorX,
+                        stickAnchorY,
+                        stickKnobX,
+                        stickKnobY,
+                        forwardLocked);
+                if (controlsOverlay.getVisibility() != View.VISIBLE) {
+                    controlsOverlay.setVisibility(View.VISIBLE);
+                }
             }
-        }
-    }
-
-    private void unregisterScreenshotListener() {
-        if (Build.VERSION.SDK_INT >= 34 && screenCaptureCallback != null) {
-            try {
-                Api34Screenshot.unregister(this, screenCaptureCallback);
-            } catch (Throwable ignored) {
-            }
-            screenCaptureCallback = null;
-        }
-        if (screenshotObserver != null) {
-            try {
-                getContentResolver().unregisterContentObserver(screenshotObserver);
-            } catch (Throwable ignored) {
-            }
-            screenshotObserver = null;
-        }
+        });
     }
 
     /** Shared storage's Minecraft Rust folder when the player allowed the app to use it, else null:
@@ -322,6 +283,10 @@ public class MainActivity extends NativeActivity {
     public void openControlEditor() {
         runOnUiThread(new Runnable() {
             @Override public void run() {
+                overlayHiddenForEditor = true;
+                if (controlsOverlay != null) {
+                    controlsOverlay.setVisibility(View.GONE);
+                }
                 Intent intent = new Intent(MainActivity.this, ControlEditorActivity.class);
                 startActivity(intent);
                 overridePendingTransition(0, 0);
@@ -365,6 +330,29 @@ public class MainActivity extends NativeActivity {
         onStorage(sharedFolder(this));
         super.onCreate(savedInstanceState);
         displayPreferences = new DisplayPreferences(this);
+        try {
+            controlsOverlay = new ControlsOverlayView(this);
+            controlsOverlay.setVisibility(View.GONE);
+            getWindow().addContentView(
+                    controlsOverlay,
+                    new FrameLayout.LayoutParams(
+                            FrameLayout.LayoutParams.MATCH_PARENT,
+                            FrameLayout.LayoutParams.MATCH_PARENT));
+            String shared = sharedFolder(this);
+            File base = shared != null ? new File(shared) : getFilesDir();
+            File defFile = new File(base, "config/controls/default.json");
+            if (!defFile.isFile()) {
+                ControlEditorActivity.fetchDefaultAsync(this, false, new Runnable() {
+                    @Override
+                    public void run() {
+                        if (controlsOverlay != null) {
+                            controlsOverlay.reloadIfNeeded(true);
+                        }
+                    }
+                });
+            }
+        } catch (Throwable ignored) {
+        }
         // Made here, on the UI thread: the game reads and writes it from its own.
         clipboard = (ClipboardManager) getSystemService(Context.CLIPBOARD_SERVICE);
         // As games do: watching, a controller or a benchmark can go minutes without a touch.
@@ -441,6 +429,11 @@ public class MainActivity extends NativeActivity {
     @Override
     protected void onResume() {
         super.onResume();
+        overlayHiddenForEditor = false;
+        if (controlsOverlay != null) {
+            controlsOverlay.reloadIfNeeded(true);
+            controlsOverlay.setVisibility(lastOverlayVisible ? View.VISIBLE : View.GONE);
+        }
         displayPreferences.listen(true);
         displayPreferences.layout();
     }
@@ -1375,15 +1368,5 @@ public class MainActivity extends NativeActivity {
         }
     }
 
-    @Override
-    protected void onStart() {
-        super.onStart();
-        registerScreenshotListener();
-    }
 
-    @Override
-    protected void onStop() {
-        unregisterScreenshotListener();
-        super.onStop();
-    }
 }

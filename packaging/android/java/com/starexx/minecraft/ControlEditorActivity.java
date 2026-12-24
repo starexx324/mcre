@@ -2,6 +2,7 @@ package com.starexx.minecraft;
 
 import android.app.Activity;
 import android.app.AlertDialog;
+import android.content.Context;
 import android.content.DialogInterface;
 import android.content.Intent;
 import android.content.SharedPreferences;
@@ -71,7 +72,8 @@ public final class ControlEditorActivity extends Activity {
     private static final int PICK_IMAGE = 5101;
     private static final String PREFS_NAME = "app_prefs";
     private static final String PREF_ACTIVE_MAP = "active_controlmap";
-    private static final int BG_BACKDROP = 0x4D333333; // #333 at 30% opacity over Game screen
+    private static final int BG_BACKDROP = 0x99333333; // #333 at 60% opacity over Game screen
+    private static final String DEFAULT_JSON_URL = "https://raw.githubusercontent.com/starexx324/mcre/main/controls/default.json";
     private static final int PANEL_BG = 0xFF333333;    // solid #333, no transparency
     private static final int PANEL_BORDER = 0xFF3A3A3A;
     private static final int ACCENT = 0xFF64B5F6;
@@ -107,6 +109,9 @@ public final class ControlEditorActivity extends Activity {
 
     private ControlBtn selectedBtn;
     private ControlStick selectedStick;
+    private EditText activePxEdit;
+    private EditText activePyEdit;
+    private boolean updatingCoords;
     private String activeName = "default";
     private boolean drawerOpen;
     private boolean contextDrawerOpen;
@@ -167,6 +172,7 @@ public final class ControlEditorActivity extends Activity {
         boolean inMenus = true;
         boolean forwardLock = false;
         boolean absoluteTracking = false;
+        boolean floating = false;
         String image = "";
 
         ControlStick copy() {
@@ -183,6 +189,7 @@ public final class ControlEditorActivity extends Activity {
             c.inMenus = inMenus;
             c.forwardLock = forwardLock;
             c.absoluteTracking = absoluteTracking;
+            c.floating = floating;
             c.image = image;
             return c;
         }
@@ -474,6 +481,7 @@ public final class ControlEditorActivity extends Activity {
                     j.inMenus = o.optInt("im", 1) != 0;
                     j.forwardLock = o.optInt("fl", 0) != 0;
                     j.absoluteTracking = o.optInt("at", 0) != 0;
+                    j.floating = o.optInt("ft", 0) != 0;
                     j.image = o.optString("img", "");
                     sticks.add(j);
                 }
@@ -535,6 +543,7 @@ public final class ControlEditorActivity extends Activity {
                 if (!j.inMenus) o.put("im", 0);
                 if (j.forwardLock) o.put("fl", 1);
                 if (j.absoluteTracking) o.put("at", 1);
+                if (j.floating) o.put("ft", 1);
                 ja.put(o);
             }
             out.put("b", ba);
@@ -578,6 +587,51 @@ public final class ControlEditorActivity extends Activity {
 
     private boolean drawerOnRight = true;
 
+    static void fetchDefaultAsync(final Context ctx, final boolean switchActive, final Runnable onDone) {
+        new Thread(new Runnable() {
+            @Override
+            public void run() {
+                try {
+                    java.net.URL url = new java.net.URL(DEFAULT_JSON_URL);
+                    java.net.HttpURLConnection conn = (java.net.HttpURLConnection) url.openConnection();
+                    conn.setConnectTimeout(5000);
+                    conn.setReadTimeout(5000);
+                    conn.setInstanceFollowRedirects(true);
+                    if (conn.getResponseCode() != 200) {
+                        conn.disconnect();
+                        return;
+                    }
+                    byte[] data = readAll(conn.getInputStream());
+                    conn.disconnect();
+                    String body = new String(data, StandardCharsets.UTF_8);
+                    JSONObject check = new JSONObject(body);
+                    if (!check.has("b") && !check.has("j")) {
+                        return;
+                    }
+                    String shared = null;
+                    try { shared = MainActivity.sharedFolder(ctx); } catch (Throwable ignored) {}
+                    File base = shared != null ? new File(shared) : ctx.getFilesDir();
+                    File dir = new File(base, "config/controls");
+                    if (!dir.exists()) dir.mkdirs();
+                    File target = new File(dir, "default.json");
+                    FileOutputStream fos = new FileOutputStream(target);
+                    fos.write(data);
+                    fos.close();
+                    File active = new File(dir, "active.txt");
+                    if (switchActive || !active.isFile()) {
+                        FileOutputStream af = new FileOutputStream(active);
+                        af.write("default.json".getBytes(StandardCharsets.UTF_8));
+                        af.close();
+                    }
+                    if (onDone != null && ctx instanceof Activity) {
+                        ((Activity) ctx).runOnUiThread(onDone);
+                    }
+                } catch (Throwable ignored) {
+                }
+            }
+        }).start();
+    }
+
     private void writeActiveFile(String fileName) {
         try {
             FileOutputStream af = new FileOutputStream(new File(controlsDir(), "active.txt"));
@@ -598,6 +652,8 @@ public final class ControlEditorActivity extends Activity {
         contextDrawerOpen = false;
         selectedBtn = null;
         selectedStick = null;
+        activePxEdit = null;
+        activePyEdit = null;
         floatingActions.setVisibility(View.GONE);
         float exitX = drawerOnRight ? dp(276) : -dp(276);
         drawerPanel.animate().cancel();
@@ -631,13 +687,11 @@ public final class ControlEditorActivity extends Activity {
         drawerScrim.setBackgroundColor(0x26000000);
         drawerPanel.animate().cancel();
         drawerScrim.animate().cancel();
+        drawerScrim.setVisibility(View.GONE);
         if (!wasOpen) {
             float startX = onRight ? dp(276) : -dp(276);
             drawerPanel.setTranslationX(startX);
-            drawerScrim.setAlpha(0f);
-            drawerScrim.setVisibility(View.VISIBLE);
             drawerPanel.setVisibility(View.VISIBLE);
-            drawerScrim.animate().alpha(1f).setDuration(200).start();
             drawerPanel.animate()
                     .translationX(0f)
                     .setDuration(220)
@@ -645,8 +699,6 @@ public final class ControlEditorActivity extends Activity {
                     .start();
         } else {
             drawerPanel.setTranslationX(0f);
-            drawerScrim.setAlpha(1f);
-            drawerScrim.setVisibility(View.VISIBLE);
             drawerPanel.setVisibility(View.VISIBLE);
         }
         drawerOpen = true;
@@ -767,6 +819,22 @@ public final class ControlEditorActivity extends Activity {
                 showSaveDialog();
             }
         });
+        addDrawerRow(list, "Fetch default", new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                Toast.makeText(ControlEditorActivity.this, "Fetching default.json…", Toast.LENGTH_SHORT).show();
+                fetchDefaultAsync(ControlEditorActivity.this, true, new Runnable() {
+                    @Override
+                    public void run() {
+                        activeName = "default";
+                        loadControlMap(controlsFile("default"), true);
+                        closeSidebars();
+                        canvas.invalidate();
+                        Toast.makeText(ControlEditorActivity.this, "Default controls updated", Toast.LENGTH_SHORT).show();
+                    }
+                });
+            }
+        });
         addDrawerRow(list, "Exit", new View.OnClickListener() {
             @Override
             public void onClick(View v) {
@@ -879,6 +947,7 @@ public final class ControlEditorActivity extends Activity {
         pxEdit.addTextChangedListener(new SimpleWatcher() {
             @Override
             public void after(String s) {
+                if (updatingCoords) return;
                 try {
                     float px = Float.parseFloat(s.trim());
                     b.cx = Math.max(0.02f, Math.min(0.98f, px / vwRef));
@@ -892,6 +961,7 @@ public final class ControlEditorActivity extends Activity {
         pyEdit.addTextChangedListener(new SimpleWatcher() {
             @Override
             public void after(String s) {
+                if (updatingCoords) return;
                 try {
                     float py = Float.parseFloat(s.trim());
                     b.cy = Math.max(0.02f, Math.min(0.98f, py / vhRef));
@@ -899,6 +969,8 @@ public final class ControlEditorActivity extends Activity {
                 } catch (Throwable ignored) {}
             }
         });
+        activePxEdit = pxEdit;
+        activePyEdit = pyEdit;
         posRow.addView(makeLabel("X "));
         posRow.addView(pxEdit, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
         posRow.addView(makeLabel("  Y "));
@@ -1076,6 +1148,7 @@ public final class ControlEditorActivity extends Activity {
         pxEdit.addTextChangedListener(new SimpleWatcher() {
             @Override
             public void after(String s) {
+                if (updatingCoords) return;
                 try {
                     float px = Float.parseFloat(s.trim());
                     j.cx = Math.max(0.02f, Math.min(0.98f, px / vwRef));
@@ -1089,6 +1162,7 @@ public final class ControlEditorActivity extends Activity {
         pyEdit.addTextChangedListener(new SimpleWatcher() {
             @Override
             public void after(String s) {
+                if (updatingCoords) return;
                 try {
                     float py = Float.parseFloat(s.trim());
                     j.cy = Math.max(0.02f, Math.min(0.98f, py / vhRef));
@@ -1096,12 +1170,20 @@ public final class ControlEditorActivity extends Activity {
                 } catch (Throwable ignored) {}
             }
         });
+        activePxEdit = pxEdit;
+        activePyEdit = pyEdit;
         posRow.addView(makeLabel("X "));
         posRow.addView(pxEdit, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
         posRow.addView(makeLabel("  Y "));
         posRow.addView(pyEdit, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
         form.addView(posRow);
 
+        form.addView(makeSwitchRow("Floating", j.floating, new CompoundButton.OnCheckedChangeListener() {
+            @Override public void onCheckedChanged(CompoundButton cb, boolean on) {
+                j.floating = on;
+                canvas.invalidate();
+            }
+        }));
         form.addView(makeSwitchRow("Forward lock", j.forwardLock, new CompoundButton.OnCheckedChangeListener() {
             @Override public void onCheckedChanged(CompoundButton cb, boolean on) { j.forwardLock = on; }
         }));
@@ -1593,6 +1675,14 @@ public final class ControlEditorActivity extends Activity {
                     paint.setColor(applyOpacity(0xCC000000, j.opacity));
                     c.drawCircle(rect.centerX(), rect.centerY(), rad * 0.34f, paint);
                 }
+                if (j.floating) {
+                    textPaint.setColor(applyOpacity(Color.WHITE, Math.max(60, j.opacity)));
+                    textPaint.setTextSize(TypedValue.applyDimension(
+                            TypedValue.COMPLEX_UNIT_SP, 10, getResources().getDisplayMetrics()));
+                    Paint.FontMetrics fm = textPaint.getFontMetrics();
+                    float base = rect.centerY() - (fm.ascent + fm.descent) / 2f;
+                    c.drawText("FLOAT", rect.centerX(), base, textPaint);
+                }
                 if (j == selectedStick) {
                     strokePaint.setColor(ACCENT);
                     strokePaint.setStrokeWidth(dp(2));
@@ -1670,9 +1760,21 @@ public final class ControlEditorActivity extends Activity {
                             if (dragBtn != null) {
                                 dragBtn.cx = ncx;
                                 dragBtn.cy = ncy;
+                                if (drawerOpen && dragBtn == selectedBtn && activePxEdit != null && activePyEdit != null) {
+                                    updatingCoords = true;
+                                    activePxEdit.setText(trimNum(ncx * vw));
+                                    activePyEdit.setText(trimNum(ncy * vh));
+                                    updatingCoords = false;
+                                }
                             } else {
                                 dragStick.cx = ncx;
                                 dragStick.cy = ncy;
+                                if (drawerOpen && dragStick == selectedStick && activePxEdit != null && activePyEdit != null) {
+                                    updatingCoords = true;
+                                    activePxEdit.setText(trimNum(ncx * vw));
+                                    activePyEdit.setText(trimNum(ncy * vh));
+                                    updatingCoords = false;
+                                }
                             }
                             invalidate();
                         }
@@ -1682,15 +1784,13 @@ public final class ControlEditorActivity extends Activity {
                     if (dragBtn != null) {
                         if (!moved) {
                             openButtonSidebar(dragBtn);
-                        } else if (drawerOpen && dragBtn == selectedBtn) {
-                            openButtonSidebar(dragBtn);
                         }
                     } else if (dragStick != null) {
                         if (!moved) {
                             openStickSidebar(dragStick);
-                        } else if (drawerOpen && dragStick == selectedStick) {
-                            openStickSidebar(dragStick);
                         }
+                    } else if (drawerOpen) {
+                        closeSidebars();
                     } else {
                         openContextSidebar();
                     }

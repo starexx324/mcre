@@ -1816,15 +1816,10 @@ pub fn dismiss_alert(id: i32) {
 }
 
 
-static SCREENSHOT_PENDING: std::sync::atomic::AtomicBool =
-    std::sync::atomic::AtomicBool::new(false);
-
-pub fn note_screenshot_taken() {
-    SCREENSHOT_PENDING.store(true, std::sync::atomic::Ordering::Release);
-}
+pub fn note_screenshot_taken() {}
 
 pub fn take_screenshot_taken() -> bool {
-    SCREENSHOT_PENDING.swap(false, std::sync::atomic::Ordering::AcqRel)
+    false
 }
 
 /// Current Android display refresh rate in millihertz via `Display.getRefreshRate()`.
@@ -1874,4 +1869,60 @@ pub fn open_control_editor() {
             Ok(())
         });
     }
+}
+
+/// Push New Controls visual overlay state to native Android `ControlsOverlayView`.
+#[allow(clippy::too_many_arguments)]
+pub fn update_controls_overlay(
+    visible: bool,
+    in_menu: bool,
+    hide_gui: bool,
+    global_opacity: f32,
+    active_btns: &str,
+    active_stick_idx: i32,
+    stick_anchor_x: f32,
+    stick_anchor_y: f32,
+    stick_knob_x: f32,
+    stick_knob_y: f32,
+    forward_locked: bool,
+) {
+    #[cfg(target_os = "android")]
+    {
+        let _ = with_activity(|env, activity| {
+            let jbtns = env.new_string(active_btns)?;
+            env.call_method(
+                activity,
+                "updateControlsOverlay",
+                "(ZZZFLjava/lang/String;IFFFFZ)V",
+                &[
+                    jni::objects::JValue::Bool(u8::from(visible)),
+                    jni::objects::JValue::Bool(u8::from(in_menu)),
+                    jni::objects::JValue::Bool(u8::from(hide_gui)),
+                    jni::objects::JValue::Float(global_opacity),
+                    jni::objects::JValue::Object(&jbtns),
+                    jni::objects::JValue::Int(active_stick_idx),
+                    jni::objects::JValue::Float(stick_anchor_x),
+                    jni::objects::JValue::Float(stick_anchor_y),
+                    jni::objects::JValue::Float(stick_knob_x),
+                    jni::objects::JValue::Float(stick_knob_y),
+                    jni::objects::JValue::Bool(u8::from(forward_locked)),
+                ],
+            )?;
+            Ok(())
+        });
+    }
+    #[cfg(not(target_os = "android"))]
+    let _ = (
+        visible,
+        in_menu,
+        hide_gui,
+        global_opacity,
+        active_btns,
+        active_stick_idx,
+        stick_anchor_x,
+        stick_anchor_y,
+        stick_knob_x,
+        stick_knob_y,
+        forward_locked,
+    );
 }

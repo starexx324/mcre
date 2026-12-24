@@ -1,8 +1,7 @@
 // game-module-cfg: target_os = "android"
-//! In-game renderer and multi-touch dispatcher for the New Controls system.
-//! Reads compact `<name>.json` presets from `.minecraft/config/controls/` (selected via `active.txt`),
-//! written by `ControlEditorActivity`. Zero MCPE controls or Bedrock textures.
-use super::{HudAtlas, HudBatch};
+//! Input dispatcher and state sync for the New Controls system.
+//! Visual rendering runs natively in Android (`ControlsOverlayView.java`) using the system font,
+//! preventing double-drawn controls during editing and matching `ControlEditorActivity` 1:1.
 use serde_json::Value;
 use std::collections::{HashMap, HashSet};
 use std::fs;
@@ -69,6 +68,7 @@ struct NewStick {
     in_menus: bool,
     forward_lock: bool,
     absolute_tracking: bool,
+    floating: bool,
     image: String,
 }
 
@@ -84,21 +84,25 @@ pub(super) struct NewControls {
     key_counts: HashMap<String, usize>,
     /// Held finger -> button index (for direct non-swipeable buttons).
     finger_btn: HashMap<u64, usize>,
-    /// Held finger -> active swipeable button index (None if finger moved off all swipeable buttons).
+    /// Held finger -> active swipeable button index.
     swipe_finger: HashMap<u64, Option<usize>>,
     /// Per-button toggle latch state.
     toggles: Vec<bool>,
-    /// Currently pressed visual indices (buttons with active touch or toggle).
     /// Active joystick state: `(finger_id, stick_idx, anchor_gui, knob_norm_xy)`.
     stick_state: Option<(u64, usize, [f32; 2], [f32; 2])>,
     /// Forward-lock latch for joysticks with `forward_lock`.
     forward_locked: bool,
     /// Joystick directions currently asserted (`[W, S, A, D]`).
     stick_dirs: [bool; 4],
+    /// Auto-sprint latch asserted by joystick forward movement.
+    stick_sprint: bool,
     /// Camera look drag finger in world space: `(finger_id, last_norm_xy)`.
     look_finger: Option<(u64, [f32; 2])>,
-    /// Cached pass-thru fingers so their release cleans up button keys without blocking menu/look release.
+    /// Pass-thru fingers so release cleans up button keys without blocking menu/look release.
     pass_thru_fingers: HashSet<u64>,
+    /// Cached signature of last state pushed to Android `ControlsOverlayView`.
+    last_overlay_sig: String,
+    overlay_dirty: bool,
 }
 
 impl Default for NewControls {
@@ -118,8 +122,11 @@ impl Default for NewControls {
             stick_state: None,
             forward_locked: false,
             stick_dirs: [false; 4],
+            stick_sprint: false,
             look_finger: None,
             pass_thru_fingers: HashSet::new(),
+            last_overlay_sig: String::new(),
+            overlay_dirty: true,
         }
     }
 }
@@ -187,6 +194,7 @@ impl NewControls {
                 self.active_mtime = file_mtime(&dir.join("active.txt"));
                 self.json_mtime = file_mtime(&path);
                 self.loaded = true;
+                self.overlay_dirty = true;
                 self.last_check = Some(Instant::now());
                 return;
             }
@@ -208,6 +216,7 @@ impl NewControls {
         self.active_mtime = file_mtime(&dir.join("active.txt"));
         self.json_mtime = file_mtime(&path);
         self.loaded = true;
+        self.overlay_dirty = true;
         self.last_check = Some(Instant::now());
     }
 
@@ -219,12 +228,12 @@ impl NewControls {
         self.stick_state = None;
         self.forward_locked = false;
         self.stick_dirs = [false; 4];
+        self.stick_sprint = false;
         self.look_finger = None;
         self.key_counts.clear();
+        self.overlay_dirty = true;
     }
 
-    /// Release all transient held buttons, swipe fingers, joystick directions, and look drag.
-    /// Keeps toggleable buttons latched if `clear_toggles` is false.
     pub(super) fn release_all(&mut self, clear_toggles: bool) -> Vec<ControlEvent> {
         let mut events = Vec::new();
         let held_btns: Vec<usize> = self.finger_btn.drain().map(|(_, i)| i).collect();
@@ -257,130 +266,76 @@ impl NewControls {
                 }
             }
         }
-        self.update_stick_dirs([0.0, 0.0], false, &mut events);
+        self.update_stick_dirs([0.0, 0.0], false, false, &mut events);
+        self.overlay_dirty = true;
         events
     }
 
-    pub(super) fn draw(
-        &self,
-        batch: &mut HudBatch,
-        atlas: &HudAtlas,
-        density: f32,
+    /// Push the current overlay visual state to Android `ControlsOverlayView` only when changed.
+    pub(super) fn sync_overlay(
+        &mut self,
+        visible: bool,
         in_menu: bool,
-        in_world: bool,
         hide_gui: bool,
         global_opacity: f32,
+        gui_size: [f32; 2],
+        dp_to_gui: f32,
     ) {
-        if !in_menu && !in_world {
+        let mut active_indices = Vec::new();
+        for i in 0..self.buttons.len() {
+            if self.is_btn_active(i) {
+                active_indices.push(i.to_string());
+            }
+        }
+        let active_btns = active_indices.join(",");
+        let vw = gui_size[0].max(1.0);
+        let vh = gui_size[1].max(1.0);
+        let (stick_idx, ax, ay, kx, ky) = match self.stick_state {
+            Some((_, idx, anchor, norm)) => {
+                let rad = self
+                    .sticks
+                    .get(idx)
+                    .map_or(75.0, |s| s.w.min(s.h) * 0.5)
+                    * dp_to_gui.max(0.5);
+                let [nx, ny] = clamp_unit(norm);
+                (
+                    idx as i32,
+                    (anchor[0] / vw).clamp(0.0, 1.0),
+                    (anchor[1] / vh).clamp(0.0, 1.0),
+                    ((anchor[0] + nx * rad * 0.55) / vw).clamp(0.0, 1.0),
+                    ((anchor[1] + ny * rad * 0.55) / vh).clamp(0.0, 1.0),
+                )
+            }
+            None => (-1, 0.0, 0.0, 0.0, 0.0),
+        };
+        let op = global_opacity.clamp(0.0, 1.0);
+        let sig = format!(
+            "{visible}|{in_menu}|{hide_gui}|{op:.2}|{active_btns}|{stick_idx}|{ax:.3}|{ay:.3}|{kx:.3}|{ky:.3}|{}|{}",
+            self.forward_locked, self.active_file
+        );
+        if !self.overlay_dirty && sig == self.last_overlay_sig {
             return;
         }
-        let global = global_opacity.clamp(0.0, 1.0);
-        if global <= 0.01 && !hide_gui {
-            return;
-        }
-        let vw = batch.width;
-        let vh = batch.height;
-        if vw <= 1.0 || vh <= 1.0 {
-            return;
-        }
-        let d = density.max(1.0);
-        let dp_to_gui = d / batch.scale.max(0.5);
-
-        // Joysticks (hidden when HUD GUI is hidden)
-        if !hide_gui {
-            for (si, j) in self.sticks.iter().enumerate() {
-                if !visible_in(j.in_game, j.in_menus, in_menu) {
-                    continue;
-                }
-                let pw = j.w * dp_to_gui;
-                let ph = j.h * dp_to_gui;
-                let cx = j.cx * vw;
-                let cy = j.cy * vh;
-                let rad = pw.min(ph) * 0.5;
-                let eff_op = (j.opacity as f32 / 100.0).clamp(0.0, 1.0) * global;
-                if eff_op <= 0.01 {
-                    continue;
-                }
-                let fill = if !j.image.is_empty() {
-                    argb_to_abgr(0x6600_0000, eff_op)
-                } else {
-                    argb_to_abgr(j.bg_argb, eff_op)
-                };
-                draw_circle_fill(batch, atlas, cx, cy, rad, fill, 24);
-                if j.image.is_empty() && j.stroke_width > 0 {
-                    let sw = (j.stroke_width as f32 * 0.08).max(1.0 / d) * dp_to_gui;
-                    let stroke = argb_to_abgr(j.stroke_argb, eff_op);
-                    draw_circle_stroke(batch, atlas, cx, cy, rad, sw, stroke, 24);
-                }
-                let (kx, ky) = match self.stick_state {
-                    Some((_, idx, anchor, norm)) if idx == si => {
-                        let [ax, ay] = anchor;
-                        let [nx, ny] = clamp_unit(norm);
-                        (ax + nx * rad * 0.55, ay + ny * rad * 0.55)
-                    }
-                    _ if self.forward_locked && j.forward_lock => (cx, cy - rad * 0.55),
-                    _ => (cx, cy),
-                };
-                let knob_fill = argb_to_abgr(0xAAFF_FFFF, eff_op);
-                draw_circle_fill(batch, atlas, kx, ky, (rad * 0.34).max(4.0), knob_fill, 18);
-            }
-        }
-
-        // Buttons
-        for (bi, b) in self.buttons.iter().enumerate() {
-            if !visible_in(b.in_game, b.in_menus, in_menu) {
-                continue;
-            }
-            if hide_gui && !b.has_special_gui() {
-                continue;
-            }
-            let pw = b.w * dp_to_gui;
-            let ph = b.h * dp_to_gui;
-            let left = b.cx * vw - pw * 0.5;
-            let top = b.cy * vh - ph * 0.5;
-            let eff_op = if hide_gui {
-                (b.opacity as f32 / 100.0).clamp(0.25, 1.0)
-            } else {
-                (b.opacity as f32 / 100.0).clamp(0.0, 1.0) * global
-            };
-            if eff_op <= 0.01 {
-                continue;
-            }
-            let active = self.is_btn_active(bi);
-            let corner_r = (pw.min(ph) * 0.5) * (b.corner_radius.clamp(0, 100) as f32 / 100.0);
-            let fill_argb = if !b.image.is_empty() {
-                0x6600_0000
-            } else {
-                b.bg_argb
-            };
-            let fill = argb_to_abgr(fill_argb, eff_op);
-            draw_round_rect_fill(batch, atlas, left, top, pw, ph, corner_r, fill);
-            if active {
-                let tint = argb_to_abgr(0x38FF_FFFF, eff_op.max(0.35));
-                draw_round_rect_fill(batch, atlas, left, top, pw, ph, corner_r, tint);
-            }
-            if b.image.is_empty() && b.stroke_width > 0 {
-                let sw = (b.stroke_width as f32 * 0.08).max(1.0 / d) * dp_to_gui;
-                let stroke = argb_to_abgr(b.stroke_argb, eff_op);
-                draw_round_rect_stroke(batch, atlas, left, top, pw, ph, corner_r, sw, stroke);
-            }
-            if active && b.toggleable {
-                let ring = argb_to_abgr(0xFF64_B5F6, eff_op.max(0.5));
-                let sw = (1.5 / d).max(0.6) * dp_to_gui;
-                draw_round_rect_stroke(batch, atlas, left, top, pw, ph, corner_r, sw, ring);
-            }
-            if b.image.is_empty() && !b.name.is_empty() {
-                let tw = HudBatch::text_width(atlas, &b.name);
-                let tx = left + (pw - tw) * 0.5;
-                let ty = top + (ph - 8.0) * 0.5;
-                let text_col = argb_to_abgr(0xFFFF_FFFF, eff_op);
-                batch.text(atlas, &b.name, tx, ty, text_col, true);
-            }
-        }
+        self.last_overlay_sig = sig;
+        self.overlay_dirty = false;
+        crate::android::update_controls_overlay(
+            visible,
+            in_menu,
+            hide_gui,
+            op,
+            &active_btns,
+            stick_idx,
+            ax,
+            ay,
+            kx,
+            ky,
+            self.forward_locked,
+        );
     }
 
     /// Returns `(consumed_by_control, emitted_events, triggered_haptic)`.
     /// When `consumed` is `false` on `Started`, the touch may fall through to hotbar / camera look / menu UI.
+    #[allow(clippy::too_many_arguments)]
     pub(super) fn handle_touch(
         &mut self,
         finger: u64,
@@ -390,13 +345,14 @@ impl NewControls {
         dp_to_gui: f32,
         in_menu: bool,
         hide_gui: bool,
+        auto_sprint: bool,
+        allow_floating: bool,
     ) -> (bool, Vec<ControlEvent>, bool) {
         let mut events = Vec::new();
-        let density = dp_to_gui.max(0.5);
+        let scale = dp_to_gui.max(0.5);
         match phase {
             TouchPhase::Started => {
-                // Hit buttons top-to-bottom (last drawn on top).
-                if let Some(idx) = self.hit_btn(gui_pos, gui_size, density, in_menu, hide_gui) {
+                if let Some(idx) = self.hit_btn(gui_pos, gui_size, scale, in_menu, hide_gui) {
                     let btn = self.buttons[idx].clone();
                     let pass_thru = btn.mouse_pass_thru;
                     if btn.toggleable {
@@ -420,6 +376,7 @@ impl NewControls {
                         self.finger_btn.insert(finger, idx);
                         self.emit_button_press(&btn, &mut events);
                     }
+                    self.overlay_dirty = true;
                     if pass_thru {
                         self.pass_thru_fingers.insert(finger);
                         return (false, events, true);
@@ -428,7 +385,7 @@ impl NewControls {
                 }
                 if !hide_gui
                     && self.stick_state.is_none()
-                    && let Some(si) = self.hit_stick(gui_pos, gui_size, density, in_menu)
+                    && let Some(si) = self.hit_fixed_stick(gui_pos, gui_size, scale, in_menu)
                 {
                     let stick = self.sticks[si].clone();
                     let anchor = if stick.absolute_tracking {
@@ -436,7 +393,7 @@ impl NewControls {
                     } else {
                         [stick.cx * gui_size[0], stick.cy * gui_size[1]]
                     };
-                    let rad = (stick.w.min(stick.h) * 0.5) * density;
+                    let rad = (stick.w.min(stick.h) * 0.5) * scale;
                     let norm = if rad > 1.0 {
                         [(gui_pos[0] - anchor[0]) / rad, (gui_pos[1] - anchor[1]) / rad]
                     } else {
@@ -446,8 +403,22 @@ impl NewControls {
                         self.forward_locked = false;
                     }
                     self.stick_state = Some((finger, si, anchor, norm));
-                    self.update_stick_dirs(norm, stick.forward_lock, &mut events);
+                    self.update_stick_dirs(norm, stick.forward_lock, auto_sprint, &mut events);
+                    self.overlay_dirty = true;
                     return (true, events, true);
+                }
+                // Floating joystick: dragging anywhere on the left half spawns it under the finger.
+                if allow_floating
+                    && !hide_gui
+                    && self.stick_state.is_none()
+                    && gui_pos[0] <= gui_size[0] * 0.5
+                    && let Some(si) = self.find_floating_stick(in_menu)
+                {
+                    self.forward_locked = false;
+                    self.stick_state = Some((finger, si, gui_pos, [0.0, 0.0]));
+                    self.update_stick_dirs([0.0, 0.0], false, auto_sprint, &mut events);
+                    self.overlay_dirty = true;
+                    return (true, events, false);
                 }
                 (false, events, false)
             }
@@ -456,7 +427,7 @@ impl NewControls {
                     && sf == finger
                 {
                     let stick = self.sticks[si].clone();
-                    let rad = (stick.w.min(stick.h) * 0.5) * density;
+                    let rad = (stick.w.min(stick.h) * 0.5) * scale;
                     let norm = if rad > 1.0 {
                         [(gui_pos[0] - anchor[0]) / rad, (gui_pos[1] - anchor[1]) / rad]
                     } else {
@@ -470,12 +441,13 @@ impl NewControls {
                         }
                     }
                     self.stick_state = Some((sf, si, anchor, norm));
-                    self.update_stick_dirs(norm, stick.forward_lock, &mut events);
+                    self.update_stick_dirs(norm, stick.forward_lock, auto_sprint, &mut events);
+                    self.overlay_dirty = true;
                     return (true, events, false);
                 }
                 if let Some(prev_opt) = self.swipe_finger.get(&finger).copied() {
                     let next_opt = self
-                        .hit_btn(gui_pos, gui_size, density, in_menu, hide_gui)
+                        .hit_btn(gui_pos, gui_size, scale, in_menu, hide_gui)
                         .filter(|&i| self.buttons[i].swipeable);
                     if prev_opt != next_opt {
                         if let Some(pi) = prev_opt {
@@ -491,6 +463,7 @@ impl NewControls {
                             }
                         }
                         self.swipe_finger.insert(finger, next_opt);
+                        self.overlay_dirty = true;
                     }
                     return (true, events, false);
                 }
@@ -510,7 +483,8 @@ impl NewControls {
                     if phase == TouchPhase::Cancelled {
                         self.forward_locked = false;
                     }
-                    self.update_stick_dirs([0.0, 0.0], fl, &mut events);
+                    self.update_stick_dirs([0.0, 0.0], fl, auto_sprint, &mut events);
+                    self.overlay_dirty = true;
                     return (true, events, false);
                 }
                 if let Some(prev_opt) = self.swipe_finger.remove(&finger) {
@@ -520,6 +494,7 @@ impl NewControls {
                             self.emit_button_release(&btn, &mut events);
                         }
                     }
+                    self.overlay_dirty = true;
                     return (!pass_thru, events, false);
                 }
                 if let Some(idx) = self.finger_btn.remove(&finger) {
@@ -527,6 +502,7 @@ impl NewControls {
                     if !btn.toggleable {
                         self.emit_button_release(&btn, &mut events);
                     }
+                    self.overlay_dirty = true;
                     return (!pass_thru, events, false);
                 }
                 (false, events, false)
@@ -588,7 +564,7 @@ impl NewControls {
         None
     }
 
-    fn hit_stick(
+    fn hit_fixed_stick(
         &self,
         gui_pos: [f32; 2],
         gui_size: [f32; 2],
@@ -597,7 +573,7 @@ impl NewControls {
     ) -> Option<usize> {
         let [vw, vh] = gui_size;
         for (i, j) in self.sticks.iter().enumerate().rev() {
-            if !visible_in(j.in_game, j.in_menus, in_menu) {
+            if j.floating || !visible_in(j.in_game, j.in_menus, in_menu) {
                 continue;
             }
             let pw = j.w * dp_to_gui;
@@ -611,6 +587,15 @@ impl NewControls {
             }
         }
         None
+    }
+
+    fn find_floating_stick(&self, in_menu: bool) -> Option<usize> {
+        self.sticks
+            .iter()
+            .enumerate()
+            .rev()
+            .find(|(_, j)| j.floating && visible_in(j.in_game, j.in_menus, in_menu))
+            .map(|(i, _)| i)
     }
 
     fn is_btn_active(&self, idx: usize) -> bool {
@@ -658,10 +643,12 @@ impl NewControls {
         &mut self,
         norm: [f32; 2],
         allow_lock: bool,
+        auto_sprint: bool,
         events: &mut Vec<ControlEvent>,
     ) {
+        let locked_fwd = allow_lock && self.forward_locked;
         let want = [
-            norm[1] < -0.25 || (allow_lock && self.forward_locked),
+            norm[1] < -0.25 || locked_fwd,
             norm[1] > 0.25,
             norm[0] < -0.25,
             norm[0] > 0.25,
@@ -688,6 +675,28 @@ impl NewControls {
                         self.key_counts.remove(tok);
                         events.push(ControlEvent::Key(tok.to_owned(), false));
                     }
+                }
+            }
+        }
+        // Auto Sprint: hold Left Control while joystick pushes forward (with hysteresis).
+        let want_sprint = auto_sprint
+            && (locked_fwd
+                || norm[1] < -0.55
+                || (self.stick_sprint && norm[1] < -0.35));
+        if want_sprint != self.stick_sprint {
+            self.stick_sprint = want_sprint;
+            const SPRINT: &str = "key.keyboard.left.control";
+            if want_sprint {
+                let count = self.key_counts.entry(SPRINT.to_owned()).or_insert(0);
+                *count += 1;
+                if *count == 1 {
+                    events.push(ControlEvent::Key(SPRINT.to_owned(), true));
+                }
+            } else if let Some(count) = self.key_counts.get_mut(SPRINT) {
+                *count = count.saturating_sub(1);
+                if *count == 0 {
+                    self.key_counts.remove(SPRINT);
+                    events.push(ControlEvent::Key(SPRINT.to_owned(), false));
                 }
             }
         }
@@ -854,14 +863,6 @@ fn to_hex_argb(argb: u32) -> String {
     format!("#{argb:08X}")
 }
 
-fn argb_to_abgr(argb: u32, opacity: f32) -> u32 {
-    let a = (((argb >> 24) & 0xFF) as f32 * opacity.clamp(0.0, 1.0)).round() as u32;
-    let r = (argb >> 16) & 0xFF;
-    let g = (argb >> 8) & 0xFF;
-    let b = argb & 0xFF;
-    (a.min(255) << 24) | (b << 16) | (g << 8) | r
-}
-
 fn parse_json(text: &str) -> Option<(Vec<NewBtn>, Vec<NewStick>)> {
     let root: Value = serde_json::from_str(text).ok()?;
     let mut buttons = Vec::new();
@@ -945,6 +946,7 @@ fn parse_json(text: &str) -> Option<(Vec<NewBtn>, Vec<NewStick>)> {
                 in_menus: o.get("im").and_then(Value::as_i64).unwrap_or(1) != 0,
                 forward_lock: o.get("fl").and_then(Value::as_i64).unwrap_or(0) != 0,
                 absolute_tracking: o.get("at").and_then(Value::as_i64).unwrap_or(0) != 0,
+                floating: o.get("ft").and_then(Value::as_i64).unwrap_or(0) != 0,
                 image: o
                     .get("img")
                     .and_then(Value::as_str)
@@ -1011,10 +1013,14 @@ fn encode_compact_json(buttons: &[NewBtn], sticks: &[NewStick]) -> String {
             o.insert("y".into(), Value::from((j.cy * 1000.0).round() / 1000.0));
             o.insert("w".into(), Value::from((j.w * 10.0).round() / 10.0));
             o.insert("h".into(), Value::from((j.h * 10.0).round() / 10.0));
-            o.insert("bg".into(), Value::from(to_hex_argb(j.bg_argb)));
-            o.insert("sc".into(), Value::from(to_hex_argb(j.stroke_argb)));
-            if j.stroke_width != 0 {
-                o.insert("sw".into(), Value::from(j.stroke_width));
+            if !j.image.is_empty() {
+                o.insert("img".into(), Value::from(j.image.as_str()));
+            } else {
+                o.insert("bg".into(), Value::from(to_hex_argb(j.bg_argb)));
+                o.insert("sc".into(), Value::from(to_hex_argb(j.stroke_argb)));
+                if j.stroke_width != 0 {
+                    o.insert("sw".into(), Value::from(j.stroke_width));
+                }
             }
             if j.opacity != 100 {
                 o.insert("op".into(), Value::from(j.opacity));
@@ -1030,6 +1036,9 @@ fn encode_compact_json(buttons: &[NewBtn], sticks: &[NewStick]) -> String {
             }
             if j.absolute_tracking {
                 o.insert("at".into(), Value::from(1));
+            }
+            if j.floating {
+                o.insert("ft".into(), Value::from(1));
             }
             Value::Object(o)
         })
@@ -1087,177 +1096,4 @@ fn seed_defaults() -> (Vec<NewBtn>, Vec<NewStick>) {
         preset_btn("JUMP", 0.90, 0.80, 60.0, 60.0, "KEY_SPACE", false),
     ];
     (buttons, Vec::new())
-}
-
-fn draw_round_rect_fill(
-    batch: &mut HudBatch,
-    atlas: &HudAtlas,
-    x: f32,
-    y: f32,
-    w: f32,
-    h: f32,
-    r: f32,
-    color: u32,
-) {
-    let rad = r.clamp(0.0, w.min(h) * 0.5);
-    if rad < 0.75 {
-        batch.fill(atlas, x, y, w, h, color);
-        return;
-    }
-    // Non-overlapping center + side strips so semi-transparent colors stay uniform.
-    batch.fill(atlas, x + rad, y, w - 2.0 * rad, h, color);
-    batch.fill(atlas, x, y + rad, rad, h - 2.0 * rad, color);
-    batch.fill(atlas, x + w - rad, y + rad, rad, h - 2.0 * rad, color);
-    const SEG: usize = 6;
-    let corners = [
-        (x + w - rad, y + rad, -std::f32::consts::FRAC_PI_2, 0.0),
-        (x + w - rad, y + h - rad, 0.0, std::f32::consts::FRAC_PI_2),
-        (
-            x + rad,
-            y + h - rad,
-            std::f32::consts::FRAC_PI_2,
-            std::f32::consts::PI,
-        ),
-        (
-            x + rad,
-            y + rad,
-            std::f32::consts::PI,
-            std::f32::consts::PI * 1.5,
-        ),
-    ];
-    for (cx, cy, a0, a1) in corners {
-        for i in 0..SEG {
-            let t0 = a0 + (a1 - a0) * (i as f32 / SEG as f32);
-            let t1 = a0 + (a1 - a0) * ((i + 1) as f32 / SEG as f32);
-            let p0 = [cx + rad * t0.cos(), cy + rad * t0.sin()];
-            let p1 = [cx + rad * t1.cos(), cy + rad * t1.sin()];
-            batch.fill_quad(atlas, [[cx, cy], [cx, cy], p0, p1], color);
-        }
-    }
-}
-
-fn draw_round_rect_stroke(
-    batch: &mut HudBatch,
-    atlas: &HudAtlas,
-    x: f32,
-    y: f32,
-    w: f32,
-    h: f32,
-    r: f32,
-    stroke_w: f32,
-    color: u32,
-) {
-    let sw = stroke_w.max(0.5);
-    let rad = r.clamp(0.0, w.min(h) * 0.5);
-    if rad < 0.75 {
-        batch.fill(atlas, x, y, w, sw, color);
-        batch.fill(atlas, x, y + h - sw, w, sw, color);
-        batch.fill(atlas, x, y + sw, sw, (h - 2.0 * sw).max(0.0), color);
-        batch.fill(
-            atlas,
-            x + w - sw,
-            y + sw,
-            sw,
-            (h - 2.0 * sw).max(0.0),
-            color,
-        );
-        return;
-    }
-    const SEG: usize = 6;
-    let mut pts = Vec::with_capacity((SEG + 1) * 4);
-    let corners = [
-        (x + w - rad, y + rad, -std::f32::consts::FRAC_PI_2, 0.0),
-        (x + w - rad, y + h - rad, 0.0, std::f32::consts::FRAC_PI_2),
-        (
-            x + rad,
-            y + h - rad,
-            std::f32::consts::FRAC_PI_2,
-            std::f32::consts::PI,
-        ),
-        (
-            x + rad,
-            y + rad,
-            std::f32::consts::PI,
-            std::f32::consts::PI * 1.5,
-        ),
-    ];
-    for (cx, cy, a0, a1) in corners {
-        for i in 0..=SEG {
-            let t = a0 + (a1 - a0) * (i as f32 / SEG as f32);
-            pts.push([cx + rad * t.cos(), cy + rad * t.sin()]);
-        }
-    }
-    let n = pts.len();
-    for i in 0..n {
-        draw_segment(batch, atlas, pts[i], pts[(i + 1) % n], sw, color);
-    }
-}
-
-fn draw_circle_fill(
-    batch: &mut HudBatch,
-    atlas: &HudAtlas,
-    cx: f32,
-    cy: f32,
-    rad: f32,
-    color: u32,
-    segs: usize,
-) {
-    let step = std::f32::consts::TAU / segs as f32;
-    for i in 0..segs {
-        let a0 = i as f32 * step;
-        let a1 = (i + 1) as f32 * step;
-        let p0 = [cx + rad * a0.cos(), cy + rad * a0.sin()];
-        let p1 = [cx + rad * a1.cos(), cy + rad * a1.sin()];
-        batch.fill_quad(atlas, [[cx, cy], [cx, cy], p0, p1], color);
-    }
-}
-
-fn draw_circle_stroke(
-    batch: &mut HudBatch,
-    atlas: &HudAtlas,
-    cx: f32,
-    cy: f32,
-    rad: f32,
-    stroke_w: f32,
-    color: u32,
-    segs: usize,
-) {
-    let sw = stroke_w.max(0.5);
-    let step = std::f32::consts::TAU / segs as f32;
-    for i in 0..segs {
-        let a0 = i as f32 * step;
-        let a1 = (i + 1) as f32 * step;
-        let p0 = [cx + rad * a0.cos(), cy + rad * a0.sin()];
-        let p1 = [cx + rad * a1.cos(), cy + rad * a1.sin()];
-        draw_segment(batch, atlas, p0, p1, sw, color);
-    }
-}
-
-fn draw_segment(
-    batch: &mut HudBatch,
-    atlas: &HudAtlas,
-    a: [f32; 2],
-    b: [f32; 2],
-    width: f32,
-    color: u32,
-) {
-    let dx = b[0] - a[0];
-    let dy = b[1] - a[1];
-    let len = (dx * dx + dy * dy).sqrt();
-    if len < 0.01 {
-        return;
-    }
-    let hw = width * 0.5;
-    let nx = -dy / len * hw;
-    let ny = dx / len * hw;
-    batch.fill_quad(
-        atlas,
-        [
-            [a[0] + nx, a[1] + ny],
-            [b[0] + nx, b[1] + ny],
-            [b[0] - nx, b[1] - ny],
-            [a[0] - nx, a[1] - ny],
-        ],
-        color,
-    );
 }
