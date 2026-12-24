@@ -701,7 +701,7 @@ fn game_folder(private: &Path, notes: &mut Vec<String>) -> PathBuf {
         ensure_starexx_tree(private);
         return private.to_path_buf();
     };
-    for legacy in ["Starling", "Horizon"] {
+    for legacy in ["starexx.minecraft", "Starling", "Horizon"] {
         let earlier = shared.with_file_name(legacy);
         if !shared.exists() && has_saved_settings(&earlier) {
             match std::fs::rename(&earlier, shared) {

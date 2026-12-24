@@ -671,7 +671,7 @@ impl Loading {
             (Files::Ready, _) if preparer::stage() == Stage::Idle && !self.setup.prepared => {
                 preparer::start(self.vanilla_root.clone());
             }
-            (Files::Missing, State::SignedIn(_) | State::OfflineProfile(_))
+            (Files::Missing, State::Offline | State::SignedIn(_) | State::OfflineProfile(_))
                 if !self.setup.cancelled && self.setup.form.is_none() =>
             {
                 accounts::probe_download_size()
