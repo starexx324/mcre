@@ -177,8 +177,10 @@ public class MainActivity extends NativeActivity {
     private static final String PREFS_NAME = "app_prefs";
     private static final String PREF_MONO_LOGO = "monochrome_logo";
     private ControlsOverlayView controlsOverlay;
+    private boolean overlayAttached;
     private boolean overlayHiddenForEditor;
     private boolean lastOverlayVisible;
+    private boolean activityResumed;
 
     public float getDisplayRefreshRate() {
         try {
@@ -223,6 +225,85 @@ public class MainActivity extends NativeActivity {
         });
     }
 
+    private void attachOverlayWindow() {
+        if (controlsOverlay == null || overlayAttached) {
+            return;
+        }
+        final View decor = getWindow() != null ? getWindow().getDecorView() : null;
+        if (decor == null) {
+            return;
+        }
+        android.os.IBinder token = decor.getWindowToken();
+        if (token == null) {
+            decor.post(new Runnable() {
+                @Override
+                public void run() {
+                    if (activityResumed && !overlayHiddenForEditor && lastOverlayVisible) {
+                        attachOverlayWindow();
+                        updateOverlayVisibility();
+                    }
+                }
+            });
+            return;
+        }
+        try {
+            WindowManager.LayoutParams lp = new WindowManager.LayoutParams(
+                    WindowManager.LayoutParams.MATCH_PARENT,
+                    WindowManager.LayoutParams.MATCH_PARENT,
+                    WindowManager.LayoutParams.TYPE_APPLICATION_PANEL,
+                    WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE
+                            | WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE
+                            | WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL
+                            | WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN
+                            | WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS
+                            | WindowManager.LayoutParams.FLAG_FULLSCREEN
+                            | WindowManager.LayoutParams.FLAG_HARDWARE_ACCELERATED,
+                    android.graphics.PixelFormat.TRANSLUCENT);
+            lp.gravity = android.view.Gravity.TOP | android.view.Gravity.START;
+            lp.x = 0;
+            lp.y = 0;
+            lp.token = token;
+            if (Build.VERSION.SDK_INT >= 28) {
+                lp.layoutInDisplayCutoutMode =
+                        WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES;
+            }
+            if (Build.VERSION.SDK_INT >= 30) {
+                lp.setFitInsetsTypes(0);
+            }
+            getWindowManager().addView(controlsOverlay, lp);
+            overlayAttached = true;
+        } catch (Throwable ignored) {
+        }
+    }
+
+    private void detachOverlayWindow() {
+        if (controlsOverlay != null && overlayAttached) {
+            try {
+                getWindowManager().removeViewImmediate(controlsOverlay);
+            } catch (Throwable ignored) {
+            }
+            overlayAttached = false;
+        }
+    }
+
+    private void updateOverlayVisibility() {
+        if (controlsOverlay == null) {
+            return;
+        }
+        boolean show = activityResumed && lastOverlayVisible && !overlayHiddenForEditor;
+        if (show) {
+            if (!overlayAttached) {
+                attachOverlayWindow();
+            }
+            if (overlayAttached) {
+                controlsOverlay.setVisibility(View.VISIBLE);
+                controlsOverlay.invalidate();
+            }
+        } else if (overlayAttached) {
+            controlsOverlay.setVisibility(View.GONE);
+        }
+    }
+
     public void updateControlsOverlay(
             final boolean visible,
             final boolean inMenu,
@@ -242,10 +323,6 @@ public class MainActivity extends NativeActivity {
                     return;
                 }
                 lastOverlayVisible = visible;
-                if (!visible || overlayHiddenForEditor) {
-                    controlsOverlay.setVisibility(View.GONE);
-                    return;
-                }
                 controlsOverlay.updateState(
                         inMenu,
                         hideGui,
@@ -257,9 +334,7 @@ public class MainActivity extends NativeActivity {
                         stickKnobX,
                         stickKnobY,
                         forwardLocked);
-                if (controlsOverlay.getVisibility() != View.VISIBLE) {
-                    controlsOverlay.setVisibility(View.VISIBLE);
-                }
+                updateOverlayVisibility();
             }
         });
     }
@@ -284,9 +359,7 @@ public class MainActivity extends NativeActivity {
         runOnUiThread(new Runnable() {
             @Override public void run() {
                 overlayHiddenForEditor = true;
-                if (controlsOverlay != null) {
-                    controlsOverlay.setVisibility(View.GONE);
-                }
+                updateOverlayVisibility();
                 Intent intent = new Intent(MainActivity.this, ControlEditorActivity.class);
                 startActivity(intent);
                 overridePendingTransition(0, 0);
@@ -333,11 +406,6 @@ public class MainActivity extends NativeActivity {
         try {
             controlsOverlay = new ControlsOverlayView(this);
             controlsOverlay.setVisibility(View.GONE);
-            getWindow().addContentView(
-                    controlsOverlay,
-                    new FrameLayout.LayoutParams(
-                            FrameLayout.LayoutParams.MATCH_PARENT,
-                            FrameLayout.LayoutParams.MATCH_PARENT));
             String shared = sharedFolder(this);
             File base = shared != null ? new File(shared) : getFilesDir();
             File defFile = new File(base, "config/controls/default.json");
@@ -429,17 +497,20 @@ public class MainActivity extends NativeActivity {
     @Override
     protected void onResume() {
         super.onResume();
+        activityResumed = true;
         overlayHiddenForEditor = false;
         if (controlsOverlay != null) {
             controlsOverlay.reloadIfNeeded(true);
-            controlsOverlay.setVisibility(lastOverlayVisible ? View.VISIBLE : View.GONE);
         }
+        updateOverlayVisibility();
         displayPreferences.listen(true);
         displayPreferences.layout();
     }
 
     @Override
     protected void onPause() {
+        activityResumed = false;
+        updateOverlayVisibility();
         displayPreferences.listen(false);
         super.onPause();
     }
@@ -644,6 +715,7 @@ public class MainActivity extends NativeActivity {
 
     @Override
     protected void onDestroy() {
+        detachOverlayWindow();
         // The world was saved when the game left the screen (game/saving.rs, save_for_background).
         android.os.Process.killProcess(android.os.Process.myPid());
         super.onDestroy();
