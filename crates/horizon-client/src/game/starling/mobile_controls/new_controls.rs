@@ -248,9 +248,9 @@ impl NewControls {
         self.look_finger = None;
         if clear_toggles {
             self.forward_locked = false;
-            for (idx, on) in self.toggles.iter_mut().enumerate() {
-                if *on {
-                    *on = false;
+            for idx in 0..self.toggles.len() {
+                if self.toggles[idx] {
+                    self.toggles[idx] = false;
                     if let Some(btn) = self.buttons.get(idx).cloned() {
                         self.emit_button_release(&btn, &mut events);
                     }
