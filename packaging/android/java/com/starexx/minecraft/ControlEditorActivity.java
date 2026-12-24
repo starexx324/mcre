@@ -71,7 +71,7 @@ public final class ControlEditorActivity extends Activity {
     private static final int PICK_IMAGE = 5101;
     private static final String PREFS_NAME = "app_prefs";
     private static final String PREF_ACTIVE_MAP = "active_controlmap";
-    private static final int BG_BACKDROP = 0xFF333333; // solid #333 matching sidebar
+    private static final int BG_BACKDROP = 0x4D333333; // #333 at 30% opacity over Game screen
     private static final int PANEL_BG = 0xFF333333;    // solid #333, no transparency
     private static final int PANEL_BORDER = 0xFF3A3A3A;
     private static final int ACCENT = 0xFF64B5F6;
@@ -192,7 +192,7 @@ public final class ControlEditorActivity extends Activity {
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
-        getWindow().setBackgroundDrawable(new ColorDrawable(0xFF333333));
+        getWindow().setBackgroundDrawable(new ColorDrawable(Color.TRANSPARENT));
         noto = Typeface.create("sans-serif", Typeface.NORMAL);
 
         SharedPreferences prefs = getSharedPreferences(PREFS_NAME, MODE_PRIVATE);
@@ -258,6 +258,12 @@ public final class ControlEditorActivity extends Activity {
     protected void onResume() {
         super.onResume();
         try { hideBars(); } catch (Throwable ignored) {}
+    }
+
+    @Override
+    public void finish() {
+        super.finish();
+        overridePendingTransition(0, 0);
     }
 
     @SuppressWarnings("deprecation")
@@ -381,25 +387,25 @@ public final class ControlEditorActivity extends Activity {
     private void seedDefaults() {
         buttons.clear();
         sticks.clear();
-        addPresetBtn("DEBUG", 0.055f, 0.06f, 68f, 32f, "KEY_F3");
-        addPresetBtn("CHAT", 0.145f, 0.06f, 62f, 32f, "KEY_T");
-        addPresetBtn("KEYBOARD", 0.24f, 0.06f, 76f, 32f, "SPECIAL_KEYBOARD");
-        addPresetBtn("TAB", 0.34f, 0.06f, 54f, 32f, "KEY_TAB");
-        addPresetBtn("3RD", 0.055f, 0.145f, 68f, 32f, "KEY_F5");
-        addPresetBtn("MOUSE", 0.945f, 0.06f, 68f, 32f, "SPECIAL_MOUSE");
-        addPresetBtn("PRI", 0.055f, 0.65f, 52f, 52f, "MOUSE_LEFT");
-        addPresetBtn("▲", 0.125f, 0.65f, 52f, 52f, "KEY_W");
-        addPresetBtn("SEC", 0.195f, 0.65f, 52f, 52f, "MOUSE_RIGHT");
-        addPresetBtn("◄", 0.055f, 0.77f, 52f, 52f, "KEY_A");
-        addPresetBtn("◇", 0.125f, 0.77f, 52f, 52f, "KEY_LEFT_SHIFT");
-        addPresetBtn("►", 0.195f, 0.77f, 52f, 52f, "KEY_D");
-        addPresetBtn("GUI", 0.055f, 0.89f, 52f, 52f, "SPECIAL_GUI");
-        addPresetBtn("▼", 0.125f, 0.89f, 52f, 52f, "KEY_S");
-        addPresetBtn("INV", 0.195f, 0.89f, 52f, 52f, "KEY_E");
-        addPresetBtn("JUMP", 0.90f, 0.80f, 60f, 60f, "KEY_SPACE");
+        addPresetBtn("DEBUG", 0.055f, 0.06f, 68f, 32f, "KEY_F3", true);
+        addPresetBtn("CHAT", 0.145f, 0.06f, 62f, 32f, "KEY_T", false);
+        addPresetBtn("KEYBOARD", 0.24f, 0.06f, 76f, 32f, "SPECIAL_KEYBOARD", true);
+        addPresetBtn("TAB", 0.34f, 0.06f, 54f, 32f, "KEY_TAB", false);
+        addPresetBtn("3RD", 0.055f, 0.145f, 68f, 32f, "KEY_F5", false);
+        addPresetBtn("MOUSE", 0.945f, 0.06f, 68f, 32f, "SPECIAL_MOUSE", true);
+        addPresetBtn("PRI", 0.055f, 0.65f, 52f, 52f, "MOUSE_LEFT", false);
+        addPresetBtn("▲", 0.125f, 0.65f, 52f, 52f, "KEY_W", false);
+        addPresetBtn("SEC", 0.195f, 0.65f, 52f, 52f, "MOUSE_RIGHT", false);
+        addPresetBtn("◄", 0.055f, 0.77f, 52f, 52f, "KEY_A", false);
+        addPresetBtn("◇", 0.125f, 0.77f, 52f, 52f, "KEY_LEFT_SHIFT", true);
+        addPresetBtn("►", 0.195f, 0.77f, 52f, 52f, "KEY_D", false);
+        addPresetBtn("GUI", 0.055f, 0.89f, 52f, 52f, "SPECIAL_GUI", true);
+        addPresetBtn("▼", 0.125f, 0.89f, 52f, 52f, "KEY_S", false);
+        addPresetBtn("INV", 0.195f, 0.89f, 52f, 52f, "KEY_E", true);
+        addPresetBtn("JUMP", 0.90f, 0.80f, 60f, 60f, "KEY_SPACE", false);
     }
 
-    private void addPresetBtn(String name, float cx, float cy, float w, float h, String key) {
+    private void addPresetBtn(String name, float cx, float cy, float w, float h, String key, boolean inMenus) {
         ControlBtn b = new ControlBtn();
         b.name = name;
         b.cx = cx;
@@ -407,6 +413,7 @@ public final class ControlEditorActivity extends Activity {
         b.w = w;
         b.h = h;
         b.map[0] = key;
+        b.inMenus = inMenus;
         buttons.add(b);
     }
 
@@ -621,7 +628,7 @@ public final class ControlEditorActivity extends Activity {
         drawerPanel.setLayoutParams(lp);
         drawerPanel.setBackgroundColor(PANEL_BG);
         drawerPanel.setElevation(dp(8));
-        drawerScrim.setBackgroundColor(0x55000000);
+        drawerScrim.setBackgroundColor(0x26000000);
         drawerPanel.animate().cancel();
         drawerScrim.animate().cancel();
         if (!wasOpen) {

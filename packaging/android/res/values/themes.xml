@@ -9,8 +9,10 @@
         <item name="android:windowBackground">@color/loading_bg_dark</item>
     </style>
     <style name="App.ControlEditor" parent="@android:style/Theme.Material.NoActionBar.Fullscreen">
-        <item name="android:windowIsTranslucent">false</item>
-        <item name="android:windowBackground">#FF333333</item>
+        <item name="android:windowIsTranslucent">true</item>
+        <item name="android:windowBackground">@android:color/transparent</item>
+        <item name="android:colorBackgroundCacheHint">@null</item>
+        <item name="android:backgroundDimEnabled">false</item>
         <item name="android:soundEffectsEnabled">false</item>
     </style>
 </resources>

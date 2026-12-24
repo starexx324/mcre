@@ -109,7 +109,7 @@
         <activity
             android:name="com.starexx.minecraft.ControlEditorActivity"
             android:exported="false"
-            android:screenOrientation="sensorLandscape"
+            android:screenOrientation="behind"
             android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden|keyboard|navigation|uiMode"
             android:windowSoftInputMode="adjustResize"
             android:theme="@style/App.ControlEditor" />

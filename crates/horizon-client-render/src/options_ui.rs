@@ -5001,8 +5001,6 @@ impl OptionsUi {
                     Act::TouchCyclePreset,
                 ));
                 for opt in [
-                    Opt::TouchCrosshairGestures,
-                    Opt::TouchAttackButtonLook,
                     Opt::TouchSensitivity,
                     Opt::TouchSensitivityHorizontal,
                     Opt::TouchSensitivityVertical,
@@ -5010,38 +5008,13 @@ impl OptionsUi {
                     Opt::TouchPointerSize,
                     Opt::AndroidGyroscope,
                     Opt::AndroidGyroSensitivity,
-                    Opt::TouchButtonScale,
                     Opt::TouchOpacity,
-                    Opt::TouchCircleSize,
-                    Opt::TouchAttackSide,
-                    Opt::TouchKeyboardButton,
-                    Opt::TouchOffhand,
-                    Opt::TouchShield,
-                    Opt::TouchLeftHand,
-                    Opt::TouchSprintButton,
-                    Opt::TouchSprintToggle,
-                    Opt::TouchInventoryControls,
-                    Opt::TouchSwapJumpSneak,
-                    Opt::TouchAvoidCutout,
                     Opt::TouchAnalog,
-                    Opt::TouchDynamicJoystick,
-                    Opt::TouchJoystickArea,
-                    Opt::TouchDynamicAreaX,
-                    Opt::TouchDynamicAreaY,
-                    Opt::TouchHorizontalMargin,
-                    Opt::TouchVerticalMargin,
                     Opt::TouchUiVibration,
                     Opt::TouchGameVibration,
                 ] {
                     buf.push(opt_w(opt));
                 }
-                buf.push(button(
-                    0.0,
-                    0.0,
-                    150.0,
-                    Text::literal("Reset Visibility"),
-                    Act::TouchResetVisibility,
-                ));
                 flush_buttons(&mut rows, &mut buf);
                 self.filter_option_rows(rows)
             }

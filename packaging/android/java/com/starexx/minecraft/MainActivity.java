@@ -324,6 +324,7 @@ public class MainActivity extends NativeActivity {
             @Override public void run() {
                 Intent intent = new Intent(MainActivity.this, ControlEditorActivity.class);
                 startActivity(intent);
+                overridePendingTransition(0, 0);
             }
         });
     }
