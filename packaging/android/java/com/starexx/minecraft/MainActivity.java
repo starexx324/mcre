@@ -319,6 +319,15 @@ public class MainActivity extends NativeActivity {
                 : null;
     }
 
+    public void openControlEditor() {
+        runOnUiThread(new Runnable() {
+            @Override public void run() {
+                Intent intent = new Intent(MainActivity.this, ControlEditorActivity.class);
+                startActivity(intent);
+            }
+        });
+    }
+
     public void openDiagnostics() {
         runOnUiThread(new Runnable() {
             @Override public void run() { startActivity(new Intent(MainActivity.this, TelemetryActivity.class)); }

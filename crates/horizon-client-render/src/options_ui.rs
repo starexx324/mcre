@@ -4975,7 +4975,6 @@ impl OptionsUi {
                     s.touch.preset_name.trim()
                 };
                 buf.push(opt_w(Opt::AndroidInputSelection));
-                buf.push(opt_w(Opt::TouchControlStyle));
                 buf.push(opt_w(Opt::TouchMode));
                 buf.push(button(
                     0.0,

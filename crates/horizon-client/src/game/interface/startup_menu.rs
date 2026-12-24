@@ -941,7 +941,12 @@ impl Loading {
                         audio.play_button_click();
                     }
                 }
-                Event::TouchLayout => self.open_menu_touch_editor(),
+                Event::TouchLayout => {
+                    #[cfg(target_os = "android")]
+                    crate::android::open_control_editor();
+                    #[cfg(not(target_os = "android"))]
+                    self.open_menu_touch_editor();
+                }
                 Event::BrowseMods => {
                     let ui = &mut self.menu.options.mod_browser;
                     self.menu.mod_jobs.browse(ui, Game::game_dir());

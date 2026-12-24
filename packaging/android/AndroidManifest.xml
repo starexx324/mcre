@@ -107,6 +107,13 @@
             </intent-filter>
         </activity>
         <activity
+            android:name="com.starexx.minecraft.ControlEditorActivity"
+            android:exported="false"
+            android:screenOrientation="sensorLandscape"
+            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden|keyboard|navigation|uiMode"
+            android:windowSoftInputMode="adjustResize"
+            android:theme="@style/App.ControlEditor" />
+        <activity
             android:name="com.starexx.minecraft.TelemetryActivity"
             android:exported="true"
             android:process=":telemetry"

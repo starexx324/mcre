@@ -204,15 +204,7 @@ fn run(resources: &Path, started: Instant) -> Result<(), String> {
         ));
     }
     install::activate(&made, resources)?;
-    // Bedrock's touch buttons, from Mojang too, so the first game already has them.
-    crate::bedrock_touch::fetch_logged(resources);
-    // Preparation replaces the resource directory. Fetch the original control
-    // overlay afterwards so the first game, not just a restart, receives it.
-    crate::android_control_assets::fetch(resources, |done, total| {
-        set_progress(0.90 + 0.10 * (done as f32 / total.max(1) as f32));
-        *shared() = Stage::Preparing(format!("Control textures: {done}/{total}"));
-    })
-    .map_err(|e| format!("Control textures: {e}"))?;
+    // Controls use the native ControlEditorActivity (Noto Sans, no Bedrock images).
     set_progress(1.0);
     // Everything the game reads is in the resources now: the runtime and the work files go.
     for done in [&jre, &kit.join(".local"), &temp] {

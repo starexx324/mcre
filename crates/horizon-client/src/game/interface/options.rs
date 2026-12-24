@@ -599,9 +599,16 @@ impl Game<'_> {
                 // close for it.
                 Event::TouchLayout => {
                     self.settings.save(&Self::options_path());
-                    self.screen = Screen::Playing;
-                    self.dragging = false;
-                    self.open_touch_editor();
+                    #[cfg(target_os = "android")]
+                    {
+                        crate::android::open_control_editor();
+                    }
+                    #[cfg(not(target_os = "android"))]
+                    {
+                        self.screen = Screen::Playing;
+                        self.dragging = false;
+                        self.open_touch_editor();
+                    }
                 }
                 Event::TouchResetVisibility => {
                     #[cfg(target_os = "android")]

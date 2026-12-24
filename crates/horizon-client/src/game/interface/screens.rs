@@ -122,7 +122,7 @@ impl Screen {
 /// aligned at (0.5, 0.25). Extra rows hold a server dialog or links
 /// (`PauseScreen.getCustomAdditions`), followed by the guest profile settings.
 fn pause_grid(w: f32, h: f32, extra_rows: u8) -> (f32, f32) {
-    let (grid_w, grid_h) = (212.0, 166.0 + 24.0 * f32::from(extra_rows));
+    let (grid_w, grid_h) = (212.0, 206.0 + 24.0 * f32::from(extra_rows));
     (((w - grid_w) * 0.5).floor(), ((h - grid_h) * 0.25).floor())
 }
 
@@ -152,12 +152,12 @@ fn pause_buttons(
         (x0 + 110.0, y0 + 50.0, 98.0, "gui.stats", 3, true),
     ];
     if additions {
-        v.push((x0 + 4.0, y0 + 74.0, 204.0, "", 14, true));
+        v.push((x0 + 4.0, y0 + 98.0, 204.0, "", 14, true));
     } else if links {
-        v.push((x0 + 4.0, y0 + 74.0, 204.0, "menu.server_links", 11, true));
+        v.push((x0 + 4.0, y0 + 98.0, 204.0, "menu.server_links", 11, true));
     }
     for (k, &(key, id)) in rows.iter().enumerate() {
-        let y = y0 + 74.0 + 24.0 * (f32::from(u8::from(row3)) + k as f32);
+        let y = y0 + 98.0 + 24.0 * (f32::from(u8::from(row3)) + k as f32);
         v.push((x0 + 4.0, y, 204.0, key, id, true));
     }
     v.extend([
@@ -238,7 +238,7 @@ fn pause_icons(
     rows: &[(&'static str, u8)],
 ) -> [(f32, f32, &'static str); 4] {
     let (x0, y0) = pause_grid(w, h, u8::from(links || additions) + rows.len() as u8);
-    let (x0, y) = (x0 + 60.0, y0 + 98.0);
+    let (x0, y) = (x0 + 60.0, y0 + 74.0);
     [
         (x0, y, "gui/sprites/pause_menu/bug"),
         (x0 + 24.0, y, "gui/sprites/pause_menu/social_interactions"),
@@ -413,7 +413,7 @@ impl Game<'_> {
             atlas,
             &playing_line,
             ((w - pw) / 2.0).floor(),
-            py0 + 194.0 + pdown,
+            py0 + 196.0 + pdown,
             rgba(200, 200, 200, 255),
             true,
         );

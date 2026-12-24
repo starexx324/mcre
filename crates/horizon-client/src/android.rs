@@ -1864,3 +1864,14 @@ pub fn set_monochrome_logo(on: bool) {
     #[cfg(not(target_os = "android"))]
     let _ = on;
 }
+
+/// Open the native Android Controls Editor (`ControlEditorActivity`).
+pub fn open_control_editor() {
+    #[cfg(target_os = "android")]
+    {
+        let _ = with_activity(|env, activity| {
+            env.call_method(activity, "openControlEditor", "()V", &[])?;
+            Ok(())
+        });
+    }
+}
