@@ -122,7 +122,7 @@ impl Screen {
 /// aligned at (0.5, 0.25). Extra rows hold a server dialog or links
 /// (`PauseScreen.getCustomAdditions`), followed by the guest profile settings.
 fn pause_grid(w: f32, h: f32, extra_rows: u8) -> (f32, f32) {
-    let (grid_w, grid_h) = (212.0, 206.0 + 24.0 * f32::from(extra_rows));
+    let (grid_w, grid_h) = (212.0, 190.0 + 24.0 * f32::from(extra_rows));
     (((w - grid_w) * 0.5).floor(), ((h - grid_h) * 0.25).floor())
 }
 
@@ -148,24 +148,25 @@ fn pause_buttons(
     let (x0, y0) = pause_grid(w, h, extra);
     let down = 24.0 * f32::from(extra);
     let mut v = vec![
-        (x0 + 4.0, y0 + 50.0, 98.0, "gui.advancements", 4, true),
-        (x0 + 110.0, y0 + 50.0, 98.0, "gui.stats", 3, true),
+        (x0 + 4.0, y0 + 50.0, 204.0, "Continue", 0, true),
+        (x0 + 4.0, y0 + 74.0, 98.0, "gui.advancements", 4, true),
+        (x0 + 110.0, y0 + 74.0, 98.0, "gui.stats", 3, true),
     ];
     if additions {
-        v.push((x0 + 4.0, y0 + 98.0, 204.0, "", 14, true));
+        v.push((x0 + 4.0, y0 + 122.0, 204.0, "", 14, true));
     } else if links {
-        v.push((x0 + 4.0, y0 + 98.0, 204.0, "menu.server_links", 11, true));
+        v.push((x0 + 4.0, y0 + 122.0, 204.0, "menu.server_links", 11, true));
     }
     for (k, &(key, id)) in rows.iter().enumerate() {
-        let y = y0 + 98.0 + 24.0 * (f32::from(u8::from(row3)) + k as f32);
+        let y = y0 + 122.0 + 24.0 * (f32::from(u8::from(row3)) + k as f32);
         v.push((x0 + 4.0, y, 204.0, key, id, true));
     }
     v.extend([
-        (x0 + 4.0, y0 + 98.0 + down, 204.0, "horizon.pages.mods", 16, true),
-        (x0 + 4.0, y0 + 122.0 + down, 98.0, "menu.options", 1, true),
+        (x0 + 4.0, y0 + 122.0 + down, 204.0, "horizon.pages.mods", 16, true),
+        (x0 + 4.0, y0 + 146.0 + down, 98.0, "menu.options", 1, true),
         (
             x0 + 110.0,
-            y0 + 122.0 + down,
+            y0 + 146.0 + down,
             98.0,
             "options.worldOptions.button",
             9,
@@ -173,7 +174,7 @@ fn pause_buttons(
         ),
         (
             x0 + 4.0,
-            y0 + 146.0 + down,
+            y0 + 170.0 + down,
             204.0,
             if remote {
                 "menu.disconnect"
@@ -183,7 +184,6 @@ fn pause_buttons(
             2,
             true,
         ),
-        (x0 + 4.0, y0 + 170.0 + down, 204.0, "Continue", 0, true),
     ]);
     v
 }
@@ -238,7 +238,7 @@ fn pause_icons(
     rows: &[(&'static str, u8)],
 ) -> [(f32, f32, &'static str); 4] {
     let (x0, y0) = pause_grid(w, h, u8::from(links || additions) + rows.len() as u8);
-    let (x0, y) = (x0 + 60.0, y0 + 74.0);
+    let (x0, y) = (x0 + 60.0, y0 + 98.0);
     [
         (x0, y, "gui/sprites/pause_menu/bug"),
         (x0 + 24.0, y, "gui/sprites/pause_menu/social_interactions"),
@@ -401,22 +401,6 @@ impl Game<'_> {
                 &fallback
             }
         };
-        let playing_name = horizon_client::accounts::profiles()
-            .player()
-            .map(|p| p.name().to_owned())
-            .unwrap_or_else(|| self.options.player_name());
-        let playing_line = format!("Playing as {playing_name}");
-        let pw = atlas.font.width(&playing_line);
-        let (_, py0) = pause_grid(w, h, u8::from(layout.inputs.links || layout.inputs.additions) + layout.inputs.rows.len() as u8);
-        let pdown = 24.0 * f32::from(u8::from(layout.inputs.links || layout.inputs.additions) + layout.inputs.rows.len() as u8);
-        batch.text(
-            atlas,
-            &playing_line,
-            ((w - pw) / 2.0).floor(),
-            py0 + 196.0 + pdown,
-            rgba(200, 200, 200, 255),
-            true,
-        );
         let mut tooltip = None;
         for &(x, y, bw, key, id, active) in &layout.buttons {
             let is_focused = self.pause_focus == Some(id);

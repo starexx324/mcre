@@ -289,7 +289,7 @@ impl Screen {
                 let mut out = vec![
                     b(
                         if self.page == Page::Ely { 0.0 } else { 50.0 },
-                        h - 52.0,
+                        if self.first_launch && self.page == Page::Offline { h - 28.0 } else { h - 52.0 },
                         if self.page == Page::Ely { 148.0 } else { 200.0 },
                         tr(if self.page == Page::Ely {
                             "log_in"
@@ -299,8 +299,10 @@ impl Screen {
                         valid,
                         71,
                     ),
-                    b(50.0, h - 28.0, 200.0, tr("back"), true, 70),
                 ];
+                if !self.first_launch {
+                    out.push(b(50.0, h - 28.0, 200.0, tr("back"), true, 70));
+                }
                 if self.page == Page::Ely {
                     out.push(b(
                         50.0,

@@ -184,8 +184,7 @@ public final class ControlEditorActivity extends Activity {
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
-        getWindow().setBackgroundDrawable(new ColorDrawable(BG_BACKDROP));
-        hideBars();
+        getWindow().setBackgroundDrawable(new ColorDrawable(0xFF1A1A1A));
         noto = Typeface.create("sans-serif", Typeface.NORMAL);
 
         SharedPreferences prefs = getSharedPreferences(PREFS_NAME, MODE_PRIVATE);
@@ -237,12 +236,13 @@ public final class ControlEditorActivity extends Activity {
                 dp(276), ViewGroup.LayoutParams.MATCH_PARENT, Gravity.END));
 
         setContentView(root);
+        try { hideBars(); } catch (Throwable ignored) {}
     }
 
     @Override
     protected void onResume() {
         super.onResume();
-        hideBars();
+        try { hideBars(); } catch (Throwable ignored) {}
     }
 
     @SuppressWarnings("deprecation")
@@ -282,7 +282,8 @@ public final class ControlEditorActivity extends Activity {
     }
 
     private File controlsDir() {
-        String shared = MainActivity.sharedFolder(this);
+        String shared = null;
+        try { shared = MainActivity.sharedFolder(this); } catch (Throwable ignored) {}
         File base = shared != null ? new File(shared) : getFilesDir();
         File dir = new File(base, "config/controls");
         if (!dir.exists()) {
