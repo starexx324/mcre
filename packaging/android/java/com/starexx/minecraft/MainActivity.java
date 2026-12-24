@@ -233,7 +233,26 @@ public class MainActivity extends NativeActivity {
         lastScreenshotMs = now;
         try {
             onScreenshotTaken();
-        } catch (UnsatisfiedLinkError ignored) {
+        } catch (Throwable ignored) {
+        }
+    }
+
+    private static final class Api34Screenshot {
+        static Object register(final MainActivity activity) {
+            android.app.Activity.ScreenCaptureCallback cb =
+                    new android.app.Activity.ScreenCaptureCallback() {
+                        @Override
+                        public void onScreenCaptured() {
+                            activity.notifyScreenshotDebounced();
+                        }
+                    };
+            activity.registerScreenCaptureCallback(activity.getMainExecutor(), cb);
+            return cb;
+        }
+
+        static void unregister(MainActivity activity, Object cb) {
+            activity.unregisterScreenCaptureCallback(
+                    (android.app.Activity.ScreenCaptureCallback) cb);
         }
     }
 
@@ -241,17 +260,10 @@ public class MainActivity extends NativeActivity {
         if (Build.VERSION.SDK_INT >= 34) {
             try {
                 if (screenCaptureCallback == null) {
-                    ScreenCaptureCallback cb = new ScreenCaptureCallback() {
-                        @Override
-                        public void onScreenCaptured() {
-                            notifyScreenshotDebounced();
-                        }
-                    };
-                    screenCaptureCallback = cb;
-                    registerScreenCaptureCallback(getMainExecutor(), cb);
+                    screenCaptureCallback = Api34Screenshot.register(this);
                 }
                 return;
-            } catch (RuntimeException ignored) {
+            } catch (Throwable ignored) {
             }
         }
         if (screenshotObserver == null) {
@@ -269,7 +281,7 @@ public class MainActivity extends NativeActivity {
                         MediaStore.Images.Media.EXTERNAL_CONTENT_URI,
                         true,
                         screenshotObserver);
-            } catch (RuntimeException ignored) {
+            } catch (Throwable ignored) {
             }
         }
     }
@@ -277,15 +289,15 @@ public class MainActivity extends NativeActivity {
     private void unregisterScreenshotListener() {
         if (Build.VERSION.SDK_INT >= 34 && screenCaptureCallback != null) {
             try {
-                unregisterScreenCaptureCallback((ScreenCaptureCallback) screenCaptureCallback);
-            } catch (RuntimeException ignored) {
+                Api34Screenshot.unregister(this, screenCaptureCallback);
+            } catch (Throwable ignored) {
             }
             screenCaptureCallback = null;
         }
         if (screenshotObserver != null) {
             try {
                 getContentResolver().unregisterContentObserver(screenshotObserver);
-            } catch (RuntimeException ignored) {
+            } catch (Throwable ignored) {
             }
             screenshotObserver = null;
         }
@@ -334,9 +346,12 @@ public class MainActivity extends NativeActivity {
         StartupRecovery.begin(this);
         loadGame();
         // Before super.onCreate starts the game's thread, which reads it first thing.
-        setRequestedOrientation(android.content.pm.ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE);
-        boolean monoLogo = getSharedPreferences(PREFS_NAME, MODE_PRIVATE).getBoolean(PREF_MONO_LOGO, false);
-        getWindow().setBackgroundDrawable(new ColorDrawable(monoLogo ? Color.BLACK : Color.parseColor("#F0323E")));
+        try {
+            setRequestedOrientation(android.content.pm.ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE);
+            boolean monoLogo = getSharedPreferences(PREFS_NAME, MODE_PRIVATE).getBoolean(PREF_MONO_LOGO, false);
+            getWindow().setBackgroundDrawable(new ColorDrawable(monoLogo ? Color.BLACK : Color.parseColor("#F0323E")));
+        } catch (Throwable ignored) {
+        }
         onStorage(sharedFolder(this));
         super.onCreate(savedInstanceState);
         displayPreferences = new DisplayPreferences(this);
