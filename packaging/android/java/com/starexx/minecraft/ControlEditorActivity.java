@@ -394,25 +394,27 @@ public final class ControlEditorActivity extends Activity {
     private void seedDefaults() {
         buttons.clear();
         sticks.clear();
-        addPresetBtn("DEBUG", 0.055f, 0.06f, 68f, 32f, "KEY_F3", true);
-        addPresetBtn("CHAT", 0.145f, 0.06f, 62f, 32f, "KEY_T", false);
-        addPresetBtn("KEYBOARD", 0.24f, 0.06f, 76f, 32f, "SPECIAL_KEYBOARD", true);
-        addPresetBtn("TAB", 0.34f, 0.06f, 54f, 32f, "KEY_TAB", false);
-        addPresetBtn("3RD", 0.055f, 0.145f, 68f, 32f, "KEY_F5", false);
-        addPresetBtn("MOUSE", 0.945f, 0.06f, 68f, 32f, "SPECIAL_MOUSE", true);
-        addPresetBtn("PRI", 0.055f, 0.65f, 52f, 52f, "MOUSE_LEFT", false);
-        addPresetBtn("▲", 0.125f, 0.65f, 52f, 52f, "KEY_W", false);
-        addPresetBtn("SEC", 0.195f, 0.65f, 52f, 52f, "MOUSE_RIGHT", false);
-        addPresetBtn("◄", 0.055f, 0.77f, 52f, 52f, "KEY_A", false);
-        addPresetBtn("◇", 0.125f, 0.77f, 52f, 52f, "KEY_LEFT_SHIFT", true);
-        addPresetBtn("►", 0.195f, 0.77f, 52f, 52f, "KEY_D", false);
-        addPresetBtn("GUI", 0.055f, 0.89f, 52f, 52f, "SPECIAL_GUI", true);
-        addPresetBtn("▼", 0.125f, 0.89f, 52f, 52f, "KEY_S", false);
-        addPresetBtn("INV", 0.195f, 0.89f, 52f, 52f, "KEY_E", true);
-        addPresetBtn("JUMP", 0.90f, 0.80f, 60f, 60f, "KEY_SPACE", false);
+        addPresetBtn("DEBUG", 0.067f, 0.037f, 90f, 32f, "KEY_F3", true, false, false);
+        addPresetBtn("CHAT", 0.162f, 0.037f, 90f, 32f, "KEY_T", true, false, false);
+        addPresetBtn("ESCAPE", 0.258f, 0.037f, 90f, 32f, "KEY_ESCAPE", true, false, false);
+        addPresetBtn("TAB", 0.354f, 0.037f, 90f, 32f, "KEY_TAB", true, false, false);
+        addPresetBtn("3RD", 0.067f, 0.112f, 90f, 32f, "KEY_F5", true, false, false);
+        addPresetBtn("MOUSE", 0.95f, 0.037f, 90f, 32f, "SPECIAL_MOUSE", false, true, false);
+        addPresetBtn("PRI", 0.055f, 0.651f, 50f, 50f, "MOUSE_LEFT", true, false, false);
+        addPresetBtn("▲", 0.108f, 0.651f, 50f, 50f, "KEY_W", true, false, false);
+        addPresetBtn("SEC", 0.161f, 0.651f, 50f, 50f, "MOUSE_RIGHT", true, false, false);
+        addPresetBtn("◄", 0.055f, 0.769f, 50f, 50f, "KEY_A", true, false, false);
+        addPresetBtn("◇", 0.108f, 0.769f, 50f, 50f, "KEY_LEFT_SHIFT", true, false, true);
+        addPresetBtn("►", 0.161f, 0.769f, 50f, 50f, "KEY_D", true, false, false);
+        addPresetBtn("GUI", 0.055f, 0.887f, 50f, 50f, "SPECIAL_GUI", true, false, false);
+        addPresetBtn("▼", 0.108f, 0.887f, 50f, 50f, "KEY_S", true, false, false);
+        addPresetBtn("INV", 0.161f, 0.887f, 50f, 50f, "KEY_E", true, false, false);
+        addPresetBtn("⬛", 0.881f, 0.74f, 50f, 50f, "KEY_SPACE", true, false, false);
+        addPresetBtn("BACK", 0.95f, 0.112f, 90f, 32f, "KEY_ESCAPE", false, true, false);
     }
 
-    private void addPresetBtn(String name, float cx, float cy, float w, float h, String key, boolean inMenus) {
+    private void addPresetBtn(String name, float cx, float cy, float w, float h, String key,
+                              boolean inGame, boolean inMenus, boolean toggleable) {
         ControlBtn b = new ControlBtn();
         b.name = name;
         b.cx = cx;
@@ -420,7 +422,9 @@ public final class ControlEditorActivity extends Activity {
         b.w = w;
         b.h = h;
         b.map[0] = key;
+        b.inGame = inGame;
         b.inMenus = inMenus;
+        b.toggleable = toggleable;
         buttons.add(b);
     }
 

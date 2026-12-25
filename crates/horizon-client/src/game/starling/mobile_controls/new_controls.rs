@@ -1049,7 +1049,18 @@ fn encode_compact_json(buttons: &[NewBtn], sticks: &[NewStick]) -> String {
     Value::Object(root).to_string()
 }
 
-fn preset_btn(name: &str, cx: f32, cy: f32, w: f32, h: f32, key: &str, in_menus: bool) -> NewBtn {
+#[allow(clippy::too_many_arguments)]
+fn preset_btn(
+    name: &str,
+    cx: f32,
+    cy: f32,
+    w: f32,
+    h: f32,
+    key: &str,
+    in_game: bool,
+    in_menus: bool,
+    toggleable: bool,
+) -> NewBtn {
     NewBtn {
         name: name.to_owned(),
         cx,
@@ -1067,9 +1078,9 @@ fn preset_btn(name: &str, cx: f32, cy: f32, w: f32, h: f32, key: &str, in_menus:
         stroke_width: 0,
         corner_radius: 0,
         opacity: 100,
-        in_game: true,
+        in_game,
         in_menus,
-        toggleable: false,
+        toggleable,
         mouse_pass_thru: false,
         swipeable: false,
         image: String::new(),
@@ -1078,22 +1089,23 @@ fn preset_btn(name: &str, cx: f32, cy: f32, w: f32, h: f32, key: &str, in_menus:
 
 fn seed_defaults() -> (Vec<NewBtn>, Vec<NewStick>) {
     let buttons = vec![
-        preset_btn("DEBUG", 0.055, 0.06, 68.0, 32.0, "KEY_F3", true),
-        preset_btn("CHAT", 0.145, 0.06, 62.0, 32.0, "KEY_T", false),
-        preset_btn("KEYBOARD", 0.24, 0.06, 76.0, 32.0, "SPECIAL_KEYBOARD", true),
-        preset_btn("TAB", 0.34, 0.06, 54.0, 32.0, "KEY_TAB", false),
-        preset_btn("3RD", 0.055, 0.145, 68.0, 32.0, "KEY_F5", false),
-        preset_btn("MOUSE", 0.945, 0.06, 68.0, 32.0, "SPECIAL_MOUSE", true),
-        preset_btn("PRI", 0.055, 0.65, 52.0, 52.0, "MOUSE_LEFT", false),
-        preset_btn("▲", 0.125, 0.65, 52.0, 52.0, "KEY_W", false),
-        preset_btn("SEC", 0.195, 0.65, 52.0, 52.0, "MOUSE_RIGHT", false),
-        preset_btn("◄", 0.055, 0.77, 52.0, 52.0, "KEY_A", false),
-        preset_btn("◇", 0.125, 0.77, 52.0, 52.0, "KEY_LEFT_SHIFT", true),
-        preset_btn("►", 0.195, 0.77, 52.0, 52.0, "KEY_D", false),
-        preset_btn("GUI", 0.055, 0.89, 52.0, 52.0, "SPECIAL_GUI", true),
-        preset_btn("▼", 0.125, 0.89, 52.0, 52.0, "KEY_S", false),
-        preset_btn("INV", 0.195, 0.89, 52.0, 52.0, "KEY_E", true),
-        preset_btn("JUMP", 0.90, 0.80, 60.0, 60.0, "KEY_SPACE", false),
+        preset_btn("DEBUG", 0.067, 0.037, 90.0, 32.0, "KEY_F3", true, false, false),
+        preset_btn("CHAT", 0.162, 0.037, 90.0, 32.0, "KEY_T", true, false, false),
+        preset_btn("ESCAPE", 0.258, 0.037, 90.0, 32.0, "KEY_ESCAPE", true, false, false),
+        preset_btn("TAB", 0.354, 0.037, 90.0, 32.0, "KEY_TAB", true, false, false),
+        preset_btn("3RD", 0.067, 0.112, 90.0, 32.0, "KEY_F5", true, false, false),
+        preset_btn("MOUSE", 0.95, 0.037, 90.0, 32.0, "SPECIAL_MOUSE", false, true, false),
+        preset_btn("PRI", 0.055, 0.651, 50.0, 50.0, "MOUSE_LEFT", true, false, false),
+        preset_btn("▲", 0.108, 0.651, 50.0, 50.0, "KEY_W", true, false, false),
+        preset_btn("SEC", 0.161, 0.651, 50.0, 50.0, "MOUSE_RIGHT", true, false, false),
+        preset_btn("◄", 0.055, 0.769, 50.0, 50.0, "KEY_A", true, false, false),
+        preset_btn("◇", 0.108, 0.769, 50.0, 50.0, "KEY_LEFT_SHIFT", true, false, true),
+        preset_btn("►", 0.161, 0.769, 50.0, 50.0, "KEY_D", true, false, false),
+        preset_btn("GUI", 0.055, 0.887, 50.0, 50.0, "SPECIAL_GUI", true, false, false),
+        preset_btn("▼", 0.108, 0.887, 50.0, 50.0, "KEY_S", true, false, false),
+        preset_btn("INV", 0.161, 0.887, 50.0, 50.0, "KEY_E", true, false, false),
+        preset_btn("⬛", 0.881, 0.74, 50.0, 50.0, "KEY_SPACE", true, false, false),
+        preset_btn("BACK", 0.95, 0.112, 90.0, 32.0, "KEY_ESCAPE", false, true, false),
     ];
     (buttons, Vec::new())
 }
