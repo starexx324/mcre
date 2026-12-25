@@ -26,7 +26,7 @@ This is an unofficial, free, open-source project built on [Starling](https://git
 
 ## Installing
 
-1. Download the `rtlauncher-v<version>_<abi>.apk` for your phone (usually `arm64-v8a`) from the [Releases](https://github.com/starexx324/mcre/releases) page.
+1. Download the `rtlauncher-v<version>_<abi>.apk` for your phone (usually `arm64-v8a`) from the [Releases](https://github.com/RTLauncher/android/releases) page.
 2. Open the APK and allow installation from your browser or file manager.
 3. Grant storage access and sign in with Microsoft, Ely.by, or an offline profile.
 4. Wait once while game files are downloaded and prepared on your device.
@@ -48,8 +48,8 @@ When storage permission is granted, files are stored in:
 You need Rust (pinned via `tools/ci/rustup_install.sh`), `cargo-ndk` (`3.5.4` in CI), Android SDK (`build-tools;35.0.0`, `platforms;android-36`), NDK `28.2.13676358`, JDK 25, and Python 3.10 or newer.
 
 ```sh
-git clone https://github.com/starexx324/mcre.git
-cd mcre
+git clone https://github.com/RTLauncher/android.git
+cd android
 python3 packaging/android/build_apk.py
 ```
 

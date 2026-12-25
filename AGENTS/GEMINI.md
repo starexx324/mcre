@@ -6,7 +6,7 @@ Read [`index.md`](index.md) and [`tree.md`](tree.md) first.
 - On storage-constrained devices (e.g. Termux), use shallow blobless sparse checkouts (`git clone --depth 1 --filter=blob:none --sparse`) and delete temporary checkouts only **after** `git push` exits 0.
 - Never run `git grep ... HEAD` on a blobless clone (it triggers full object downloads). Use local `grep` on checked-out files or single-file `gh api` calls.
 - Never commit keystores, passwords, or Mojang game files (`.local/`).
-- Push only to `starexx324/mcre` (`main` and `v*` tags) unless the user transfers the repo and provides the new `<org>/<repo>`.
+- Push only to `RTLauncher/android` (`main` and `v*` tags) once the new repository is created and confirmed.
 
 ## Architecture Guardrails
 - `crates/android/` holds the main client crate (`package.name = "horizon-client"` intentionally kept).

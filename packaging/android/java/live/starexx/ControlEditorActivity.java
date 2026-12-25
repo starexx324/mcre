@@ -73,7 +73,7 @@ public final class ControlEditorActivity extends Activity {
     private static final String PREFS_NAME = "app_prefs";
     private static final String PREF_ACTIVE_MAP = "active_controlmap";
     private static final int BG_BACKDROP = 0x99333333; // #333 at 60% opacity over Game screen
-    private static final String DEFAULT_JSON_URL = "https://raw.githubusercontent.com/starexx324/mcre/main/controls/default.json";
+    private static final String DEFAULT_JSON_URL = "https://raw.githubusercontent.com/RTLauncher/android/main/controls/default.json";
     private static final int PANEL_BG = 0xFF333333;    // solid #333, no transparency
     private static final int PANEL_BORDER = 0xFF3A3A3A;
     private static final int ACCENT = 0xFF64B5F6;

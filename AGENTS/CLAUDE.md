@@ -9,5 +9,5 @@ Read [`index.md`](index.md) and [`tree.md`](tree.md) first.
 - **Touch controls:** `ControlsOverlayView.java` renders natively above Vulkan; `ControlEditorActivity.java` stays silent (`setSoundEffectsEnabled(false)`), `#99333333` backdrop with 5px blur on API 31+, solid `#333333` sidebar.
 - **JNI sync:** any `native` method change in `packaging/android/java/live/starexx/*.java` must match `Java_live_starexx_*` in `crates/android/src/android_lib.rs`.
 - **Assets & builds:** `crates/horizon-client-core/src/lang.rs` and `crates/horizon-client-render/src/hud.rs` include files from `../../android/assets/...`. Update relative paths whenever moving files.
-- **Release & signing:** push tags `v0.1xxx` only to `starexx324/mcre` (or its future org repo once updated in `.github/workflows/android.yml`, `starexx_releases.rs`, and `ControlEditorActivity.java`). Never commit keystores or print passwords.
+- **Release & signing:** push tags `v0.1xxx` only to `RTLauncher/android`. Never commit keystores or print passwords.
 - **Never commit** Mojang files (`.local/`). Respect `LICENSE` (PolyForm Shield + Starling Additional Terms 1.0) and Horizon's MIT notice.

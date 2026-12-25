@@ -9,7 +9,7 @@
 //! (`starexx-preview-...`): only an APK named `starexx-<version>-...` is an update.
 
 /// The repositories, as GitHub's API names them, the organisation's first.
-pub const REPOSITORIES: [&str; 1] = ["starexx324/mcre"];
+pub const REPOSITORIES: [&str; 1] = ["RTLauncher/android"];
 
 /// A repository's latest release, as GitHub's API serves it.
 pub fn latest_url(repository: &str) -> String {

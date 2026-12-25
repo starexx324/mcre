@@ -6,7 +6,7 @@ Start here before editing the repository.
 - **App name:** `RTLauncher` (`LAUNCHER_NAME = "rtlauncher"`)
 - **Android package:** `live.starexx` (`packaging/android/java/live/starexx/`)
 - **Version scheme:** `v0.1{major}{minor}{fix}` (no separator; configured in `packaging/android/build_apk.py`)
-- **Target repo:** `starexx324/mcre` (`main` branch, `v*` release tags)
+- **Target repo:** `RTLauncher/android` (`main` branch, `v*` release tags)
 - **ABIs:** `arm64-v8a` (primary, Vulkan required, native-mod dylibs + `libadrenotools`), `armeabi-v7a`, `x86_64`, `x86`
 
 ## Key Documentation
@@ -26,12 +26,12 @@ Start here before editing the repository.
 | Touch HUD (Rust side) | `crates/android/src/game/starexx/mobile_controls/touch_hud.rs` | Analog joystick (`PadState`), auto-sprint, forward lock, `Aim` toggle, overlay JNI sync. |
 | Accounts & downloads | `crates/starexx-account/` | Microsoft, Ely.by, offline profiles, Mojang file pins, Java 25 setup runtime. |
 | Mod catalog | `crates/starexx-catalog/` | Headless catalog search/install helpers. |
-| Updater & release rules | `crates/android/src/starexx_releases.rs` | Checks `starexx324/mcre`, matches `rtlauncher-v{version}_{abi}.apk`. |
+| Updater & release rules | `crates/android/src/starexx_releases.rs` | Checks `RTLauncher/android`, matches `rtlauncher-v{version}_{abi}.apk`. |
 | Options / Menus UI | `crates/horizon-client-render/src/options_ui.rs` | Vanilla-style Options screens (Radial, PackOptions, Video, Controls). |
 | UI Theme / Fonts | `crates/horizon-theme/` | Uses `Geist` / `Geist Mono` (`Monocraft` removed from app UI). |
 | Android Java UI | `packaging/android/java/live/starexx/` | `MainActivity`, `GameActivity`, `LauncherActivity`, `ControlEditorActivity`, `ControlsOverlayView`, `Md2Dialog`, `TelemetryActivity`, etc. |
 | APK builder | `packaging/android/build_apk.py` | Sets `APPLICATION_ID`, `LAUNCHER_NAME`, `LABEL`, `VERSION_NAME`, `VERSION_CODE`. |
-| CI & Releases | `.github/workflows/android.yml` | Builds all 4 ABIs and publishes releases on `v*` tags using the `release` environment signing secrets. |
+| CI & Releases | `.github/workflows/android.yml` | Builds all 4 ABIs on `v*` tags, pull requests, and manual dispatch (not branch pushes), and publishes releases on `v*` tags using the `release` environment signing secrets. |
 | Default touch layout | `controls/default.json` | Fetched on first launch or via Control Editor "Fetch default". |
 
 ## Hard Rules

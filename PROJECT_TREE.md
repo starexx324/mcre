@@ -1,6 +1,6 @@
-# Project Tree — Minecraft Rust (`starexx324/mcre`)
+# Project Tree — Minecraft Rust (`RTLauncher/android`)
 
-- **GitHub Repository**: `https://github.com/starexx324/mcre` (`main`, Git `sha256` object format)
+- **GitHub Repository**: `https://github.com/RTLauncher/android` (`main`, Git `sha256` object format)
 - **Upstream Base**: `https://github.com/starling-client/starling`
 - **Android App**: `com.minecraft.rust` (`Minecraft Rust`, version `1.26.3-0.0.1`)
 - **Tracked Files**: 11669 files
@@ -9,23 +9,23 @@
 
 ```bash
 # Search code across GitHub without keeping local build caches (target/)
-gh search code --repo starexx324/mcre "draw_mojang_loading"
+gh search code --repo RTLauncher/android "draw_mojang_loading"
 
 # Fetch any file directly from GitHub
-gh api repos/starexx324/mcre/contents/packaging/android/build_apk.py --jq '.content' | base64 -d
+gh api repos/RTLauncher/android/contents/packaging/android/build_apk.py --jq '.content' | base64 -d
 
 # Monitor CI APK builds and download GitHub Releases
-gh run list -R starexx324/mcre --limit 10
-gh release list -R starexx324/mcre
+gh run list -R RTLauncher/android --limit 10
+gh release list -R RTLauncher/android
 
 # Lightweight blobless shallow clone if editing locally
-git clone --filter=blob:none --depth=1 https://github.com/starexx324/mcre.git
+git clone --filter=blob:none --depth=1 https://github.com/RTLauncher/android.git
 ```
 
 ## Top-Level Structure
 
 ```text
-mcre/
+android/
 ├── .cargo/ (1 file)
 ├── .claude/ (1 file)
 ├── .dockerignore
