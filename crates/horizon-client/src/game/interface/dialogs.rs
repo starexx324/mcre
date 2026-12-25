@@ -31,7 +31,7 @@ struct Open {
     focus: Option<usize>,
     scroll: ui::Scroll,
     /// The game's own (`show_local_dialog`): no "sent by the server" warning, and its
-    /// `starling:` actions stay in the game.
+    /// `starexx:` actions stay in the game.
     local: bool,
     /// The number range input whose slider is held.
     dragging: Option<usize>,
@@ -439,8 +439,8 @@ impl Game<'_> {
             }
         }
         match click {
-            Some(Click::Custom { id, payload }) if id.starts_with("starling:") => {
-                self.starling_dialog_click(&id, payload.as_ref());
+            Some(Click::Custom { id, payload }) if id.starts_with("starexx:") => {
+                self.starexx_dialog_click(&id, payload.as_ref());
             }
             Some(Click::Custom { id, payload }) => {
                 if let Some(r) = &self.remote {

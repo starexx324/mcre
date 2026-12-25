@@ -13,7 +13,7 @@ pub use loading::{code_runtime, load_code, main_with};
 pub use horizon_guest_stack::prepare_main as prepare_main_stack;
 
 /// Prepares the main thread's stack before any game startup work. It also ran the WebAssembly
-/// compiler's child process here, before Starling stopped running wasm mods; the name stays for
+/// compiler's child process here, before Starexx stopped running wasm mods; the name stays for
 /// the starts that call it.
 pub fn exit_if_compile_child() {
     horizon_guest_stack::prepare_main();

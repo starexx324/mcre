@@ -145,7 +145,7 @@ fn refuses_broken_indexes() {
     assert!(e.contains("is not"), "{e}");
 }
 
-/// Starling: the registry publishes native mods as `.hnmod` files (0.8.0's extension), which pass
+/// Starexx: the registry publishes native mods as `.hnmod` files (0.8.0's extension), which pass
 /// as Horizon's `.hmod` ones do; another extension still doesn't.
 #[test]
 fn a_native_mod_may_be_an_hnmod() {

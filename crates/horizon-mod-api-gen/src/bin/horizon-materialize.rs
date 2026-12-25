@@ -4,7 +4,7 @@
 //! `#[path] mod` lines (`materialize_game_modules`), and the hook catalog as the
 //! `native-hooks.json` horizon-mixins resolves a mod's named hooks (`hook = "frame"`) through:
 //! Horizon declares it in Rust now (horizon-mod-vocab/src/hooks), and its generator refuses that
-//! file, so a build must leave it out. Starling's native_build.sh runs it. Never on a working tree.
+//! file, so a build must leave it out. Starexx's native_build.sh runs it. Never on a working tree.
 use std::path::Path;
 
 fn main() {

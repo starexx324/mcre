@@ -143,7 +143,7 @@ impl Game<'_> {
                     &mut claimed,
                 );
             }
-            // Starling: the old hook, for the mods made for it (native_compat.rs).
+            // Starexx: the old hook, for the mods made for it (native_compat.rs).
             if !claimed {
                 self.native_interact_entity(id, &kind, stack.as_ref(), &mut claimed);
             }

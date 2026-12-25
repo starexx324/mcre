@@ -111,7 +111,7 @@ pub struct Manifest {
     pub internals: Vec<Internal>,
     #[serde(default, deserialize_with = "inject::rows")]
     pub inject: Vec<inject::Inject>,
-    /// Files the `.hmod` leaves out and the game fetches on the player's device (Starling): a
+    /// Files the `.hmod` leaves out and the game fetches on the player's device (Starexx): a
     /// ported Java mod's assets, which its authors keep (All Rights Reserved), from the very
     /// file on Modrinth the player could download themselves ([`crate::fetch`]).
     #[serde(default)]
@@ -314,7 +314,7 @@ pub struct Module {
 pub use mod_vocab::Side;
 
 /// What a mod may do; the player sees it before turning the mod on. A content mod's is
-/// `registries`; the others are the wasm mods' of the registry's index (Starling 0.8.0 read them,
+/// `registries`; the others are the wasm mods' of the registry's index (Starexx 0.8.0 read them,
 /// and the index still lists such mods), and one this game does not know yet is `Unknown`, so a
 /// newer index still reads.
 #[derive(Clone, Copy, Debug, Deserialize, Serialize, PartialEq, Eq, PartialOrd, Ord)]

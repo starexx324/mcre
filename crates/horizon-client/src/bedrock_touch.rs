@@ -1,10 +1,10 @@
 //! Bedrock's touch buttons, which players know: fetched once on the phone from Mojang's own
 //! samples repository (bedrock-samples, at the revision `assets/bedrock-touch.json` pins, each
 //! file checked by its git blob SHA-1, Mojang's terms kept beside them) and written as the
-//! `starling:touch/<name>` sprites the game draws its controls with (hud.rs: they win over
-//! Starling's own, packaging/touch; a resource pack's win over both). The project carries their
-//! names and hashes only. Bedrock has no icon for some of Starling's buttons (pause, chat...):
-//! those are its plate with the icon taken off and a glyph of Starling's in its place.
+//! `starexx:touch/<name>` sprites the game draws its controls with (hud.rs: they win over
+//! Starexx's own, packaging/touch; a resource pack's win over both). The project carries their
+//! names and hashes only. Bedrock has no icon for some of Starexx's buttons (pause, chat...):
+//! those are its plate with the icon taken off and a glyph of Starexx's in its place.
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
@@ -13,7 +13,7 @@ const MANIFEST: &str = include_str!("../assets/bedrock-touch.json");
 /// The sprites' folder in the resources: their own namespace, which a pack's sprites still win
 /// over.
 fn folder(resources: &Path) -> PathBuf {
-    resources.join("assets/starling/textures/gui/sprites/touch")
+    resources.join("assets/starexx/textures/gui/sprites/touch")
 }
 
 /// Written last, with the revision: the buttons are all there.
@@ -26,7 +26,7 @@ const FACE: [u8; 4] = [128, 128, 128, 255];
 /// Its icon's colour, up (black) and pressed (light grey), as Bedrock draws them.
 const INK: [[u8; 4]; 2] = [[0, 0, 0, 255], [230, 230, 230, 255]];
 
-/// Starling's glyphs for the buttons Bedrock has none for, drawn as Bedrock's own: black on the
+/// Starexx's glyphs for the buttons Bedrock has none for, drawn as Bedrock's own: black on the
 /// plate, light grey pressed.
 const GLYPHS: &[(&str, &str)] = &[
     (
@@ -287,14 +287,14 @@ pub fn fetch(resources: &Path) -> Result<usize, String> {
     let license = &manifest["license"];
     if license.is_object() {
         let text = get(license)?;
-        let path = resources.join("assets/starling/bedrock-touch-LICENSE.md");
+        let path = resources.join("assets/starexx/bedrock-touch-LICENSE.md");
         std::fs::write(&path, text).map_err(|e| format!("{}: {e}", path.display()))?;
     }
     std::fs::write(marker(resources), stamp_key(revision)).map_err(|e| e.to_string())?;
     Ok(written)
 }
 
-/// [`fetch`], its outcome in the log (no network: Starling's own buttons, and again next start).
+/// [`fetch`], its outcome in the log (no network: Starexx's own buttons, and again next start).
 pub fn fetch_logged(resources: &Path) {
     match fetch(resources) {
         Ok(0) => {}
@@ -317,7 +317,7 @@ mod tests {
     }
 
     #[test]
-    fn the_manifest_names_every_sprite_starling_draws() {
+    fn the_manifest_names_every_sprite_starexx_draws() {
         let manifest: serde_json::Value = serde_json::from_str(MANIFEST).unwrap();
         let mut names: Vec<String> = manifest["files"]
             .as_array()

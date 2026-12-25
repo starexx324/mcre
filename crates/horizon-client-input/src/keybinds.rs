@@ -385,7 +385,7 @@ pub fn raw_key_code(physical: winit::keyboard::PhysicalKey) -> u32 {
             use winit::platform::scancode::PhysicalKeyExtScancode;
             physical.to_scancode().unwrap_or(0)
         }
-        // Starling: Android's winit has no scan codes for the keys it names.
+        // Starexx: Android's winit has no scan codes for the keys it names.
         #[cfg(target_os = "android")]
         PhysicalKey::Code(_) => 0,
     }

@@ -17,7 +17,7 @@ pub(super) struct Chooser {
     help: &'static str,
     device: Option<String>,
     choices: Vec<(String, String, Action, bool)>,
-    /// Starling: a Delete at the right of a choice (a profile's), by its index.
+    /// Starexx: a Delete at the right of a choice (a profile's), by its index.
     deletes: Vec<Option<Action>>,
     pub scroll: f32,
 }
@@ -194,7 +194,7 @@ impl Chooser {
             scroll: 0.0,
         }
     }
-    /// Starling: deleting profile `id` (its folder: worlds, mods, packs, settings) asks first;
+    /// Starexx: deleting profile `id` (its folder: worlds, mods, packs, settings) asks first;
     /// Cancel goes back to the profiles.
     pub(super) fn confirm_delete_profile(id: u32) -> Self {
         Self {

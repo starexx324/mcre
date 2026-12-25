@@ -8,7 +8,7 @@ use horizon_client::{
     camera::{CameraEntity, LivingCamera},
     collisions::SceneCollisions,
 };
-// Starling: open to the crate, as native mods made for Horizon import it from here
+// Starexx: open to the crate, as native mods made for Horizon import it from here
 // (`use super::perspective::CameraType`).
 pub(crate) use horizon_client::camera::CameraType;
 use horizon_client::{

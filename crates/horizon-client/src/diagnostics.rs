@@ -418,7 +418,7 @@ pub(crate) fn export_from(home: &Path, player: &Path) -> Result<PathBuf, String>
         .map(|e| e.path())
         .filter(|p| {
             p.file_name()
-                .is_some_and(|n| n.to_string_lossy().starts_with("starling-diagnostics-"))
+                .is_some_and(|n| n.to_string_lossy().starts_with("starexx-diagnostics-"))
                 && p.extension().is_some_and(|s| s == "zip")
         })
         .collect();
@@ -435,7 +435,7 @@ mod tests {
     use super::*;
     fn home() -> PathBuf {
         let path = std::env::temp_dir().join(format!(
-            "starling-diagnostics-unit-{}-{}",
+            "starexx-diagnostics-unit-{}-{}",
             std::process::id(),
             SystemTime::now()
                 .duration_since(UNIX_EPOCH)

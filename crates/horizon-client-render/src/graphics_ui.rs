@@ -136,7 +136,7 @@ pub enum H {
     /// Ray Tracing (experimental, #470): a ray-query device for `[ray_tracing]` shader packs.
     RayTracing,
     HdrSmoothGradients,
-    /// Opens Starling's performance calibration (`options_ui::Page::PerfCalibration`): the
+    /// Opens Starexx's performance calibration (`options_ui::Page::PerfCalibration`): the
     /// fastest way of drawing the same picture on this phone. Android only.
     PerfCalibrate,
     /// What Calibrate... does, a line to read above it.
@@ -697,7 +697,7 @@ pub fn rows() -> Vec<(Page, Vec<(&'static str, Vec<Setting>)>)> {
             rows.retain(|r| !matches!(r.item, Item::Horizon(H::ParallelTick)));
         }
     }
-    // Starling finds the fastest way of drawing on the phone it runs on (game/starling/perf_lab.rs).
+    // Starexx finds the fastest way of drawing on the phone it runs on (game/starexx/perf_lab.rs).
     if cfg!(target_os = "android")
         && let Some((_, groups)) = pages.iter_mut().find(|(p, _)| *p == Page::Performance)
     {

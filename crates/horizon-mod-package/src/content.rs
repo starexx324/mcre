@@ -125,7 +125,7 @@ pub struct BlockProperties {
     /// `false`: the block occludes nothing, so its neighbours' faces are drawn and light passes
     /// it (`BlockBehaviour.Properties.noOcclusion`); unset or `true`: as its template.
     pub occludes: Option<bool>,
-    /// Starling: the block's own shape, for a block shaped unlike its template: boxes
+    /// Starexx: the block's own shape, for a block shaped unlike its template: boxes
     /// `[x1, y1, z1, x2, y2, z2]` in sixteenths (as model elements, -16 to 32: a block out at
     /// most), made for a state facing up (or along y) and turned to each state's `facing` (else
     /// `axis`), as Create's shapers are made. Its outline, collision and support are these
@@ -345,7 +345,7 @@ pub enum KineticPart {
     Arm,
 }
 
-/// What a block with work of its own keeps and does (Starling: Create's machines,
+/// What a block with work of its own keeps and does (Starexx: Create's machines,
 /// `game/kinetic_machines.rs`), besides any kinetic part: its items live in a block entity the
 /// world saves (its id the block's), and nearby players see them.
 #[derive(Clone, Copy, Debug, Deserialize, serde::Serialize, PartialEq, Eq)]
@@ -420,7 +420,7 @@ impl<'de> Deserialize<'de> for BlockShapes {
         #[derive(Deserialize)]
         #[serde(deny_unknown_fields)]
         struct Shapes {
-            // Starling: one property by name, as light and the other state values take it.
+            // Starexx: one property by name, as light and the other state values take it.
             // Horizon's catalog mods (voltz, factory_blocks, additional_lights, simplylight)
             // write their shapes so, and were refused whole for it.
             #[serde(default)]
@@ -689,7 +689,7 @@ pub struct Block {
     pub kinetic: Option<Kinetic>,
     /// The machine it is, if it keeps items of its own.
     pub machine: Option<Machine>,
-    /// Starling: models (`<ns>:block/<path>`) the game draws for it besides its own, in the
+    /// Starexx: models (`<ns>:block/<path>`) the game draws for it besides its own, in the
     /// order its machine names them (a blaze burner's blaze, its rods and its flame).
     pub models: Vec<String>,
     /// A sign's new text colour (`SignBlockEntity.createDefaultSignText`): a `DyeColor` name,
@@ -1056,7 +1056,7 @@ enum Source {
 #[derive(Debug)]
 pub struct Content {
     source: Source,
-    /// Its fetched assets (Starling, [`crate::fetch`]): their folder, and the files there the
+    /// Its fetched assets (Starexx, [`crate::fetch`]): their folder, and the files there the
     /// mod has none of its own for.
     fetched: Option<(PathBuf, BTreeSet<String>)>,
     /// Every content file (`assets/...`, `data/...`), sorted.
@@ -2267,7 +2267,7 @@ capabilities = ["registries"]
             block.collision_shapes.as_ref().unwrap().default,
             Some(vec![])
         );
-        // Starling: one property by name, as Horizon's catalog mods write their shapes.
+        // Starexx: one property by name, as Horizon's catalog mods write their shapes.
         let one: BlockShapes = serde_json::from_str(r#"{"property":"axis","default":[]}"#).unwrap();
         assert_eq!(one.property, "axis");
         for value in [

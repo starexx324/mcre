@@ -2014,7 +2014,7 @@ fn hud_utility(
         _ => return false,
     };
     let suffix = if pressed { "_pressed" } else { "" };
-    let key = format!("starling:android-controls/{name}{suffix}");
+    let key = format!("starexx:android-controls/{name}{suffix}");
     if !a.sprites.contains_key(&key) {
         return false;
     }

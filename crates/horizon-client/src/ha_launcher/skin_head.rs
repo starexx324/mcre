@@ -3,7 +3,7 @@
 //! The launcher draws the account head before the game has loaded a skin, so
 //! the name goes to Mojang's public profile APIs on a background thread and the
 //! decoded faces are kept for the session. A name with no Mojang profile, or one
-//! wearing the default skin, takes its skin on Ely.by, where Starling's offline
+//! wearing the default skin, takes its skin on Ely.by, where Starexx's offline
 //! and Ely.by players keep theirs and the game shows it (Skin Customization's
 //! Ely.by Skins); with neither, the drawn Steve head.
 
@@ -206,7 +206,7 @@ pub fn from_rgba(w: u32, h: u32, rgba: &[u8]) -> Option<HeadSkin> {
     Some(skin)
 }
 
-/// Horizon Android's theme drew the account's head (`Ui::avatar_head_2d`); Starling's copy of the
+/// Horizon Android's theme drew the account's head (`Ui::avatar_head_2d`); Starexx's copy of the
 /// theme (`android_control_theme`) left it out with the launcher.
 pub trait AvatarHead {
     fn avatar_head_2d(&mut self, x: f32, y: f32, size: f32, player_name: &str);

@@ -844,7 +844,7 @@ fn percentiles(values: &[f32]) -> serde_json::Value {
 
 impl FrameStats {
     const LIMIT: usize = 1 << 20;
-    /// Every recorded frame time, in milliseconds, in order (Starling's diagnostics read them).
+    /// Every recorded frame time, in milliseconds, in order (Starexx's diagnostics read them).
     pub fn frame_millis(&self) -> &[f32] {
         &self.millis
     }

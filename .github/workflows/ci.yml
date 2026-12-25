@@ -5,9 +5,9 @@ name: checks
 # holding a copy of the game and stay upstream; the Android APK is built by android.yml.
 on:
   push:
-    # starling and integration in starling-client/starling (android: Horizon Android's, and JuanLuci/starling's);
-    # sync-horizon-7, where Starling's pull requests go now, so its runs save the Rust cache they read.
-    branches: [android, starling, integration, sync-horizon-7]
+    # starexx and integration in starling-client/starling (android: Horizon Android's, and JuanLuci/starling's);
+    # sync-horizon-7, where Starexx's pull requests go now, so its runs save the Rust cache they read.
+    branches: [android, starexx, integration, sync-horizon-7]
   pull_request:
     types: [opened, synchronize, reopened]
   workflow_dispatch:
@@ -23,7 +23,7 @@ env:
 jobs:
   # Two jobs, which build different things (clippy's checks, and the tests' builds) and so share no build output: side
   # by side a run takes the longer of them, about half of the one job's 43-47 minutes it was. Horizon kept one job for
-  # its organisation's shared runner pool; starling-client's holds 20 at once with Compile's builds.
+  # its organisation's shared runner pool; starexx-client's holds 20 at once with Compile's builds.
   #
   # Where: GitHub's runners. With the repository variable SELF_HOSTED_CI=all (for when that pool is full: their 4 CPUs
   # are about one GitHub runner, docs/ci-runners.md), main's pushes and this repository's own pull requests run on
@@ -31,7 +31,7 @@ jobs:
   # themselves). There the build folder persists (CARGO_TARGET_DIR, outside the checkout), so the apt packages,
   # Python and the Rust cache steps are GitHub's only.
   #
-  # The Rust cache of each job is saved by the pushes to android, starling and sync-horizon-7 (pull requests read the
+  # The Rust cache of each job is saved by the pushes to android, starexx and sync-horizon-7 (pull requests read the
   # one of the branch they go to): before sync-horizon-7 saved one, its pull requests built their dependencies anew.
   lint:
     runs-on: ${{ vars.SELF_HOSTED_CI == 'all' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && fromJSON('["self-hosted", "linux", "playhorizon-ci"]') || 'ubuntu-latest' }}

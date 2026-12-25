@@ -226,11 +226,11 @@ fn android_utility_sprites(images: &[PackedImage]) -> Vec<PackedImage> {
             } else {
                 name
             };
-            let key = format!("starling:gui/sprites/touch/{source}{suffix}");
+            let key = format!("starexx:gui/sprites/touch/{source}{suffix}");
             let Some((_, w, h, pixels)) = images.iter().find(|i| i.0 == key).or_else(|| {
                 images
                     .iter()
-                    .find(|i| i.0 == format!("starling:gui/sprites/touch/{source}"))
+                    .find(|i| i.0 == format!("starexx:gui/sprites/touch/{source}"))
             }) else {
                 continue;
             };
@@ -254,7 +254,7 @@ fn android_utility_sprites(images: &[PackedImage]) -> Vec<PackedImage> {
                 }
             }
             out.push((
-                format!("starling:android-controls/{name}{suffix}"),
+                format!("starexx:android-controls/{name}{suffix}"),
                 *w,
                 *h,
                 pixels,
@@ -792,8 +792,8 @@ fn atlas_sprites(root: &ResourceSource, packed: &[PackedImage]) -> (Vec<PackedIm
         animated,
     )
 }
-/// Starling's own touch controls (packaging/touch/make.py draws them): a button's sprite and its
-/// `_pressed`, the D-pad's cells and the stick's, as `starling:touch/<name>`.
+/// Starexx's own touch controls (packaging/touch/make.py draws them): a button's sprite and its
+/// `_pressed`, the D-pad's cells and the stick's, as `starexx:touch/<name>`.
 const TOUCH_SPRITES: &[(&str, &[u8])] = &[
     (
         "custom_blank",
@@ -1082,12 +1082,12 @@ pub fn touch_sprite_names() -> impl Iterator<Item = &'static str> {
     TOUCH_SPRITES.iter().map(|(name, _)| *name)
 }
 
-/// [`TOUCH_SPRITES`] a pack has not drawn already (a pack's `starling:touch/jump` wins).
+/// [`TOUCH_SPRITES`] a pack has not drawn already (a pack's `starexx:touch/jump` wins).
 fn builtin_touch_sprites(images: &[PackedImage]) -> Vec<PackedImage> {
     TOUCH_SPRITES
         .iter()
         .filter_map(|(name, png)| {
-            let key = format!("starling:gui/sprites/touch/{name}");
+            let key = format!("starexx:gui/sprites/touch/{name}");
             if images.iter().any(|(k, ..)| *k == key) {
                 return None;
             }
@@ -2074,8 +2074,8 @@ impl HudAtlas {
                 (root, "assets/minecraft/textures/gui/bedrock", "gui/bedrock"),
                 (
                     root,
-                    "assets/starling/textures/gui/sprites/touch",
-                    "starling:gui/sprites/touch",
+                    "assets/starexx/textures/gui/sprites/touch",
+                    "starexx:gui/sprites/touch",
                 ),
                 (
                     defaults,
@@ -2084,8 +2084,8 @@ impl HudAtlas {
                 ),
                 (
                     defaults,
-                    "assets/starling/textures/gui/sprites/touch",
-                    "starling:gui/sprites/touch",
+                    "assets/starexx/textures/gui/sprites/touch",
+                    "starexx:gui/sprites/touch",
                 ),
             ] {
                 let dir = format!("{folder}/");
@@ -2425,7 +2425,7 @@ pub struct GuiScale {
     pub requested: u32,
     pub unicode: bool,
 }
-/// Starling: the scale inputs of the last batch laid out (`HudBatch::new`), the requested scale in
+/// Starexx: the scale inputs of the last batch laid out (`HudBatch::new`), the requested scale in
 /// the low bits and Force Unicode in the top one, for [`HudBatch::new_old`].
 static LAST_GUI_SCALE: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
 /// One frame of overlay geometry in GUI pixels.
@@ -2501,7 +2501,7 @@ impl HudBatch {
             horizon_client_input::window::GuiSize::new(window, inputs.requested, inputs.unicode);
         Self::with_gui_size(gui)
     }
-    /// Starling: the one-argument constructor native mods made for Horizon before each view had
+    /// Starexx: the one-argument constructor native mods made for Horizon before each view had
     /// its own scale settings, laid out with the last batch's (`HudBatch::new`); auto before any.
     /// `native_mod_adapt.py` points their `HudBatch::new(size)` here.
     pub fn new_old(window: [u32; 2]) -> Self {
@@ -5251,7 +5251,7 @@ texture=wide",
     #[test]
     fn settings_glyph_and_plate_share_one_alpha_and_a_rounded_bore() {
         let images = vec![(
-            "starling:gui/sprites/touch/custom_blank".into(),
+            "starexx:gui/sprites/touch/custom_blank".into(),
             22,
             22,
             vec![128; 22 * 22 * 4],
@@ -5263,7 +5263,7 @@ texture=wide",
         let baked = android_utility_sprites(&images);
         let gear = &baked
             .iter()
-            .find(|i| i.0 == "starling:android-controls/settings")
+            .find(|i| i.0 == "starexx:android-controls/settings")
             .unwrap()
             .3;
         assert!(gear.as_chunks::<4>().0.iter().all(|p| p[3] == 204));
@@ -5295,7 +5295,7 @@ texture=wide",
         // Downloading touch assets does not rewrite the large vanilla archive.
         write_png(&root, "gui/bedrock/gui", 256, 256);
         write_png(&root, "gui/bedrock/ui/attack", 32, 32);
-        let utilities = root.join("assets/starling/textures/gui/sprites/touch");
+        let utilities = root.join("assets/starexx/textures/gui/sprites/touch");
         fs::create_dir_all(&utilities).unwrap();
         fs::copy(
             root.join("assets/minecraft/textures/gui/bedrock/ui/attack.png"),
@@ -5305,7 +5305,7 @@ texture=wide",
         let atlas = HudAtlas::build(&ResourceSource::directory(root.clone())).unwrap();
         assert_eq!(atlas.sprites["gui/bedrock/gui"].w, 256);
         assert_eq!(atlas.sprites["gui/bedrock/ui/attack"].h, 32);
-        assert_eq!(atlas.sprites["starling:gui/sprites/touch/pause"].w, 32);
+        assert_eq!(atlas.sprites["starexx:gui/sprites/touch/pause"].w, 32);
         let _ = fs::remove_dir_all(root);
     }
     #[test]

@@ -858,8 +858,8 @@ impl Loading {
         let detail = if horizon_client::platform::registered() {
             // Android: the prepared folder, zipped, comes in through "Open with" or the picker.
             format!(
-                "{failure}\n\nStarling needs the Minecraft resources horizon-prepare makes from your \
-                 own copy of the game. Zip that folder, then open the zip with Starling from your \
+                "{failure}\n\nStarexx needs the Minecraft resources horizon-prepare makes from your \
+                 own copy of the game. Zip that folder, then open the zip with Starexx from your \
                  file manager, or tap anywhere here to pick it."
             )
         } else {
@@ -1272,7 +1272,7 @@ impl ApplicationHandler for App {
                 match loading.poll_handoff() {
                     None => Step::Waiting,
                     Some(Ok(Some(game))) => {
-                        // Starling: the prepared resources loaded, the files they came from
+                        // Starexx: the prepared resources loaded, the files they came from
                         // can go.
                         horizon_client::preparer::drop_downloads(&loading.vanilla_root);
                         Step::Ready(Box::new(game))

@@ -66,7 +66,7 @@ impl FrameGraph {
             gpu_ms: avg(|f| f.2),
         })
     }
-    /// Starling: over a menu (the title, the options, a screen over the world), the frames per
+    /// Starexx: over a menu (the title, the options, a screen over the world), the frames per
     /// second alone in a small box at the top right, where the full overlay covered the
     /// screen's own buttons. The graph and the times are for the world. `top` is where it starts:
     /// under the touch controls' Back at the top right, which it covered at 2.
@@ -183,7 +183,7 @@ impl FrameGraph {
 mod tests {
     use super::*;
 
-    /// Starling: over a menu the overlay is one short line, not the times and the graph.
+    /// Starexx: over a menu the overlay is one short line, not the times and the graph.
     #[test]
     fn over_a_menu_the_overlay_is_the_frames_per_second_alone() {
         let atlas = HudAtlas::boot();

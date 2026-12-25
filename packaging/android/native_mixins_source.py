@@ -2,7 +2,7 @@
 
     native_mixins_source.py SOURCE
 
-Run on SOURCE, the copy that native_build.sh and tools/starling/hnmod_compat.sh prepare (never the checkout), after
+Run on SOURCE, the copy that native_build.sh and tools/starexx/hnmod_compat.sh prepare (never the checkout), after
 horizon-materialize. Two things horizon-mixins refuses in the game since the fork of 2026-11-14:
 
 1. A module named through a parent folder, `#[path = "../x.rs"]` (E_INVALID_PATH: no '.' or '..'):

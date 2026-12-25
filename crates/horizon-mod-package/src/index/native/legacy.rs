@@ -1,5 +1,5 @@
-//! Starling: the native mixin bundle 0.8.0 read (`horizon-native.json`, sources under
-//! `mixins/<id>/`), which the registry's index publishes as `.hnmod` and Starling's Android build
+//! Starexx: the native mixin bundle 0.8.0 read (`horizon-native.json`, sources under
+//! `mixins/<id>/`), which the registry's index publishes as `.hnmod` and Starexx's Android build
 //! service compiles. Horizon's own native mods are flat packages ([`super::Bundle`]); a phone takes
 //! both. Reading a bundle never executes its code.
 use super::Facts;
@@ -295,7 +295,7 @@ mod tests {
         assert_eq!(facts.id.as_deref(), Some("veinminer"));
     }
 
-    /// What Starling's build service reads (`mod_build_server.py`'s `read_bundle`): the manifest
+    /// What Starexx's build service reads (`mod_build_server.py`'s `read_bundle`): the manifest
     /// and the sources, the content left out, the same bytes each time.
     #[test]
     fn what_goes_to_the_build_service_is_the_manifest_and_sources() {

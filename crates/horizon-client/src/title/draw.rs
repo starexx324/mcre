@@ -12,7 +12,7 @@ impl Title {
         self.draw_with_items(atlas, None, batch, cursor, hide_splash, false, phases);
     }
     /// `draw_with_items` without the render phases' callback, as the mods made for Horizon's API call it
-    /// (Starling).
+    /// (Starexx).
     pub fn draw_with_items_old(
         &self,
         atlas: &HudAtlas,

@@ -1,30 +1,20 @@
-## Minecraft Rust v26.3_0.1.3
+## RTLauncher v0.1000
 
-### Highlights
-- **Native Android Touch HUD (`touch_hud.rs` + `ControlsOverlayView`):**
-  - Controls now render natively above Vulkan using the system font (`sans-serif`), smooth vector shapes, and optional custom PNG images — no double-drawn background buttons during editing.
-  - Added **5px background blur** on Android 12+ behind the translucent 60% `#333333` Control Editor backdrop.
-  - Dragging selected (or unselected) controls works directly while the sidebar is open, with live `X`/`Y` coordinate updates.
-  - Removed the toggle border ring — toggled buttons simply stay highlighted while active.
-  - Added **Aim** button toggle (`"am": 1`) so you can hold a button (e.g. bow / block bridging) and drag the same finger to look around simultaneously.
-- **Overhauled Joystick (MCPE / Horizon-Android behavior):**
-  - Switched to true smooth analog `PadState` movement matching `GoyDevv/Horizon-Android` (`touch.rs`) while keeping your custom texture/background.
-  - Fixed **Auto Sprint** with joystick — sprinting activates cleanly when pushing past the outer circle edge and stops immediately when pulling back inside.
-  - Added **Floating** joystick toggle (`"ft": 1`) — hidden when unused; drag anywhere on the left half to move.
-  - **Forward Lock** now requires a deliberate hard upward push past the joystick edge.
-- **Cleaner Key Tokens & Defaults:**
-  - Removed the `KEY_` prefix from mappings and `controls/default.json`, while remaining backwards-compatible with both prefixed (`KEY_W`) and unprefixed (`W`) names.
-  - Added **"Fetch default"** in the Control Editor context menu (and silent first-launch fetch from `starexx324/mcre`).
-- **Pure Vanilla Options & Menus:**
-  - Converted the **Controller Radial Menu**, **Radial Action Picker**, and **Pack Options** screens from the custom shell to standard Vanilla Options Menu widgets.
-  - Applied `GoyDevv/Horizon-Android`'s **Video Settings** and **Control Settings** layouts (no ghost buttons; `Shaders...` and `Customize Controls...` fill the slots).
-  - Moved **Virtual mouse sensitivity** & **Virtual mouse scale** together into **Mouse Settings**.
-  - Renamed `More (...) button` to **`Quick Keys`**.
-- **Fixes & Releases:**
-  - Fixed **Login / Add Profile**: restored `Add profile` and `Back` on first launch, and fixed `Back` to return to **Choose an account type** instead of **Accounts**.
-  - Removed Android Screenshot Detection (fixes crash on capture).
-  - Fixed the in-app **Update Checker** (`starling_releases.rs`) to point at `starexx324/mcre`, parse `v26.3_0.1.3`-style tags, and match `minecraft-rust-v{version}_{abi}.apk` for all future updates (`0.1.4+`).
-  - Published for **all 4 ABIs**: `arm64-v8a`, `armeabi-v7a`, `x86_64`, and `x86`.
+### Full Rebrand & New Versioning
+- **App Name:** Renamed **Minecraft Rust** → **RTLauncher**.
+- **Package Name:** Changed `com.starexx.minecraft` → **`live.starexx.rt`** (`live/starexx/rt`), signed with the **same release signing key**.
+- **Internal Rename:** Replaced all `Starling` / `starling` crates, modules, lang keys, resource namespaces, and tooling with **`Starexx` / `starexx`** (`starexx-account`, `starexx-catalog`, `game/starexx`, `starexx_mod_api`, `starexx_releases`, `starexx_store`, `starexx.*`, `starexx:`).
+- **New Version Scheme:** `v0.1{major}{minor}{fix}` (prefix `0.1`, no separator between major/minor/fix), starting at **`v0.1000`** (`VERSION_CODE = 19`).
+- **APK Naming:** `rtlauncher-v0.1000_{abi}.apk` for **all 4 ABIs** (`arm64-v8a`, `armeabi-v7a`, `x86_64`, `x86`).
+- **In-App Updater:** Checks `starexx324/mcre` releases and matches `rtlauncher-v{version}_{abi}.apk` for automatic alerts on `v0.1001+`.
+
+### Included from v26.3_0.1.3
+- Native Android Touch HUD (`touch_hud.rs` + `ControlsOverlayView`) using system font, no double-drawn controls during editing, live X/Y dragging, and 5px Android 12+ editor backdrop blur.
+- Overhauled MCPE/Horizon-Android analog joystick with fixed Auto Sprint, hard-push Forward Lock, and optional Floating mode (`"ft": 1`).
+- **Aim** button toggle (`"am": 1`) to hold a button and drag the same finger to look around simultaneously.
+- Pure Vanilla Options Menu across Controller Radial Menu, Radial Action Picker, and Pack Options (`Quick Keys` rename, `GoyDevv/Horizon-Android` Video & Control Settings layouts).
+
+> **Note:** Because the Android package changed from `com.starexx.minecraft` to `live.starexx.rt`, Android installs **RTLauncher** as a fresh app (your shared storage files stay safe, and legacy folders migrate automatically).
 
 ---
 Not affiliated with Mojang or Microsoft. Based on Horizon (MIT).

@@ -104,7 +104,7 @@ pub fn set_scale(scale: RenderScale) {
 }
 
 /// The launcher draws at the window's own size. Horizon Android lowered its own resolution with
-/// the game's (its winit drew a smaller surface scaled up); Starling's game scales its own frame,
+/// the game's (its winit drew a smaller surface scaled up); Starexx's game scales its own frame,
 /// and its winit has no such surface.
 #[cfg(target_os = "android")]
 pub fn prepare(_window: &winit::window::Window) -> Result<Option<[u32; 2]>, String> {

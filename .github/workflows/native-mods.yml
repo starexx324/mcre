@@ -1,5 +1,5 @@
 name: native-mods
-# Starling with native mods (docs/starling-native-mods.md): a release's game library with a set of the mods in
+# Starexx with native mods (docs/starexx-native-mods.md): a release's game library with a set of the mods in
 # native-mods/ compiled in (packaging/android/native_build.sh), published as two assets of the native-builds release,
 # where the game looks for it (game/native_builds.rs): NAME.json (what went in, the library's SHA-256) and NAME.so,
 # NAME being v<version>__<mod ids, sorted, joined by __>.
@@ -19,7 +19,7 @@ on:
   workflow_dispatch:
     inputs:
       version:
-        description: Starling version (0.1.4); its tag v0.1.4 is built
+        description: Starexx version (0.1.4); its tag v0.1.4 is built
         required: true
       mods:
         description: Mod ids from native-mods/, separated by spaces or commas (none, the sets of native-mods/prebuilt.txt)
@@ -58,7 +58,7 @@ jobs:
               m = re.search(rf"^### {name}\s*$(.*?)(?=^### |\Z)", os.environ.get("BODY") or "", re.S | re.M)
               return m.group(1).strip() if m else ""
           if event == "issues":
-              sets = [(field("Starling version"), field("Mods"))]
+              sets = [(field("Starexx version"), field("Mods"))]
           elif os.environ["MODS"].strip():
               sets = [(os.environ["VERSION"], os.environ["MODS"])]
           else:
@@ -69,12 +69,12 @@ jobs:
               version = version.strip().removeprefix("v")
               ids = sorted(set(m for m in re.split(r"[\s,]+", mods.lower()) if m))
               if not re.fullmatch(r"\d+(\.\d+){1,3}", version):
-                  problems.append(f"`{version[:40]}` is not a Starling version (0.1.4)")
+                  problems.append(f"`{version[:40]}` is not a Starexx version (0.1.4)")
                   continue
               tag = subprocess.run(["git", "ls-remote", "--tags", os.environ["REPO_URL"], f"refs/tags/v{version}"],
                                    capture_output=True, text=True).stdout.strip()
               if not tag:
-                  problems.append(f"Starling {version} has no release tag")
+                  problems.append(f"Starexx {version} has no release tag")
               unknown = [i for i in ids if not re.fullmatch(r"[a-z0-9][a-z0-9_-]{0,40}", i)
                          or not pathlib.Path(f"native-mods/{i}/mixins/{i}/horizon-mixin.toml").is_file()]
               if not ids:
@@ -234,7 +234,7 @@ jobs:
           gh release view native-builds -R "$GITHUB_REPOSITORY" > /dev/null 2>&1 || \
             gh release create native-builds -R "$GITHUB_REPOSITORY" --prerelease --latest=false \
               --title "Native mod builds" \
-              --notes "Starling's game library with native mods compiled in, which the game downloads by itself. Not an install: use the APKs of the releases."
+              --notes "Starexx's game library with native mods compiled in, which the game downloads by itself. Not an install: use the APKs of the releases."
           gh release upload native-builds -R "$GITHUB_REPOSITORY" --clobber "${built[@]}"
       - name: Tell the player
         if: github.event_name == 'issues'
@@ -246,7 +246,7 @@ jobs:
         run: |
           if [ "$OK" = true ]; then
             gh issue comment "$NUMBER" -R "$GITHUB_REPOSITORY" \
-              --body "Built: Starling's Native mods page has it now (tap Check)."
+              --body "Built: Starexx's Native mods page has it now (tap Check)."
             gh issue close "$NUMBER" -R "$GITHUB_REPOSITORY" --reason completed
           else
             gh issue comment "$NUMBER" -R "$GITHUB_REPOSITORY" \

@@ -46,16 +46,16 @@ impl DisplayOption {
 
     pub const fn key(self) -> &'static str {
         match self {
-            Self::Cutout => "starlingDisplayCutout",
-            Self::Orientation => "starlingDisplayOrientation",
-            Self::Rotation => "starlingDisplayRotation",
-            Self::Aspect => "starlingDisplayAspect",
-            Self::SafeHorizontal => "starlingSafeHorizontal",
-            Self::SafeVertical => "starlingSafeVertical",
-            Self::InterfaceHorizontal => "starlingInterfaceHorizontal",
-            Self::InterfaceVertical => "starlingInterfaceVertical",
-            Self::ButtonsHorizontal => "starlingButtonsHorizontal",
-            Self::ButtonsVertical => "starlingButtonsVertical",
+            Self::Cutout => "starexxDisplayCutout",
+            Self::Orientation => "starexxDisplayOrientation",
+            Self::Rotation => "starexxDisplayRotation",
+            Self::Aspect => "starexxDisplayAspect",
+            Self::SafeHorizontal => "starexxSafeHorizontal",
+            Self::SafeVertical => "starexxSafeVertical",
+            Self::InterfaceHorizontal => "starexxInterfaceHorizontal",
+            Self::InterfaceVertical => "starexxInterfaceVertical",
+            Self::ButtonsHorizontal => "starexxButtonsHorizontal",
+            Self::ButtonsVertical => "starexxButtonsVertical",
         }
     }
 

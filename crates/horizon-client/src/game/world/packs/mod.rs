@@ -545,7 +545,7 @@ impl Game<'_> {
         ] = frame_models;
         self.waypoint_styles = waypoint_styles;
         self.armor_stand_assets.apply_resources(armor_stand_assets);
-        // Starling: mobs and other players wear the reloaded packs' armour too (ItemsAdder's
+        // Starexx: mobs and other players wear the reloaded packs' armour too (ItemsAdder's
         // custom pieces, and every namespace's equipment assets).
         *self
             .res

@@ -232,7 +232,7 @@ impl Creative {
 
     /// Whether `mouse`, relative to the screen origin, is on an item tab's grid of `rows` rows of
     /// items or within [`Creative::GRID_MARGIN`] of it. The display slots' hover boxes leave no
-    /// gap between them (`isHovering` grows each by a pixel); the margin is Starling's.
+    /// gap between them (`isHovering` grows each by a pixel); the margin is Starexx's.
     pub fn on_item_grid(mouse: (f32, f32), rows: usize) -> bool {
         let m = Self::GRID_MARGIN;
         let (left, top) = (8.0 - m, 17.0 - m);

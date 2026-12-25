@@ -7,10 +7,10 @@ version = "0.1.0"
 # hand, Mason a wooden axe in creative).
 priority = 210
 
-# No pin: Starling's mod build sets the commit it builds on. The use hook
+# No pin: Starexx's mod build sets the commit it builds on. The use hook
 # below is not a hook point (game/native_hooks.rs has none for a right
 # click) and native.rs calls the game's own internals (its aim, the block
-# registry, the level's block behaviour), so a Horizon or Starling commit that
+# registry, the level's block behaviour), so a Horizon or Starexx commit that
 # renames them fails this build with the compiler's error.
 
 [[module]]

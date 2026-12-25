@@ -29,8 +29,8 @@ const NON_AIR: u8 = 1;
 const FLUID: u8 = 2;
 const ENTITY: u8 = 4;
 
-/// Starling: the block entity type a content mod's machine is sent as. No vanilla type has it
-/// (vanilla has fewer than a hundred); only a Starling with the same mods joins such a world.
+/// Starexx: the block entity type a content mod's machine is sent as. No vanilla type has it
+/// (vanilla has fewer than a hundred); only a Starexx with the same mods joins such a world.
 pub const MACHINE_ENTITY_TYPE: i32 = 4000;
 
 /// A mod block entity's update tag (`BlockEntity.getUpdateTag`), what
@@ -853,7 +853,7 @@ impl ChunkEncoder {
             .get(state as usize)
             .is_some_and(|f| f & FLUID != 0)
     }
-    /// Starling: these states (content mods' machines, kinetics.rs) keep block entities, sent as
+    /// Starexx: these states (content mods' machines, kinetics.rs) keep block entities, sent as
     /// [`MACHINE_ENTITY_TYPE`] with the tag the world keeps for them.
     pub fn mark_machines(&mut self, states: impl IntoIterator<Item = u32>) {
         let coder = Arc::make_mut(&mut self.coder);
@@ -1477,7 +1477,7 @@ pub fn entity_tag(entity: &BlockEntity, trial_active: bool) -> Option<Tag> {
 
 /// The update tag of the decorated pot at `pos` (DecoratedPotBlockEntity.getUpdateTag,
 /// saveCustomOnly). A pot is not a block entity here: its tag is the chunk's saved one.
-/// Starling: a content mod's machine's block entity as the chunk keeps it (its id is its
+/// Starexx: a content mod's machine's block entity as the chunk keeps it (its id is its
 /// block's), all but its position, which the packet has.
 pub fn machine_tag(chunk: &Chunk, pos: (i32, i32, i32)) -> Option<Tag> {
     let at = chunk.saved.as_ref()?.block_entities.iter().find(|t| {

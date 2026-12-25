@@ -1,8 +1,8 @@
-"""Starling's touch buttons in a Bedrock-like look, drawn from scratch: a 24x24 stone-grey tile
+"""Starexx's touch buttons in a Bedrock-like look, drawn from scratch: a 24x24 stone-grey tile
 (a speckled face, a black outline with cut corners, a 2-pixel bevel lit at the top left) and a
 thick white icon outlined in dark grey; pressed, the face darkens, the bevel turns over and the
 icon sinks a pixel. The sprites go to crates/horizon-client/assets/touch, which the game carries
-as `starling:touch/<name>` (hud.rs `TOUCH_SPRITES`; a resource pack's own win).
+as `starexx:touch/<name>` (hud.rs `TOUCH_SPRITES`; a resource pack's own win).
 
     python packaging/touch/make.py                     # the sprites
     python packaging/touch/make.py SCREENSHOT OUTDIR   # and a sheet and a preview, to look at
@@ -478,7 +478,7 @@ def build():
 
 
 def preview(sprites, background, out):
-    """The sprites where Starling's default layout puts its buttons, over a screenshot of it
+    """The sprites where Starexx's default layout puts its buttons, over a screenshot of it
     (3200 x 1440): each covers the old round button it replaces."""
     bg = Image.open(background).convert("RGBA")
     k = bg.width / 2000  # the places below are measured on the screenshot shown at 2000 wide

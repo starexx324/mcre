@@ -1,4 +1,4 @@
-//! A content mod's fetched assets (Starling; a manifest's `[assets.fetch]`). A port of a Java mod
+//! A content mod's fetched assets (Starexx; a manifest's `[assets.fetch]`). A port of a Java mod
 //! whose code may be shared but whose assets its authors keep (Create: MIT code, All Rights
 //! Reserved textures, models and sounds) ships without them. The game downloads the very file the
 //! player could get themselves, the mod's jar on Modrinth, checks it by its SHA-512 and unpacks

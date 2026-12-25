@@ -16,7 +16,7 @@ impl Game<'_> {
 /// A key, a modifier, a click, the wheel, the pointer or the input method. Resize and close are
 /// not, so a person can still close the window. A modifier change counts: `reconcile` would
 /// release a Shift or Ctrl the run holds.
-/// `event`'s key without the modifiers held (winit's modifier supplement). Starling: Android's winit has
+/// `event`'s key without the modifiers held (winit's modifier supplement). Starexx: Android's winit has
 /// none, and the logical key is the nearest; a function apart so `window_event`, which mods target, has no
 /// cfg in its body (horizon-mixins refuses one).
 fn key_without_modifiers(event: &winit::event::KeyEvent) -> winit::keyboard::Key {
@@ -453,7 +453,7 @@ impl ApplicationHandler for Game<'_> {
             // Still the key's handling: a mod's key hook may reach the clipboard.
             self.with_user_input(true, |game| {
                 game.key_input(name, layout_key, raw_code, action, modifiers);
-                // Starling: the old hook, which had the window's event (native_compat.rs).
+                // Starexx: the old hook, which had the window's event (native_compat.rs).
                 game.native_input_key_old(&event, modifiers);
             });
         }

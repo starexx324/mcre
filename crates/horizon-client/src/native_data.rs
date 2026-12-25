@@ -1,5 +1,5 @@
-//! Starling: kept from Horizon before its mod API rework, for the native mods that read their data
-//! files this way (game/starling/native_compat.rs has the old hooks and helpers).
+//! Starexx: kept from Horizon before its mod API rework, for the native mods that read their data
+//! files this way (game/starexx/native_compat.rs has the old hooks and helpers).
 //!
 //! Data files of native mods (docs/native-mods.md, "Data files"). A bundle's `data/` folder is
 //! staged as `native-data/<mod id>/` at the root of the workspace the launcher builds, and

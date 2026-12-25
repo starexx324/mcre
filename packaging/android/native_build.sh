@@ -1,17 +1,17 @@
 #!/usr/bin/env bash
-# Starling with native mods (docs/starling-native-mods.md): the mods' horizon-mixins bundles
-# applied to Starling's source, built as a release is (build_apk.py, the fast profile). Runs on
+# Starexx with native mods (docs/starexx-native-mods.md): the mods' horizon-mixins bundles
+# applied to Starexx's source, built as a release is (build_apk.py, the fast profile). Runs on
 # the build VM and on GitHub's runners (.github/workflows/native-mods.yml).
 #
 #   native_build.sh SOURCE OUT BUNDLE...
 #
-# SOURCE is a Starling checkout at the commit to build, only read (git archive). Each BUNDLE is a
+# SOURCE is a Starexx checkout at the commit to build, only read (git archive). Each BUNDLE is a
 # folder holding a horizon-mixin.toml. OUT gets libhorizon_android.so (stripped), the APK with the
 # mods in, and build.json: the key, the version, the commit, the mods (each with the Android
 # permissions its source shows it needs, native_mod_permissions.py), all those permissions, and
 # the library's SHA-256.
 #
-# NATIVE_CACHE (default ~/.cache/starling-native) keeps horizon-mixins and the build folder with
+# NATIVE_CACHE (default ~/.cache/starexx-native) keeps horizon-mixins and the build folder with
 # its target between builds: a file a build leaves as it was keeps its time, so Cargo recompiles
 # only the crates the mods change. PROFILE defaults to fast, a release's.
 # ABI selects the Android architecture (default arm64-v8a); VARIANT can be --preview or --dev.
@@ -27,7 +27,7 @@ source=$(cd "$1" && pwd)
 mkdir -p "$2"
 out=$(cd "$2" && pwd)
 shift 2
-cache=${NATIVE_CACHE:-$HOME/.cache/starling-native}
+cache=${NATIVE_CACHE:-$HOME/.cache/starexx-native}
 profile=${PROFILE:-fast}
 abi=${ABI:-arm64-v8a}
 case "$abi" in
@@ -90,8 +90,8 @@ CARGO_TARGET_DIR=$cache/materialize-target cargo run --quiet --locked --offline 
 # `#[replaceable]` markers (an attribute macro that changes nothing) go.
 python3 "$source/packaging/android/native_mixins_source.py" "$work/source"
 
-# The bundles, each pinned to the commit built here when it pins one (Starling's commits are not
-# Horizon's; a mod that calls what Starling changed fails in the compiler).
+# The bundles, each pinned to the commit built here when it pins one (Starexx's commits are not
+# Horizon's; a mod that calls what Starexx changed fails in the compiler).
 mkdir "$work/mods"
 for bundle in "$@"; do
   [ -f "$bundle/horizon-mixin.toml" ] || fail "$bundle has no horizon-mixin.toml"
@@ -125,14 +125,14 @@ rsync -r --checksum --delete --exclude /target/ --exclude "/$manifest" \
 git -C "$source" show "HEAD:$manifest" > "$work/manifest"
 cmp -s "$work/manifest" "$build/$manifest" || cp "$work/manifest" "$build/$manifest"
 
-rm -f "$build"/target/android/starling-*.apk
+rm -f "$build"/target/android/rtlauncher-*.apk
 # NATIVE_LIBRARY_ONLY: the library is all the game downloads, and the APK takes time to make.
 (cd "$build" && python3 packaging/android/build_apk.py --abi "$abi" --profile "$profile" $variant \
   ${NATIVE_LIBRARY_ONLY:+--library-only})
 
 library=$build/target/android/libhorizon_android.so
 cp "$library" "$out/libhorizon_android.so"
-[ -n "${NATIVE_LIBRARY_ONLY:-}" ] || cp "$build"/target/android/starling-*-"$abi".apk "$out/"
+[ -n "${NATIVE_LIBRARY_ONLY:-}" ] || cp "$build"/target/android/rtlauncher-*-"$abi".apk "$out/"
 python3 - "$build" "$work/mods" "$out" "$key" "$commit" "$profile" "$MIXINS_REV" "$abi" <<'EOF'
 import hashlib, json, pathlib, re, sys, tomllib
 build, mods, out, key, commit, profile, mixins, abi = sys.argv[1:]

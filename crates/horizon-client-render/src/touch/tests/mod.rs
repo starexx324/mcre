@@ -1,4 +1,4 @@
-// Adapted from Starling's touch.rs tests (see the header of touch.rs).
+// Adapted from Starexx's touch.rs tests (see the header of touch.rs).
 use super::*;
 
 mod gestures;

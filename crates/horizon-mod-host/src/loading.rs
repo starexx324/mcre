@@ -1,4 +1,4 @@
-//! Installed native code loading. Starling runs no WebAssembly mods (2026-11-20, as Sunrise): a
+//! Installed native code loading. Starexx runs no WebAssembly mods (2026-11-20, as Sunrise): a
 //! package with wasm code is left out, and the Mods page says why (`code_runtime`).
 use mod_api::__private::game::Fields;
 /// The packages left out because their code is WebAssembly, by id (`load_code`).
@@ -56,7 +56,7 @@ pub fn main_with(
 }
 
 /// The installed code in one dependency order, installed for dispatch: `mods` (the native entries
-/// built in, or the native libraries Starling's Android start opened, android_lib.rs) and
+/// built in, or the native libraries Starexx's Android start opened, android_lib.rs) and
 /// `slots`, their typed listeners. What `entry::start` loads, from `main_with` and from that start.
 pub fn load_code(
     mods: Vec<mod_api::ModEntry>,
@@ -110,7 +110,7 @@ pub fn load_code(
         .map(|manifest| manifest.id.clone())
         .collect();
     for id in &wasm {
-        log::warn!("Horizon: {id} is a WebAssembly mod, which Starling no longer runs; left out");
+        log::warn!("Horizon: {id} is a WebAssembly mod, which Starexx no longer runs; left out");
     }
     let _ = WASM_REFUSED.set(wasm);
     let manifests: Vec<_> = code_manifests
@@ -194,8 +194,8 @@ pub fn code_runtime() -> horizon_client::entry::CodeRuntime {
         refusal: |id| {
             wasm_refused(id).then(|| {
                 horizon_client::text::Text::translate_with_fallback(
-                    "starling.mods.wasm_removed",
-                    "WebAssembly mods no longer run in Starling: this one needs a native or content-only version.",
+                    "starexx.mods.wasm_removed",
+                    "WebAssembly mods no longer run in Starexx: this one needs a native or content-only version.",
                     &[],
                 )
                 .plain()

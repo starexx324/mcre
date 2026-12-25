@@ -454,7 +454,7 @@ impl Book {
             server_groups: HashMap::new(),
         }
     }
-    /// Which book a recipe id belongs to (Starling's recipe placement, game/recipe_book.rs).
+    /// Which book a recipe id belongs to (Starexx's recipe placement, game/recipe_book.rs).
     pub fn book_of(&self, id: &str) -> Option<BookType> {
         let e = self.entries.iter().find(|e| e.id == id)?;
         Some(match e.category {

@@ -49,7 +49,7 @@ fn clipped(text: &str, chars: usize) -> String {
     format!("{}...", cut.trim_end())
 }
 /// Where the Shader Packs page's folder is, as a player finds it: on a phone, from the storage's
-/// root (`Starling/shaderpacks`), or in the app's own files, which Open Pack Folder sets up a
+/// root (`Starexx/shaderpacks`), or in the app's own files, which Open Pack Folder sets up a
 /// reachable folder for.
 pub(crate) fn shader_folder_note() -> String {
     let dir = crate::logging::shaderpacks_dir(&std::env::current_dir().unwrap_or_default());
@@ -1754,7 +1754,7 @@ fn with_diagnostics(
 ) -> Vec<(&'static str, Option<Page>)> {
     let mut all = entries.into();
     if ON_A_PHONE {
-        all.push(("starling.diagnostics.button", Some(Page::Diagnostics)));
+        all.push(("starexx.diagnostics.button", Some(Page::Diagnostics)));
     }
     all
 }
@@ -1923,7 +1923,7 @@ impl Painter {
     fn sprite(atlas: &HudAtlas, name: &str) -> Option<Vec<u8>> {
         let rect = atlas
             .sprites
-            .get(&format!("starling:gui/sprites/touch/{name}"));
+            .get(&format!("starexx:gui/sprites/touch/{name}"));
         let cut = rect.and_then(|r| {
             let (x0, y0) = (
                 (r.u0 * atlas.width as f32).round() as u32,
@@ -2126,8 +2126,8 @@ pub enum Page {
     PackOptions,
     /// HDR calibration, full screen (`calibration`).
     HdrCalibration,
-    /// Starling's performance calibration, from the graphics screen's Calibrate...: what it
-    /// found, and its buttons (`calibrate`, set by game/starling/perf_lab.rs).
+    /// Starexx's performance calibration, from the graphics screen's Calibrate...: what it
+    /// found, and its buttons (`calibrate`, set by game/starexx/perf_lab.rs).
     PerfCalibration,
     /// Custom GPU drivers (Android arm64, `gpu_drivers`, #470): the system's or one installed,
     /// from the graphics screen's GPU Drivers...; the pick loads at the next start.
@@ -2181,13 +2181,13 @@ pub(crate) enum Act {
     ResetKey(&'static str),
     ResetKeys,
     KeyboardProfile,
-    /// A mod turned on or off on Starling's Mods page; a native mod chosen (or not) for the next
+    /// A mod turned on or off on Starexx's Mods page; a native mod chosen (or not) for the next
     /// build there (Android).
     ToggleMod(usize),
-    /// Starling's Mods page: a mod's Settings beside its switch, its page (`Page::NativeMod`)
+    /// Starexx's Mods page: a mod's Settings beside its switch, its page (`Page::NativeMod`)
     /// with its labels asked of the game again.
     ModSettings(usize),
-    /// Starling's Mods page: Open Mod Folder.
+    /// Starexx's Mods page: Open Mod Folder.
     #[allow(dead_code)]
     OpenModFolder,
     /// The Custom Buttons page, a new button there, one to change or take away, a control or a
@@ -2393,7 +2393,7 @@ pub enum SkinAction {
         cape: Option<Option<String>>,
         skin: Option<crate::own_skin::SkinChoice>,
     },
-    /// The skins folder (on a phone without the Starling folder, its offer).
+    /// The skins folder (on a phone without the Starexx folder, its offer).
     OpenFolder,
     OpenWardrobeFolder,
     /// Ask the system for a skin file; it arrives through the import inbox.
@@ -2480,7 +2480,7 @@ pub enum Event {
     NativeGame(crate::mod_list::NativeGameAct),
     /// A shader pack or its profile was picked, or the pack turned off: save and apply it.
     ShaderPack,
-    /// The Shader Packs page's folder (on a phone without the Starling folder, its offer).
+    /// The Shader Packs page's folder (on a phone without the Starexx folder, its offer).
     OpenShaderPackFolder,
     /// The Shader Options page opened: read the picked pack's options into `shader_options`.
     OpenShaderOptions,
@@ -2647,7 +2647,7 @@ pub struct OptionsUi {
     /// The AI Agent page's status lines (set by the game while it shows).
     pub agent_status: Vec<String>,
     pub diagnostics_status: Vec<String>,
-    /// Starling's performance test on the Diagnostics page (game/starling/perf_lab.rs): its
+    /// Starexx's performance test on the Diagnostics page (game/starexx/perf_lab.rs): its
     /// switches' labels, each a button (`Event::PerfLab` with its index), and the lines after
     /// them. Empty: no test section.
     pub perf_lab: Vec<String>,
@@ -2923,7 +2923,7 @@ fn native_game_rows(s: &Settings) -> Vec<Row> {
     rows
 }
 
-/// Starling's Mods page (`Page::NativeGame`, which the Mods buttons open: a phone has no launcher
+/// Starexx's Mods page (`Page::NativeGame`, which the Mods buttons open: a phone has no launcher
 /// to choose the mods): which game runs and its buttons (Android), then every mod's switch. A
 /// native mod is a box ticked when it is chosen for the next build (the buttons' Compile builds
 /// with those); one chosen and not in this game says so beside it, and one in it with settings
@@ -2939,7 +2939,7 @@ fn native_game_page_rows(s: &Settings) -> Vec<Row> {
             0.0,
             0.0,
             310.0,
-            tr("starling.mods.details"),
+            tr("starexx.mods.details"),
             Act::Push(Page::Mods),
         ),
         None,
@@ -2971,7 +2971,7 @@ fn native_game_page_rows(s: &Settings) -> Vec<Row> {
             on.then(|| {
                 let warning = Text::literal(format!(
                     "\u{a7}e\u{26a0} {}",
-                    lang::get("starling.mods.native.not_compiled")
+                    lang::get("starexx.mods.native.not_compiled")
                 ));
                 inactive(button(0.0, 0.0, 150.0, warning, Act::ModSettings(i)))
             })
@@ -3740,9 +3740,9 @@ impl OptionsUi {
 
     fn wardrobe_sync_stage(&self) -> &'static str {
         if self.pending_account_cape.is_some() {
-            "starling.wardrobe.syncing_cape"
+            "starexx.wardrobe.syncing_cape"
         } else {
-            "starling.wardrobe.syncing_skin"
+            "starexx.wardrobe.syncing_skin"
         }
     }
 
@@ -3821,12 +3821,12 @@ impl OptionsUi {
             Row::Buttons(
                 pick(
                     CapeChoice::Account,
-                    tr("starling.wardrobe.account_cape"),
+                    tr("starexx.wardrobe.account_cape"),
                     150.0,
                 ),
                 Some(pick(
                     CapeChoice::Hidden,
-                    tr("starling.wardrobe.hide_cape"),
+                    tr("starexx.wardrobe.hide_cape"),
                     150.0,
                 )),
             ),
@@ -3835,7 +3835,7 @@ impl OptionsUi {
                     0.0,
                     0.0,
                     310.0,
-                    tr("starling.wardrobe.import_cape"),
+                    tr("starexx.wardrobe.import_cape"),
                     Act::ImportCape,
                 ),
                 None,
@@ -3851,19 +3851,19 @@ impl OptionsUi {
             };
             rows.push(Row::Buttons(card(&pair[0]), pair.get(1).map(card)));
         }
-        rows.push(Row::Paragraph(lang::get("starling.wardrobe.local_cape")));
+        rows.push(Row::Paragraph(lang::get("starexx.wardrobe.local_cape")));
         match &self.skin_cloud {
             crate::own_skin::Cloud::Ely => rows.extend(self.skin_cloud_rows()),
             crate::own_skin::Cloud::Microsoft(_) => {
                 if self.wardrobe_account_busy {
-                    rows.push(Row::Note(lang::get("starling.wardrobe.loading_capes")));
+                    rows.push(Row::Note(lang::get("starexx.wardrobe.loading_capes")));
                 } else if let Some(capes) = &self.wardrobe_account_capes {
                     if capes.is_empty() {
-                        rows.push(Row::Note(lang::get("starling.wardrobe.no_owned_capes")));
+                        rows.push(Row::Note(lang::get("starexx.wardrobe.no_owned_capes")));
                     }
                     let active = capes.iter().any(|cape| cape.active);
                     if active || self.pending_account_cape.is_some() {
-                        let remove = tr("starling.wardrobe.remove_account_cape");
+                        let remove = tr("starexx.wardrobe.remove_account_cape");
                         let remove = if self.pending_account_cape == Some(None) {
                             remove.with_color(0x55_FF_55)
                         } else {
@@ -3879,9 +3879,9 @@ impl OptionsUi {
                             == Some(&cape.id);
                         let label = Text::translate(
                             if cape.active {
-                                "starling.wardrobe.active_cape"
+                                "starexx.wardrobe.active_cape"
                             } else {
-                                "starling.wardrobe.activate_cape"
+                                "starexx.wardrobe.activate_cape"
                             },
                             &[Text::literal(clipped(&cape.name, 24))],
                         );
@@ -3906,7 +3906,7 @@ impl OptionsUi {
                         ));
                     }
                     if self.pending_account_cape.is_some() {
-                        rows.push(Row::Note(lang::get("starling.wardrobe.sync_on_done")));
+                        rows.push(Row::Note(lang::get("starexx.wardrobe.sync_on_done")));
                     }
                 } else {
                     rows.push(Row::Buttons(
@@ -3914,7 +3914,7 @@ impl OptionsUi {
                             0.0,
                             0.0,
                             310.0,
-                            tr("starling.wardrobe.load_capes"),
+                            tr("starexx.wardrobe.load_capes"),
                             Act::FetchCapes,
                         ),
                         None,
@@ -3928,8 +3928,8 @@ impl OptionsUi {
     /// What the skin button calls no file of `skins/`: an account's own skin, else the default.
     fn skin_default_name(&self) -> String {
         lang::get(match self.skin_cloud {
-            crate::own_skin::Cloud::Local => "starling.skin.default",
-            _ => "starling.skin.account",
+            crate::own_skin::Cloud::Local => "starexx.skin.default",
+            _ => "starexx.skin.account",
         })
     }
     /// Skin Customization's rows for the playing profile's account, as Horizon Android's wardrobe
@@ -3946,19 +3946,19 @@ impl OptionsUi {
                         0.0,
                         0.0,
                         310.0,
-                        tr("starling.skin.ely_site"),
+                        tr("starexx.skin.ely_site"),
                         Act::ElySkinSite,
                     ),
                     None,
                 ),
-                Row::Note(lang::get("starling.skin.ely_hint")),
+                Row::Note(lang::get("starexx.skin.ely_hint")),
             ],
             Cloud::Microsoft(upload) => {
                 let sending = *upload == Upload::Sending;
                 let label = tr(if sending {
-                    "starling.skin.uploading"
+                    "starexx.skin.uploading"
                 } else {
-                    "starling.skin.upload"
+                    "starexx.skin.upload"
                 });
                 let upload_button = button(0.0, 0.0, 310.0, label, Act::UploadSkin);
                 let upload_button = if chosen && !sending {
@@ -3969,11 +3969,11 @@ impl OptionsUi {
                 let note = match upload {
                     Upload::Failed(why) => Row::Warning(lang::get_or(why, why)),
                     _ if self.pending_skin_upload => {
-                        Row::Note(lang::get("starling.wardrobe.sync_on_done"))
+                        Row::Note(lang::get("starexx.wardrobe.sync_on_done"))
                     }
-                    Upload::Sent => Row::Note(lang::get("starling.skin.uploaded")),
-                    _ if !chosen => Row::Note(lang::get("starling.skin.upload_choose")),
-                    _ => Row::Note(lang::get("starling.skin.upload_hint")),
+                    Upload::Sent => Row::Note(lang::get("starexx.skin.uploaded")),
+                    _ if !chosen => Row::Note(lang::get("starexx.skin.upload_choose")),
+                    _ => Row::Note(lang::get("starexx.skin.upload_hint")),
                 };
                 vec![Row::Buttons(upload_button, None), note]
             }
@@ -4110,7 +4110,7 @@ impl OptionsUi {
     }
     /// Open a page whose Done/Escape returns directly to the calling screen.
     pub fn open_at(&mut self, in_world: bool, page: Page) {
-        // Starling: the Mods buttons open its Mods page (the switches and Compile: a phone has no
+        // Starexx: the Mods buttons open its Mods page (the switches and Compile: a phone has no
         // launcher to choose the mods); upstream's Mods screen is that page's Details.
         let page = if page == Page::Mods {
             Page::NativeGame
@@ -4203,7 +4203,7 @@ impl OptionsUi {
     }
     fn title(page: Page) -> &'static str {
         match page {
-            Page::Diagnostics => "starling.diagnostics.title",
+            Page::Diagnostics => "starexx.diagnostics.title",
             Page::Main => "options.title",
             Page::Video => "options.videoTitle",
             Page::VideoDisplay => "Display",
@@ -4236,7 +4236,7 @@ impl OptionsUi {
             | Page::CustomDraw(_) => "Custom Buttons",
             Page::PackOptions => "horizon.pack.options.title",
             Page::HdrCalibration => "options.videoTitle",
-            Page::PerfCalibration => "starling.calibrate.title",
+            Page::PerfCalibration => "starexx.calibrate.title",
             Page::GpuDrivers => "horizon.pages.gpu_drivers",
             Page::Controller | Page::PadBinds => "horizon.pages.controller",
             Page::ControllerRadial => "horizon.pages.controller_radial",
@@ -4506,14 +4506,14 @@ impl OptionsUi {
         match self.page() {
             Page::Diagnostics => {
                 let mut rows = vec![
-                    Row::Paragraph(lang::get("starling.diagnostics.notice")),
-                    Row::Paragraph(lang::get("starling.diagnostics.overhead")),
+                    Row::Paragraph(lang::get("starexx.diagnostics.notice")),
+                    Row::Paragraph(lang::get("starexx.diagnostics.overhead")),
                     Row::Buttons(
                         button(
                             0.0,
                             0.0,
                             310.0,
-                            tr("starling.diagnostics.export"),
+                            tr("starexx.diagnostics.export"),
                             Act::DiagnosticsExport,
                         ),
                         None,
@@ -4523,7 +4523,7 @@ impl OptionsUi {
                             0.0,
                             0.0,
                             310.0,
-                            tr("starling.diagnostics.record"),
+                            tr("starexx.diagnostics.record"),
                             Act::DiagnosticsRecord,
                         ),
                         None,
@@ -4533,7 +4533,7 @@ impl OptionsUi {
                             0.0,
                             0.0,
                             310.0,
-                            tr("starling.diagnostics.gpu"),
+                            tr("starexx.diagnostics.gpu"),
                             Act::DiagnosticsGpu,
                         ),
                         None,
@@ -4543,7 +4543,7 @@ impl OptionsUi {
                             0.0,
                             0.0,
                             310.0,
-                            tr("starling.diagnostics.open"),
+                            tr("starexx.diagnostics.open"),
                             Act::DiagnosticsOpen,
                         ),
                         None,
@@ -4551,8 +4551,8 @@ impl OptionsUi {
                 ];
                 rows.extend(self.diagnostics_status.iter().cloned().map(Row::Paragraph));
                 if !self.perf_lab.is_empty() {
-                    rows.push(Row::Paragraph(lang::get("starling.perf.title")));
-                    rows.push(Row::Paragraph(lang::get("starling.perf.about")));
+                    rows.push(Row::Paragraph(lang::get("starexx.perf.title")));
+                    rows.push(Row::Paragraph(lang::get("starexx.perf.about")));
                     for (i, label) in self.perf_lab.iter().enumerate() {
                         rows.push(Row::Buttons(
                             button(
@@ -4571,10 +4571,10 @@ impl OptionsUi {
             }
             Page::GpuDrivers => gpu_driver_rows(),
             Page::PerfCalibration => {
-                let mut rows = vec![Row::Paragraph(lang::get("starling.calibrate.about"))];
+                let mut rows = vec![Row::Paragraph(lang::get("starexx.calibrate.about"))];
                 if self.calibrate.is_empty() && self.calibrate_notes.is_empty() {
                     // Before the game is up (the startup menu), there is nothing to run it in.
-                    rows.push(Row::Paragraph(lang::get("starling.calibrate.later")));
+                    rows.push(Row::Paragraph(lang::get("starexx.calibrate.later")));
                 }
                 rows.extend(self.calibrate_notes.iter().cloned().map(Row::Paragraph));
                 for (i, label) in self.calibrate.iter().enumerate() {
@@ -4795,7 +4795,7 @@ impl OptionsUi {
                             0.0,
                             0.0,
                             150.0,
-                            tr("starling.wardrobe.import_skin"),
+                            tr("starexx.wardrobe.import_skin"),
                             Act::PickSkin,
                         ),
                         Some(elyby(150.0)),
@@ -4804,7 +4804,7 @@ impl OptionsUi {
                     rows.push(Row::Buttons(elyby(310.0), None));
                 }
                 if page.files.is_empty() {
-                    rows.push(Row::Paragraph(lang::get("starling.wardrobe.empty")));
+                    rows.push(Row::Paragraph(lang::get("starexx.wardrobe.empty")));
                 }
                 for pair in page.files.chunks(2) {
                     let card = |file: &String| {
@@ -4819,7 +4819,7 @@ impl OptionsUi {
                 }
                 rows.extend(self.skin_cloud_rows());
                 if page.choice.file.is_some() {
-                    rows.push(Row::Paragraph(lang::get("starling.wardrobe.local_skin")));
+                    rows.push(Row::Paragraph(lang::get("starexx.wardrobe.local_skin")));
                 }
                 // Offline play's skins: by the player's name, where nothing else gives one.
                 if page.elyby {
@@ -4902,13 +4902,13 @@ impl OptionsUi {
                 // OnlineOptionsScreen without the Xbox and friends-list parts.
                 let mut rows = Vec::new();
                 if !self.in_world && self.accounts_available {
-                    rows.push(Row::Header("starling.account.title"));
+                    rows.push(Row::Header("starexx.account.title"));
                     rows.push(Row::Buttons(
                         button(
                             0.0,
                             0.0,
                             308.0,
-                            tr("starling.account.title"),
+                            tr("starexx.account.title"),
                             Act::OpenAccounts,
                         ),
                         None,
@@ -5332,7 +5332,7 @@ impl OptionsUi {
                             );
                             w.h = 36.0;
                             if let WKind::Button { icon, .. } = &mut w.kind {
-                                *icon = Some(format!("starling:gui/sprites/touch/custom_{name}"));
+                                *icon = Some(format!("starexx:gui/sprites/touch/custom_{name}"));
                             }
                             w
                         })
@@ -8522,7 +8522,7 @@ impl OptionsUi {
                         Act::ImportCape => self.skin.actions.push(SkinAction::PickCape),
                         Act::FetchCapes => self.skin.actions.push(SkinAction::LoadAccountCapes),
                         Act::ActivateCape(id) => self.stage_account_cape(id),
-                        // Starling's pages answer taps only.
+                        // Starexx's pages answer taps only.
                         Act::CustomButtons
                         | Act::CustomAdd
                         | Act::CustomEdit(_)
@@ -9343,7 +9343,7 @@ mod tests {
         let mut s = Settings::default();
         let mut ui = OptionsUi::default();
         let size = (480.0, 240.0);
-        // Starling: Options' Mods button opens its Mods page, whose Details is this screen.
+        // Starexx: Options' Mods button opens its Mods page, whose Details is this screen.
         assert!(ui.layout(&s, size.0, size.1).0.iter().any(|w| {
             matches!(
                 w.kind,
@@ -9803,8 +9803,8 @@ mod tests {
         let mut s = Settings::default();
         let mut ui = OptionsUi::default();
         let size = (480.0, 400.0);
-        let now = "Now: Starling 0.8.0 from the APK, without native mods.";
-        let old = "The build with Wrench was made for an earlier install of Starling, so it no \
+        let now = "Now: Starexx 0.8.0 from the APK, without native mods.";
+        let old = "The build with Wrench was made for an earlier install of Starexx, so it no \
                    longer loads. Compile again.";
         s.mods.native_game = Some(NativeGame {
             lines: vec![(now.into(), false), (old.into(), true)],
@@ -9921,7 +9921,7 @@ mod tests {
     }
 
     #[test]
-    fn starlings_mods_page_switches_every_mod_and_keeps_dev_and_invalid_ones_inactive() {
+    fn starexxs_mods_page_switches_every_mod_and_keeps_dev_and_invalid_ones_inactive() {
         let atlas = atlas();
         let mut s = Settings::default();
         let mut ui = OptionsUi::default();
@@ -12298,8 +12298,8 @@ mod tests {
                 )
             })
         };
-        assert!(contains("starling.wardrobe.syncing"));
-        assert!(contains("starling.wardrobe.syncing_cape"));
+        assert!(contains("starexx.wardrobe.syncing"));
+        assert!(contains("starexx.wardrobe.syncing_cape"));
         assert!(!widgets.iter().any(|widget| matches!(
             &widget.kind,
             WKind::Button {

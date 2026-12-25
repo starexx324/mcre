@@ -835,7 +835,7 @@ fn only_the_vertical_wheel_cycles_a_create_world_button() {
     // A horizontal notch arrives with no vertical part.
     f.title.scroll_worlds(0.0, at, size);
     assert_eq!(state(&f), before);
-    // Starling: a finger dragging over it on a phone scrolls; the button keeps its value.
+    // Starexx: a finger dragging over it on a phone scrolls; the button keeps its value.
     f.title.finger_scroll(-1.0, at, size);
     assert_eq!(state(&f), before);
     f.title.scroll_worlds(-1.0, at, size);
@@ -1262,7 +1262,7 @@ fn icon_buttons_show_their_tooltip_while_hovered() {
     assert_eq!(none, None);
     // The icons sit at y 185, 20 high. Over the middle of one (y 195),
     // MenuTooltipPositioner puts the text 12 right of the pointer and at
-    // 195 + 3 + round(lerp(13 / 20, 17, 5)) = 198 + 9 = 207. Starling's row has
+    // 195 + 3 + round(lerp(13 / 20, 17, 5)) = 198 + 9 = 207. Starexx's row has
     // three icons, centred (its Mods stay in Options), 12 left of the fork's four.
     for (id, text, top_left) in [
         (5, "Friends", (228.0, 207.0)),
@@ -1727,8 +1727,8 @@ fn the_account_screen_offers_signing_in_and_goes_back() {
         .into_iter()
         .map(|b| b.label)
         .collect();
-    assert!(labels.contains(&lang::get("starling.account.add")));
-    assert_eq!(f.click(&lang::get("starling.account.add")), Action::None);
+    assert!(labels.contains(&lang::get("starexx.account.add")));
+    assert_eq!(f.click(&lang::get("starexx.account.add")), Action::None);
     let labels: Vec<String> = f
         .title
         .buttons(480.0, 262.0)
@@ -1737,10 +1737,10 @@ fn the_account_screen_offers_signing_in_and_goes_back() {
         .collect();
     assert!(labels.contains(&"Microsoft".to_owned()));
     assert!(labels.contains(&"Ely.by".to_owned()));
-    assert!(labels.contains(&lang::get("starling.account.offline")));
+    assert!(labels.contains(&lang::get("starexx.account.offline")));
     f.title.escape();
     assert_eq!(
-        f.click_with_sound(&lang::get("starling.account.done")),
+        f.click_with_sound(&lang::get("starexx.account.done")),
         (Action::None, true)
     );
     assert!(matches!(f.title.mode, Mode::Main));
@@ -3083,7 +3083,7 @@ fn account_secret_fields_accept_credentials_without_chat_filtering_or_debug_disc
     use winit::keyboard::KeyCode;
     let mut f = Fixture::new();
     f.title.mode = Mode::Account(account::Screen::default());
-    f.click(&lang::get("starling.account.add"));
+    f.click(&lang::get("starexx.account.add"));
     f.click("Ely.by");
     f.title.type_text("player@example.test");
     f.title.tab_dir(false, (480.0, 262.0));

@@ -45,7 +45,7 @@ once per loop iteration next to winit's events.
 - The pad last touched is the active one. Several pads are not merged.
 - `horizon-ctl pad ...` injects a virtual pad (buttons, sticks, triggers) into
   a running game, for tests without hardware.
-- On Android (Starling) gilrs has no backend: the game takes Android's own
+- On Android (Starexx) gilrs has no backend: the game takes Android's own
   key and joystick events for the pad (`KEYCODE_BUTTON_*`, the D-pad, the
   axes X/Y, Z/RZ, HAT_X/HAT_Y, LTRIGGER or BRAKE, RTRIGGER or GAS) before
   winit sees them, through an input hook in the vendored winit

@@ -639,7 +639,7 @@ pub fn steam_keyboard(choice: TextKeyboard) -> bool {
     }
 }
 
-/// How the stick moves on a server (Starling's). Java moves only by its keys, eight directions
+/// How the stick moves on a server (Starexx's). Java moves only by its keys, eight directions
 /// at full speed, and a server's anticheat may refuse any other move; single player and a LAN
 /// host always take the stick as it is.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -697,10 +697,10 @@ pub struct PadSettings {
     /// The sneak button flips sneaking (Bedrock's default) instead of
     /// holding it, unless vanilla's toggle crouch is on already.
     pub toggle_sneak: bool,
-    /// Starling's: how the stick moves on a server (`game/remote.rs`); a server may also have
+    /// Starexx's: how the stick moves on a server (`game/remote.rs`); a server may also have
     /// one of its own (`stick_memory`).
     pub server_stick: ServerStick,
-    /// Starling's: ask which [`ServerStick`] to use when a server keeps pulling the player
+    /// Starexx's: ask which [`ServerStick`] to use when a server keeps pulling the player
     /// back while the stick moves it.
     pub stick_prompt: bool,
     /// LT + A on a recipe crafts on every server, not only in single player and on LAN worlds

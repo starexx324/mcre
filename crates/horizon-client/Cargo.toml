@@ -114,7 +114,7 @@ winit = { version = "0.30.13", features = ["android-native-activity"] }
 jni = "0.21.1"
 # Horizon Android's launcher (ha_launcher/): the accounts it lists and signs in, the links it
 # checks, and the skins it reads and draws in the wardrobe.
-starling-account = { path = "../starling-account" }
+starexx-account = { path = "../starexx-account" }
 # Its proxy settings and the Java mods' checks, as Horizon's launcher shares them.
 horizon-port-pack = { path = "../horizon-port-pack" }
 url = "2"

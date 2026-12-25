@@ -126,7 +126,7 @@ pub struct CustomButton {
     pub toggle: bool,
 }
 
-/// What a custom button can wear: `starling:touch/custom_<name>` and its `_pressed`
+/// What a custom button can wear: `starexx:touch/custom_<name>` and its `_pressed`
 /// (packaging/touch/make.py draws them).
 pub const CUSTOM_ICONS: [&str; 15] = [
     "star", "heart", "shield", "skull", "home", "crown", "flag", "plus", "check", "cross",

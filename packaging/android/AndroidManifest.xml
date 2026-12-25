@@ -25,7 +25,7 @@
         android:requestLegacyExternalStorage="true"
         android:extractNativeLibs="true">
         <activity
-            android:name="com.starexx.minecraft.GameActivity"
+            android:name="live.starexx.rt.GameActivity"
             android:exported="true"
             android:launchMode="singleTask"
             android:screenOrientation="sensorLandscape"
@@ -36,8 +36,8 @@
             <meta-data android:name="android.app.func_name" android:value="game_on_create" />
         </activity>
         <activity-alias
-            android:name="com.starexx.minecraft.MainDefault"
-            android:targetActivity="com.starexx.minecraft.GameActivity"
+            android:name="live.starexx.rt.MainDefault"
+            android:targetActivity="live.starexx.rt.GameActivity"
             android:enabled="true"
             android:exported="true"
             android:icon="@mipmap/ic_launcher"
@@ -51,8 +51,8 @@
             <meta-data android:name="android.app.func_name" android:value="game_on_create" />
         </activity-alias>
         <activity-alias
-            android:name="com.starexx.minecraft.MainMono"
-            android:targetActivity="com.starexx.minecraft.GameActivity"
+            android:name="live.starexx.rt.MainMono"
+            android:targetActivity="live.starexx.rt.GameActivity"
             android:enabled="false"
             android:exported="true"
             android:icon="@mipmap/ic_launcher_mono"
@@ -66,7 +66,7 @@
             <meta-data android:name="android.app.func_name" android:value="game_on_create" />
         </activity-alias>
         <activity
-            android:name="com.starexx.minecraft.LauncherActivity"
+            android:name="live.starexx.rt.LauncherActivity"
             android:exported="true"
             android:process=":launcher"
             android:taskAffinity="@APPLICATION_ID@.launcher"
@@ -106,30 +106,30 @@
             </intent-filter>
         </activity>
         <activity
-            android:name="com.starexx.minecraft.ControlEditorActivity"
+            android:name="live.starexx.rt.ControlEditorActivity"
             android:exported="false"
             android:screenOrientation="behind"
             android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden|keyboard|navigation|uiMode"
             android:windowSoftInputMode="adjustResize"
             android:theme="@style/App.ControlEditor" />
         <activity
-            android:name="com.starexx.minecraft.TelemetryActivity"
+            android:name="live.starexx.rt.TelemetryActivity"
             android:exported="true"
             android:process=":telemetry"
             android:screenOrientation="sensorLandscape"
             android:theme="@style/App.Game"
             android:hardwareAccelerated="false" />
         <service
-            android:name="com.starexx.minecraft.WorkService"
+            android:name="live.starexx.rt.WorkService"
             android:exported="false"
             android:foregroundServiceType="dataSync" />
         <provider
-            android:name="com.starexx.minecraft.UpdateProvider"
+            android:name="live.starexx.rt.UpdateProvider"
             android:authorities="@APPLICATION_ID@.updates"
             android:exported="false"
             android:grantUriPermissions="true" />
         <provider
-            android:name="com.starexx.minecraft.GameFolderProvider"
+            android:name="live.starexx.rt.GameFolderProvider"
             android:authorities="@APPLICATION_ID@.documents"
             android:exported="true"
             android:process=":documents"

@@ -1,4 +1,4 @@
-//! Horizon on Android (Starling): the cdylib's entry points.
+//! Horizon on Android (Starexx): the cdylib's entry points.
 //!
 //! The crate root of horizon-android (crates/horizon-android/Cargo.toml). Android and the JVM look
 //! these up by name in the library, so they live here, in the library that is linked last; each
@@ -113,7 +113,7 @@ fn native_libraries() -> (
 
 /// `MainActivity.onStorage`, called on the UI thread before the game's thread starts.
 #[unsafe(no_mangle)]
-extern "system" fn Java_com_starexx_minecraft_MainActivity_onStorage(
+extern "system" fn Java_live_starexx_rt_MainActivity_onStorage(
     mut env: jni::JNIEnv,
     _class: jni::objects::JClass,
     folder: jni::objects::JString,
@@ -128,7 +128,7 @@ extern "system" fn Java_com_starexx_minecraft_MainActivity_onStorage(
 
 /// `MainActivity.nativeDocumentResult`: the launcher's file picker answered (request 4101).
 #[unsafe(no_mangle)]
-extern "system" fn Java_com_starexx_minecraft_MainActivity_nativeDocumentResult(
+extern "system" fn Java_live_starexx_rt_MainActivity_nativeDocumentResult(
     env: jni::JNIEnv,
     activity: jni::objects::JObject,
     request: i32,
@@ -140,7 +140,7 @@ extern "system" fn Java_com_starexx_minecraft_MainActivity_nativeDocumentResult(
 
 /// `MainActivity.onImeHeight` (packaging/android/java), called on the UI thread.
 #[unsafe(no_mangle)]
-extern "system" fn Java_com_starexx_minecraft_MainActivity_onImeHeight(
+extern "system" fn Java_live_starexx_rt_MainActivity_onImeHeight(
     _env: *mut std::ffi::c_void,
     _class: *mut std::ffi::c_void,
     pixels: i32,
@@ -150,7 +150,7 @@ extern "system" fn Java_com_starexx_minecraft_MainActivity_onImeHeight(
 
 /// `MainActivity.onSafeInsets` (packaging/android/java), called on the UI thread.
 #[unsafe(no_mangle)]
-extern "system" fn Java_com_starexx_minecraft_MainActivity_onSafeInsets(
+extern "system" fn Java_live_starexx_rt_MainActivity_onSafeInsets(
     _env: *mut std::ffi::c_void,
     _class: *mut std::ffi::c_void,
     left: i32,
@@ -163,7 +163,7 @@ extern "system" fn Java_com_starexx_minecraft_MainActivity_onSafeInsets(
 
 /// `TextMirror.onMirrorEdit`, called on the UI thread.
 #[unsafe(no_mangle)]
-extern "system" fn Java_com_starexx_minecraft_TextMirror_onMirrorEdit(
+extern "system" fn Java_live_starexx_rt_TextMirror_onMirrorEdit(
     mut env: jni::JNIEnv,
     _class: jni::objects::JClass,
     text: jni::objects::JString,
@@ -179,7 +179,7 @@ extern "system" fn Java_com_starexx_minecraft_TextMirror_onMirrorEdit(
 
 /// `TextMirror.onMirrorAction`, called on the UI thread.
 #[unsafe(no_mangle)]
-extern "system" fn Java_com_starexx_minecraft_TextMirror_onMirrorAction(
+extern "system" fn Java_live_starexx_rt_TextMirror_onMirrorAction(
     _env: *mut std::ffi::c_void,
     _class: *mut std::ffi::c_void,
 ) {
@@ -188,7 +188,7 @@ extern "system" fn Java_com_starexx_minecraft_TextMirror_onMirrorAction(
 
 /// `TextMirror.onMirrorKey`, called on the UI thread.
 #[unsafe(no_mangle)]
-extern "system" fn Java_com_starexx_minecraft_TextMirror_onMirrorKey(
+extern "system" fn Java_live_starexx_rt_TextMirror_onMirrorKey(
     _env: *mut std::ffi::c_void,
     _class: *mut std::ffi::c_void,
     code: i32,
@@ -198,7 +198,7 @@ extern "system" fn Java_com_starexx_minecraft_TextMirror_onMirrorKey(
 
 /// `MainActivity.onPointerCaptureLost`, called on the UI thread.
 #[unsafe(no_mangle)]
-extern "system" fn Java_com_starexx_minecraft_MainActivity_onPointerCaptureLost(
+extern "system" fn Java_live_starexx_rt_MainActivity_onPointerCaptureLost(
     _env: *mut std::ffi::c_void,
     _class: *mut std::ffi::c_void,
 ) {
@@ -207,7 +207,7 @@ extern "system" fn Java_com_starexx_minecraft_MainActivity_onPointerCaptureLost(
 
 /// `MainActivity.onAlertChoice`, called on the UI thread when a native AlertDialog button is tapped.
 #[unsafe(no_mangle)]
-extern "system" fn Java_com_starexx_minecraft_MainActivity_onAlertChoice(
+extern "system" fn Java_live_starexx_rt_MainActivity_onAlertChoice(
     _env: *mut std::ffi::c_void,
     _class: *mut std::ffi::c_void,
     id: i32,
@@ -218,7 +218,7 @@ extern "system" fn Java_com_starexx_minecraft_MainActivity_onAlertChoice(
 
 /// The system diagnostics window calls this on its worker, without starting the game.
 #[unsafe(no_mangle)]
-extern "system" fn Java_com_starexx_minecraft_TelemetryActivity_makeReport(
+extern "system" fn Java_live_starexx_rt_TelemetryActivity_makeReport(
     mut env: jni::JNIEnv,
     activity: jni::objects::JObject,
     private: jni::objects::JString,
@@ -256,7 +256,7 @@ extern "system" fn Java_com_starexx_minecraft_TelemetryActivity_makeReport(
 
 /// `MainActivity.onScreenshotTaken`, called when Android detects a screenshot.
 #[unsafe(no_mangle)]
-extern "system" fn Java_com_starexx_minecraft_MainActivity_onScreenshotTaken(
+extern "system" fn Java_live_starexx_rt_MainActivity_onScreenshotTaken(
     _env: *mut std::ffi::c_void,
     _class: *mut std::ffi::c_void,
 ) {

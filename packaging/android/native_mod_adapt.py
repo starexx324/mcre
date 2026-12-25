@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Native mods made before Horizon split its client into crates, pointed at where things went.
 
-A mod names what it hooks by crate and module, and is built by Horizon at the commit it pins. Starling
+A mod names what it hooks by crate and module, and is built by Horizon at the commit it pins. Starexx
 builds every mod at its own commit (native_build.sh), and at that commit `horizon_client` holds only the
 game module and a glob of `horizon_client_lib`, which horizon-mixins can't look through. The manifests
 are pointed at where things went, and the mods' calls to what changed its shape since are brought up to
@@ -155,7 +155,7 @@ CHANGED = (
     # A map slot always, as the old claim gave one.
     (r"let \((\w+), (\w+)\) = ([\w.]+\.slots)\.claim\(", r"let (\1, \2) = \3.claim_old("),
     # A mob's layers with `render_with`'s parameters (the split's also hands back posed parts).
-    (r"\bhorizon_client::mobs::render::render_layers\b(?!\s*\()", "horizon_client::starling_mod_api::render_layers_old"),
+    (r"\bhorizon_client::mobs::render::render_layers\b(?!\s*\()", "horizon_client::starexx_mod_api::render_layers_old"),
     # A text keeps its spans to itself now: built with `Span::new` and `Text::from_spans`, joined with
     # `push`, coloured underneath with `with_color` (each span's own colour stays).
     (
@@ -220,7 +220,7 @@ def with_arguments(text, call, count, new):
 
 
 # Calls of a helper whose new shape takes other arguments, by how many they pass: the old shape
-# Starling keeps as `<name>_old` (game/starling/native_compat.rs).
+# Starexx keeps as `<name>_old` (game/starexx/native_compat.rs).
 OLD_SHAPES = (
     (".native_text_width(", 1, ".native_text_width_old("),
     # Untinted, before it took a tint.
@@ -265,15 +265,15 @@ def old_shapes(text):
 
 
 def old_api(text):
-    """The client's old `mod_api` module, which Horizon made the `mod_api` crate: Starling keeps it
-    with its old names as `starling_mod_api` (a module named `mod_api` would be ambiguous with the
+    """The client's old `mod_api` module, which Horizon made the `mod_api` crate: Starexx keeps it
+    with its old names as `starexx_mod_api` (a module named `mod_api` would be ambiguous with the
     crate). NBT moved from horizon-world to horizon-core."""
-    text = re.sub(r"\buse (horizon_client|crate)::mod_api;", r"use \1::starling_mod_api as mod_api;", text)
+    text = re.sub(r"\buse (horizon_client|crate)::mod_api;", r"use \1::starexx_mod_api as mod_api;", text)
     text = re.sub(r"\bhorizon_world::nbt\b", "horizon_core::nbt", text)
     # The mods crate is horizon-mod-package now, with the same modules.
     text = re.sub(r"\bhorizon_mods(?=::)", "horizon_mod_package", text)
     text = text.replace("crates/horizon-mods/", "crates/horizon-mod-package/")
-    return re.sub(r"\b(horizon_client|crate)::mod_api\b", r"\1::starling_mod_api", text)
+    return re.sub(r"\b(horizon_client|crate)::mod_api\b", r"\1::starexx_mod_api", text)
 
 
 def modded_fluids(text):
@@ -316,7 +316,7 @@ def guest_loops(text):
 def old_panel(text):
     """A recipe panel made before a result could have a chance and a recipe fluids (it builds
     `NativeRecipeView` without `fluid_inputs`): its views and recipe calls take the old shape
-    Starling keeps (game/starling/native_compat.rs), and the stacks its events bring come by item id
+    Starexx keeps (game/starexx/native_compat.rs), and the stacks its events bring come by item id
     as they did."""
     if not re.search(r"\bNativeRecipeView\s*\{", text) or "fluid_inputs" in text:
         return text
@@ -324,7 +324,7 @@ def old_panel(text):
     text = re.sub(r"\.native_panel_recipes\(", ".native_panel_recipes_old(", text)
     return re.sub(
         r"(\bstack:\s*)(stack_of|stack)\((\w+)\)",
-        r"\1\2(&horizon_client::starling_mod_api::native_stack_old(\3))",
+        r"\1\2(&horizon_client::starexx_mod_api::native_stack_old(\3))",
         text,
     )
 
@@ -570,9 +570,9 @@ def relocate_file(path, tree, source):
     return path
 
 
-# The hook catalog Starling 0.8.0 had (its native-hooks.json): a named hook it listed and the game no
+# The hook catalog Starexx 0.8.0 had (its native-hooks.json): a named hook it listed and the game no
 # longer does (`hook = "frame"`) is resolved to where its function is now (the old hooks are in
-# game/starling/native_compat.rs).
+# game/starexx/native_compat.rs).
 OLD_CATALOG = pathlib.Path(__file__).with_name("native-hooks-0.8.json")
 
 
@@ -599,7 +599,7 @@ def complete_catalog(source, tree):
         added += 1
     catalog_file.write_text(json.dumps(catalog, indent=2), encoding="utf-8")
     if added:
-        print(f"native_mod_adapt: {added} hooks of Starling 0.8.0's catalog added to native-hooks.json")
+        print(f"native_mod_adapt: {added} hooks of Starexx 0.8.0's catalog added to native-hooks.json")
     return {(hook["name"], hook["version"]): hook["target"] for hook in catalog["hooks"]}
 
 
@@ -634,8 +634,8 @@ def rebind(text, tree, hooks):
                 block,
             )
         # Bindings to parameters the function no longer has, or the game borrowed to change
-        # (`&mut *self`) where the function only reads it now (`&self`), when Starling keeps the
-        # old one beside it as `<name>_old` (game/starling/native_compat.rs): the old one.
+        # (`&mut *self`) where the function only reads it now (`&self`), when Starexx keeps the
+        # old one beside it as `<name>_old` (game/starexx/native_compat.rs): the old one.
         used = set()
         for value in re.findall(r'value\s*=\s*"([^"]*)"', block):
             used.update(re.findall(r"\b([a-z_]\w*)\b", value))

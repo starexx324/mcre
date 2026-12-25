@@ -1,14 +1,14 @@
-//! Starling's switchable Microsoft, Ely.by and offline profiles inside the game (crate starling-account; a phone has no
+//! Starexx's switchable Microsoft, Ely.by and offline profiles inside the game (crate starexx-account; a phone has no
 //! launcher to sign in for it): the secrets sealed by the platform's keystore (the Android
 //! Keystore) in the private folder, the account list beside them, and the session handed to
 //! [`crate::auth`] for online-mode servers, renewed in the background before it runs out. The
 //! game's official files are fetched from Mojang's servers here too. Without a
-//! keystore (a desktop build, `STARLING_ACCOUNTS=1`) the secrets stay in memory for the run.
-pub use starling_account::files::Progress;
-use starling_account::files::{Pins, Sources, Wanted};
-pub use starling_account::skins::ELY_SKINS;
-pub use starling_account::{Account, Provider, SignInStage};
-use starling_account::{Endpoints, MemoryStore, SecretStore, SignIn, SignInState};
+//! keystore (a desktop build, `STAREXX_ACCOUNTS=1`) the secrets stay in memory for the run.
+pub use starexx_account::files::Progress;
+use starexx_account::files::{Pins, Sources, Wanted};
+pub use starexx_account::skins::ELY_SKINS;
+pub use starexx_account::{Account, Provider, SignInStage};
+use starexx_account::{Endpoints, MemoryStore, SecretStore, SignIn, SignInState};
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard, OnceLock, PoisonError};
@@ -20,9 +20,9 @@ const RENEW_EVERY: Duration = Duration::from_secs(20 * 60);
 const FILES_DONE: &str = "files.json";
 
 /// Whether the game signs in itself: on Android, or on a desktop asked to
-/// (`STARLING_ACCOUNTS=1`; the launcher signs in there otherwise).
+/// (`STAREXX_ACCOUNTS=1`; the launcher signs in there otherwise).
 pub fn in_game() -> bool {
-    crate::platform::registered() || std::env::var_os("STARLING_ACCOUNTS").is_some_and(|v| v == "1")
+    crate::platform::registered() || std::env::var_os("STAREXX_ACCOUNTS").is_some_and(|v| v == "1")
 }
 
 /// The private folder holding `accounts.json` and the sealed secrets.
@@ -117,15 +117,15 @@ pub fn store() -> Arc<dyn SecretStore> {
 
 /// Hand `account`'s session to the game: online-mode servers join with it, worlds open with its
 /// name.
-fn use_session(account: &Account, secrets: &starling_account::Secrets) -> Result<(), String> {
+fn use_session(account: &Account, secrets: &starexx_account::Secrets) -> Result<(), String> {
     let uuid = account
         .uuid_u128()
         .ok_or("The Minecraft profile has no valid UUID.")?;
     let mut session = match account.provider {
-        starling_account::Provider::Microsoft => {
+        starexx_account::Provider::Microsoft => {
             crate::auth::AuthSession::new(&account.name, uuid, secrets.access_token())
         }
-        starling_account::Provider::Ely => {
+        starexx_account::Provider::Ely => {
             crate::auth::AuthSession::ely(&account.name, uuid, secrets.access_token())
         }
     };
@@ -144,7 +144,7 @@ pub enum State {
     Resuming,
     /// Asking Microsoft for a code.
     Starting,
-    Progress(starling_account::SignInStage),
+    Progress(starexx_account::SignInStage),
     /// Waiting for the player at `link` with `code`.
     Code {
         code: String,
@@ -175,7 +175,7 @@ pub enum Files {
 
 #[derive(Default)]
 struct Shared {
-    profiles: Option<starling_account::Accounts>,
+    profiles: Option<starexx_account::Accounts>,
     generation: u64,
     state: State,
     files: Files,
@@ -214,17 +214,17 @@ pub fn files() -> Files {
 }
 
 /// Saved profiles, including offline names; metadata only, never credentials.
-pub fn profiles() -> starling_account::Accounts {
+pub fn profiles() -> starexx_account::Accounts {
     shared()
         .profiles
-        .get_or_insert_with(|| starling_account::Accounts::load(&dir()))
+        .get_or_insert_with(|| starexx_account::Accounts::load(&dir()))
         .clone()
 }
 
 #[cfg(target_os = "android")]
 pub fn reflect_cape(key: &str, cape: Option<String>) {
     let mut state = shared();
-    state.profiles = Some(starling_account::Accounts::load(&dir()));
+    state.profiles = Some(starexx_account::Accounts::load(&dir()));
     if let State::SignedIn(account) = &mut state.state
         && account.key() == key
     {
@@ -240,13 +240,13 @@ pub fn player_name() -> Option<String> {
 }
 
 /// The playing profile, read once and kept like `profiles`.
-fn player() -> Option<starling_account::Player> {
+fn player() -> Option<starexx_account::Player> {
     if !in_game() {
         return None;
     }
     shared()
         .profiles
-        .get_or_insert_with(|| starling_account::Accounts::load(&dir()))
+        .get_or_insert_with(|| starexx_account::Accounts::load(&dir()))
         .player()
 }
 
@@ -260,7 +260,7 @@ pub fn player_key() -> Option<String> {
 /// an upload): its URL and whether its arms are slim.
 pub fn player_skin() -> Option<(String, bool)> {
     match player()? {
-        starling_account::Player::Account(account) if account.provider == Provider::Microsoft => {
+        starexx_account::Player::Account(account) if account.provider == Provider::Microsoft => {
             account.skin.map(|(url, model)| (url, model == "slim"))
         }
         _ => None,
@@ -268,11 +268,11 @@ pub fn player_skin() -> Option<(String, bool)> {
 }
 
 /// The playing Ely.by account's skin as Ely.by named it at the sign-in or the last renewal
-/// (`starling_account::ely`, kept with the account): its URL and whether its arms are slim. None
+/// (`starexx_account::ely`, kept with the account): its URL and whether its arms are slim. None
 /// for another profile, or an Ely.by account Ely.by named no skin for.
 pub fn ely_skin() -> Option<(String, bool)> {
     match player()? {
-        starling_account::Player::Account(account) if account.provider == Provider::Ely => {
+        starexx_account::Player::Account(account) if account.provider == Provider::Ely => {
             account.skin.map(|(url, model)| (url, model == "slim"))
         }
         _ => None,
@@ -283,7 +283,7 @@ pub fn ely_skin() -> Option<(String, bool)> {
 /// how the last upload there went), Ely.by's website, or nowhere for an offline one.
 pub fn skin_cloud() -> crate::own_skin::Cloud {
     use crate::own_skin::{Cloud, Upload};
-    let Some(starling_account::Player::Account(account)) = player() else {
+    let Some(starexx_account::Player::Account(account)) = player() else {
         return Cloud::Local;
     };
     match account.provider {
@@ -311,7 +311,7 @@ pub fn upload_skin(key: String, png: Vec<u8>, slim: bool) -> bool {
         s.skin_upload = Some((key.clone(), Upload::Sending));
     }
     std::thread::spawn(move || {
-        let result = starling_account::skins::upload_skin(
+        let result = starexx_account::skins::upload_skin(
             &Endpoints::live(),
             store().as_ref(),
             &dir(),
@@ -320,7 +320,7 @@ pub fn upload_skin(key: String, png: Vec<u8>, slim: bool) -> bool {
             slim,
         );
         let mut s = shared();
-        s.profiles = Some(starling_account::Accounts::load(&dir()));
+        s.profiles = Some(starexx_account::Accounts::load(&dir()));
         let upload = match result {
             Ok(account) => {
                 if let State::SignedIn(playing) = &mut s.state
@@ -331,7 +331,7 @@ pub fn upload_skin(key: String, png: Vec<u8>, slim: bool) -> bool {
                 Upload::Sent
             }
             Err(e) => {
-                log::warn!("Starling: the skin was not uploaded: {e}");
+                log::warn!("Starexx: the skin was not uploaded: {e}");
                 Upload::Failed(e)
             }
         };
@@ -352,18 +352,18 @@ fn begin(state: State) -> (u64, Arc<AtomicBool>) {
 }
 
 fn renew(generation: u64) -> Result<State, String> {
-    let session = starling_account::session(&Endpoints::live(), store().as_ref(), &dir())?;
+    let session = starexx_account::session(&Endpoints::live(), store().as_ref(), &dir())?;
     let s = shared();
     if s.generation != generation {
-        return Err("starling.account.error.cancelled".into());
+        return Err("starexx.account.error.cancelled".into());
     }
     if let Some((account, secrets)) = session {
         use_session(&account, &secrets)?;
         Ok(State::SignedIn(account))
     } else {
         crate::auth::clear_current();
-        Ok(match starling_account::Accounts::load(&dir()).player() {
-            Some(starling_account::Player::Offline(name)) => State::OfflineProfile(name),
+        Ok(match starexx_account::Accounts::load(&dir()).player() {
+            Some(starexx_account::Player::Offline(name)) => State::OfflineProfile(name),
             _ => State::Offline,
         })
     }
@@ -372,8 +372,8 @@ fn finish(generation: u64, result: Result<State, String>) {
     let should_drop_temp = matches!(&result, Ok(State::SignedIn(_)))
         || matches!(&result, Ok(State::OfflineProfile(name)) if name != "Player");
     if should_drop_temp {
-        let temp_key = starling_account::Player::Offline("Player".into()).key();
-        let _ = starling_account::remove_profile_if(
+        let temp_key = starexx_account::Player::Offline("Player".into()).key();
+        let _ = starexx_account::remove_profile_if(
             store().as_ref(),
             &dir(),
             &temp_key,
@@ -382,7 +382,7 @@ fn finish(generation: u64, result: Result<State, String>) {
     }
     let mut s = shared();
     if s.generation == generation {
-        s.profiles = Some(starling_account::Accounts::load(&dir()));
+        s.profiles = Some(starexx_account::Accounts::load(&dir()));
         s.state = result.unwrap_or_else(State::Failed);
         s.cancel = None;
     }
@@ -411,7 +411,7 @@ fn keep_renewing() {
                 match renew(generation) {
                     Ok(state) => finish(generation, Ok(state)),
                     Err(_) => log::warn!(
-                        "Starling: background account renewal failed; open Accounts to sign in again."
+                        "Starexx: background account renewal failed; open Accounts to sign in again."
                     ),
                 }
             }
@@ -425,7 +425,7 @@ pub fn select(key: String) {
         if cancel.load(Ordering::Relaxed) {
             return;
         }
-        let result = starling_account::activate_profile(
+        let result = starexx_account::activate_profile(
             &Endpoints::live(),
             store().as_ref(),
             &dir(),
@@ -443,11 +443,11 @@ pub fn add_offline(name: String) {
             return;
         }
         let result =
-            starling_account::add_offline_if(&dir(), &name, &|| cancel.load(Ordering::Relaxed))
+            starexx_account::add_offline_if(&dir(), &name, &|| cancel.load(Ordering::Relaxed))
                 .and_then(|()| {
                     if name != "Player" {
-                        let temp_key = starling_account::Player::Offline("Player".into()).key();
-                        let _ = starling_account::remove_profile_if(
+                        let temp_key = starexx_account::Player::Offline("Player".into()).key();
+                        let _ = starexx_account::remove_profile_if(
                             store().as_ref(),
                             &dir(),
                             &temp_key,
@@ -465,7 +465,7 @@ pub fn remove(key: String) {
         if cancel.load(Ordering::Relaxed) {
             return;
         }
-        let result = starling_account::remove_profile_if(store().as_ref(), &dir(), &key, &|| {
+        let result = starexx_account::remove_profile_if(store().as_ref(), &dir(), &key, &|| {
             cancel.load(Ordering::Relaxed)
         })
         .and_then(|()| renew(generation));
@@ -476,11 +476,11 @@ pub fn sign_in_ely(username: String, password: String, otp: String) {
     let (generation, cancel) = begin(State::Starting);
     let working = KeepWorking::new(
         &format!("sign-in-{generation}"),
-        &crate::lang::get("starling.account.ely_working"),
+        &crate::lang::get("starexx.account.ely_working"),
     );
     std::thread::spawn(move || {
         let _working = working;
-        let result = starling_account::keep_ely(
+        let result = starexx_account::keep_ely(
             store().as_ref(),
             &dir(),
             &username,
@@ -573,8 +573,8 @@ pub fn probe_download_size() {
             libraries: true,
             assets: true,
         };
-        let pins = Pins::starling();
-        let res = starling_account::files::estimate_size_split(
+        let pins = Pins::starexx();
+        let res = starexx_account::files::estimate_size_split(
             &Sources::live(),
             &pins,
             &files_root(),
@@ -618,7 +618,7 @@ pub fn download_files() {
             let progress = |p: Progress| {
                 if p.files == 0 && p.transfer_started.is_none() {
                     log::info!(
-                        "Starling: verifying and fetching {} game files ({} MB)",
+                        "Starexx: verifying and fetching {} game files ({} MB)",
                         p.files_total,
                         p.bytes_total / 1_000_000
                     );
@@ -633,9 +633,9 @@ pub fn download_files() {
                 libraries: true,
                 assets: true,
             };
-            let pins = Pins::starling();
+            let pins = Pins::starexx();
             let assets = assets_root();
-            let installed = starling_account::files::download_split(
+            let installed = starexx_account::files::download_split(
                 &Sources::live(),
                 &pins,
                 &root,
@@ -656,7 +656,7 @@ pub fn download_files() {
         s.files = match result {
             Ok(()) => {
                 log::info!(
-                    "Starling: game files verified in {:.1} s",
+                    "Starexx: game files verified in {:.1} s",
                     started.elapsed().as_secs_f64()
                 );
                 Files::Ready

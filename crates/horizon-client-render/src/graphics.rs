@@ -1050,10 +1050,10 @@ pub fn auto_shader_scale() -> f32 {
 }
 
 /// A pack made to be cheap, which keeps the player's resolution and draws no depth first:
-/// Starling Visuals and MakeUp Ultra Fast.
+/// Starexx Visuals and MakeUp Ultra Fast.
 pub fn light_shader_pack(name: &str) -> bool {
     let name = name.replace(['-', '_', ' '], "").to_ascii_lowercase();
-    name.starts_with("starlingvisuals") || name.starts_with("makeup")
+    name.starts_with("starexxvisuals") || name.starts_with("makeup")
 }
 
 impl Graphics {
@@ -1356,7 +1356,7 @@ impl Graphics {
                 "rayTracing" => g.ray_tracing = flag(g.ray_tracing),
                 "graphicsApi" => g.api = GraphicsApi::from_name(value).unwrap_or_default(),
                 "pickedShaderPack" => g.shader_pack = value.to_owned(),
-                // Starling's pick before it took this page's key (`off`: none).
+                // Starexx's pick before it took this page's key (`off`: none).
                 "shaders" if g.shader_pack.is_empty() && value != "off" => {
                     g.shader_pack = value.to_owned()
                 }
@@ -1509,7 +1509,7 @@ impl Graphics {
         // raises its server thread). Leaving two idled a core of a 4-thread
         // laptop while a world loaded: a teleport there took ~15% longer. On Apple
         // silicon only the performance cores count (horizon_threads::default_workers).
-        // A phone leaves two, as Starling was measured with: half its cores are small ones, and
+        // A phone leaves two, as Starexx was measured with: half its cores are small ones, and
         // a hot phone slows every core down.
         let auto = if cfg!(target_os = "android") {
             horizon_threads::worker_count().saturating_sub(2).max(1)

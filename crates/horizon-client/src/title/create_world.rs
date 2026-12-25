@@ -59,7 +59,7 @@ pub struct WorldOptions {
     /// The folder of packs for the new world (vanilla's `mcworld-`
     /// temporary folder), made when Data Packs first opens.
     pub pack_dir: Option<std::path::PathBuf>,
-    /// Starling: the content mods adding blocks or items the world plays with; none chosen, the
+    /// Starexx: the content mods adding blocks or items the world plays with; none chosen, the
     /// ones running now (world_content.rs).
     pub mods: Option<std::collections::BTreeSet<String>>,
     /// Additional repository sources retained for this creation configuration (not kept in the

@@ -1,4 +1,4 @@
-//! Android hooks of the game (Starling): what `game` reaches through `crate::android::`, and the
+//! Android hooks of the game (Starexx): what `game` reaches through `crate::android::`, and the
 //! process's start-up on a NativeActivity.
 //!
 //! The cdylib (horizon-android, `android_lib.rs`) is only the entry points Android and the JVM look
@@ -7,7 +7,7 @@
 //! game folder as the current directory and `HORIZON_HOME`, the command line) and then starts the
 //! game as `entry::main` does.
 //!
-//! The game folder is `Starling` in shared storage once the player allows it (MainActivity
+//! The game folder is `Starexx` in shared storage once the player allows it (MainActivity
 //! says so before this starts), else the app's own files. The prepared resources, the caches,
 //! the import inbox and the test arguments always stay in the app's own files
 //! (`HORIZON_PRIVATE`).
@@ -18,7 +18,7 @@ use winit::platform::android::activity::AndroidApp;
 
 static APP: OnceLock<AndroidApp> = OnceLock::new();
 static ARGS: OnceLock<Vec<String>> = OnceLock::new();
-/// Shared storage's Starling folder, when the player allowed the app to use it.
+/// Shared storage's Starexx folder, when the player allowed the app to use it.
 static SHARED_FOLDER: OnceLock<PathBuf> = OnceLock::new();
 
 /// `MainActivity.onStorage`, called on the UI thread before the game's thread starts.
@@ -459,7 +459,7 @@ fn open_link(url: &str) -> bool {
     .unwrap_or(false)
 }
 
-/// Whether the player has allowed the Starling folder in shared storage (now: they may have just
+/// Whether the player has allowed the Starexx folder in shared storage (now: they may have just
 /// come back from the setting).
 pub fn file_access_allowed() -> bool {
     with_activity(|env, activity| {
@@ -545,8 +545,8 @@ pub fn hide_keyboard() {
 /// asks for comes back to the game, not to the launcher (ha_launcher).
 pub fn restart_app() {
     restart_app_saying(&horizon_client::lang::get_or(
-        "starling.restart.again",
-        "Starting Starling again…",
+        "starexx.restart.again",
+        "Starting Starexx again…",
     ));
 }
 
@@ -593,7 +593,7 @@ fn keep_restart_look() {
     .map(|c| format!("{:08x}", argb(c)))
     .join(" ");
     if let Err(e) = std::fs::write(logging::private_home().join("restart-look"), look) {
-        log::warn!("Starling: the restart screen's colours were not kept: {e}");
+        log::warn!("Starexx: the restart screen's colours were not kept: {e}");
     }
 }
 
@@ -707,14 +707,14 @@ fn game_folder(private: &Path, notes: &mut Vec<String>) -> PathBuf {
             match std::fs::rename(&earlier, shared) {
                 Ok(()) => {
                     notes.push(format!(
-                        "Minecraft Rust: renamed {} to {}",
+                        "RTLauncher: renamed {} to {}",
                         earlier.display(),
                         shared.display()
                     ));
                     break;
                 }
                 Err(e) => notes.push(format!(
-                    "Minecraft Rust: could not rename {} to {}: {e}",
+                    "RTLauncher: could not rename {} to {}: {e}",
                     earlier.display(),
                     shared.display()
                 )),
@@ -724,7 +724,7 @@ fn game_folder(private: &Path, notes: &mut Vec<String>) -> PathBuf {
     let probe = shared.join(".folder-probe");
     if let Err(e) = std::fs::create_dir_all(shared).and_then(|()| std::fs::write(&probe, b"")) {
         notes.push(format!(
-            "Minecraft Rust: cannot use {}: {e}",
+            "RTLauncher: cannot use {}: {e}",
             shared.display()
         ));
         ensure_starexx_tree(private);
@@ -734,13 +734,13 @@ fn game_folder(private: &Path, notes: &mut Vec<String>) -> PathBuf {
     if !has_saved_settings(shared) && has_saved_settings(private) {
         match move_player_files(private, shared) {
             Ok(n) => notes.push(format!(
-                "Minecraft Rust: moved {n} folders to {} (the old copies are in {})",
+                "RTLauncher: moved {n} folders to {} (the old copies are in {})",
                 shared.display(),
                 private.join("moved-to-shared").display()
             )),
             Err(e) => {
                 notes.push(format!(
-                    "Minecraft Rust: could not move the game folder to {}: {e}; staying in {}",
+                    "RTLauncher: could not move the game folder to {}: {e}; staying in {}",
                     shared.display(),
                     private.display()
                 ));
@@ -1285,7 +1285,7 @@ pub fn warn(message: &str) {
     logcat(log::Level::Warn, message);
 }
 
-/// The game's console lines in logcat, under the tag `starling`.
+/// The game's console lines in logcat, under the tag `starexx`.
 fn logcat(level: log::Level, message: &str) {
     use std::ffi::CString;
     let priority = match level {
@@ -1295,7 +1295,7 @@ fn logcat(level: log::Level, message: &str) {
         log::Level::Debug => 3,
         log::Level::Trace => 2,
     };
-    let tag = c"starling";
+    let tag = c"starexx";
     for line in message.lines() {
         let Ok(text) = CString::new(line.replace('\0', " ")) else {
             continue;
@@ -1590,7 +1590,7 @@ pub fn main(
         for (name, value) in &env {
             std::env::set_var(name, value);
         }
-        // Starling is not Horizon: no live count ping to Horizon's telemetry server (and no
+        // Starexx is not Horizon: no live count ping to Horizon's telemetry server (and no
         // other sending) unless the test arguments ask; a phone has no Discord to show to.
         for (name, value) in [
             ("HORIZON_TELEMETRY_URL", "off"),
@@ -1655,7 +1655,7 @@ pub fn main(
         }
         // Read from the APK's assets, which the app above opens.
         crate::preparer::put_shader_pack(&home);
-        // Load bundled horizon/starling translations immediately so first-run setup UI never shows raw keys.
+        // Load bundled horizon/starexx translations immediately so first-run setup UI never shows raw keys.
         if horizon_client::lang::current().is_none() {
             horizon_client::lang::set(horizon_client::lang::Language::load(&[], "en_us"));
         }

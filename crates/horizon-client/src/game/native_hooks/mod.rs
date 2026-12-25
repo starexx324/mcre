@@ -70,11 +70,11 @@ use mod_api::CommandSource;
 use mod_api::GameMode;
 use mod_api::GameTests;
 pub use mod_api::game::{PhantomSpawnResult, Shake, SleepProblem};
-// Starling: the old names mods made for the old hooks use (game/starling/native_compat.rs).
+// Starexx: the old names mods made for the old hooks use (game/starexx/native_compat.rs).
 #[allow(unused_imports)]
 pub(crate) use super::native_compat::NativeRecipeViewOld;
 #[allow(unused_imports)]
-pub use horizon_client::starling_mod_api::{
+pub use horizon_client::starexx_mod_api::{
     NativeCommand, NativeDispensed, NativeLifecycleContext, NativeMinimap, NativeMod,
     NativePanelEvent, NativeScreenView, NativeServerPlayer, NativeShake, NativeStack, NativeZoom,
 };

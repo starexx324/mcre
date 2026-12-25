@@ -1,8 +1,8 @@
 name: hnmod-compat
 # Whether the website's native mods (.hnmod, horizon-rust.github.io/horizon-mods, written against Horizon's main API)
-# still build on a Starling commit: each mod alone, as a phone's build prepares it, then `cargo ndk check` for
-# arm64-v8a (tools/starling/hnmod_compat.sh), in parallel shards. The summary compares with the mods that built on
-# the last measured Starling (tools/starling/hnmod_compat_baseline.txt) and names every one that no longer does.
+# still build on a Starexx commit: each mod alone, as a phone's build prepares it, then `cargo ndk check` for
+# arm64-v8a (tools/starexx/hnmod_compat.sh), in parallel shards. The summary compares with the mods that built on
+# the last measured Starexx (tools/starexx/hnmod_compat_baseline.txt) and names every one that no longer does.
 #
 # By hand only (each run is a few hours of runner time): Actions > hnmod-compat > Run workflow, or
 #   gh workflow run hnmod-compat.yml --ref BRANCH
@@ -43,7 +43,7 @@ jobs:
         with:
           persist-credentials: false
       - name: The index's native mods, unpacked (no mod code runs)
-        run: python3 -I tools/starling/hnmod_fetch.py "$RUNNER_TEMP/mods"
+        run: python3 -I tools/starexx/hnmod_fetch.py "$RUNNER_TEMP/mods"
       - id: split
         env:
           SHARDS: ${{ inputs.shards }}
@@ -52,7 +52,7 @@ jobs:
           if [ -n "$ONLY" ]; then
             python3 -I -c 'import json, os; print("shards=" + json.dumps([" ".join(os.environ["ONLY"].split())]))' >> "$GITHUB_OUTPUT"
           else
-            echo "shards=$(python3 -I tools/starling/hnmod_fetch.py --shards "${SHARDS:-8}" "$RUNNER_TEMP/mods")" >> "$GITHUB_OUTPUT"
+            echo "shards=$(python3 -I tools/starexx/hnmod_fetch.py --shards "${SHARDS:-8}" "$RUNNER_TEMP/mods")" >> "$GITHUB_OUTPUT"
           fi
       - uses: actions/upload-artifact@v4
         with:
@@ -94,7 +94,7 @@ jobs:
           MODS: ${{ matrix.mods }}
         run: |
           # shellcheck disable=SC2086
-          bash tools/starling/hnmod_compat.sh . "$RUNNER_TEMP/mods" "$RUNNER_TEMP/out" $MODS
+          bash tools/starexx/hnmod_compat.sh . "$RUNNER_TEMP/mods" "$RUNNER_TEMP/out" $MODS
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -114,5 +114,5 @@ jobs:
         with:
           pattern: check-*
           path: ${{ runner.temp }}/results
-      - name: Compare with the last measured Starling
-        run: python3 -I tools/starling/hnmod_compat_summary.py "$RUNNER_TEMP/results" tools/starling/hnmod_compat_baseline.txt >> "$GITHUB_STEP_SUMMARY"
+      - name: Compare with the last measured Starexx
+        run: python3 -I tools/starexx/hnmod_compat_summary.py "$RUNNER_TEMP/results" tools/starexx/hnmod_compat_baseline.txt >> "$GITHUB_STEP_SUMMARY"

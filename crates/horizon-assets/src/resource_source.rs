@@ -372,7 +372,7 @@ impl ResourceSource {
         }
     }
     /// [`Self::read`], but a folder's file from its disk too when the folder's prepared data
-    /// file lacks it: one put there after preparing (Starling's downloaded touch controls),
+    /// file lacks it: one put there after preparing (Starexx's downloaded touch controls),
     /// which `read` reports missing without asking the disk.
     pub fn read_loose(&self, name: &str) -> io::Result<Vec<u8>> {
         match self.0.as_ref() {

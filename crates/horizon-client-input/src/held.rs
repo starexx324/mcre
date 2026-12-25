@@ -45,7 +45,7 @@ impl HeldKeys {
     pub fn raw(&self, key: &KeyCode) -> bool {
         self.held.contains_key(key)
     }
-    /// Starling: [`HeldKeys::raw`] under the name native mods made for Horizon use, from when the
+    /// Starexx: [`HeldKeys::raw`] under the name native mods made for Horizon use, from when the
     /// held keys were a `HashSet<KeyCode>` (`game.keys.contains(&KeyCode::ShiftLeft)`).
     pub fn contains(&self, key: &KeyCode) -> bool {
         self.raw(key)

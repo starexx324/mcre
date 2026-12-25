@@ -335,7 +335,7 @@ pub enum Mode {
         alert: Option<Alert>,
     },
     Multiplayer(crate::multiplayer::Screen),
-    /// Starling's profiles (`accounts`): signing in, switching, the game's files.
+    /// Starexx's profiles (`accounts`): signing in, switching, the game's files.
     Account(account::Screen),
     Realms(crate::realms::Screen),
     /// SafetyScreen: the warning before the first Multiplayer click, with its
@@ -583,7 +583,7 @@ pub fn list_worlds(saves: &Path) -> Vec<WorldEntry> {
         .flatten()
         .filter_map(|e| {
             let path = e.path();
-            // Starling: Calibrate...'s test world (the benchmark's, marked) is never the
+            // Starexx: Calibrate...'s test world (the benchmark's, marked) is never the
             // player's, even while it waits to be deleted.
             if cfg!(target_os = "android") && path.join(crate::benchmark::MARKER).exists() {
                 return None;
@@ -791,7 +791,7 @@ impl Title {
     /// Opens `mode` (`Minecraft.setScreen`). While `gated`, a screen with a
     /// different id waits in `requested` for the game; the same screen again
     /// (its id unchanged) is applied at once.
-    /// Switch the title screen directly to Starling's account selector.
+    /// Switch the title screen directly to Starexx's account selector.
     pub fn open_accounts(&mut self) {
         self.set_mode(Mode::Account(account::Screen::default()));
     }
@@ -1306,7 +1306,7 @@ impl Title {
     pub fn scroll_worlds(&mut self, delta: f32, cursor: (f32, f32), size: (f32, f32)) -> bool {
         self.scroll_worlds_with(delta, cursor, size, true)
     }
-    /// A finger's scroll (Starling, a phone's drag): the lists scroll as under the wheel, but a cycle
+    /// A finger's scroll (Starexx, a phone's drag): the lists scroll as under the wheel, but a cycle
     /// button the finger passes over keeps its value; a tap still cycles it.
     pub fn finger_scroll(&mut self, delta: f32, cursor: (f32, f32), size: (f32, f32)) {
         self.scroll_worlds_with(delta, cursor, size, false);
@@ -2090,7 +2090,7 @@ Would you like to enable the Narrator or visit the Accessibility Settings?",
                     ),
                 ),
             ),
-            Mode::Account(_) => ScreenInfo::new("account", lang::get("starling.account.title")),
+            Mode::Account(_) => ScreenInfo::new("account", lang::get("starexx.account.title")),
             Mode::Realms(screen) => {
                 let info = ScreenInfo::new("realms", lang::get("menu.online"));
                 // `AbstractSelectionList.updateNarration`: the selected entry is a
@@ -4179,7 +4179,7 @@ mod classic_tests {
             let buttons = title.buttons(w, h);
             let cx = (w / 2.0).floor();
             let y = (h / 4.0).floor() + 48.0;
-            // Starling: no Mods icon (Options > Mods), the three centred as in 0.8.0.
+            // Starexx: no Mods icon (Options > Mods), the three centred as in 0.8.0.
             assert!(!buttons.iter().any(|b| b.id == 9));
             for (id, x, enabled, icon) in [
                 (5, cx - 34.0, true, "friends/friends"),
@@ -4275,7 +4275,7 @@ mod classic_tests {
             "gui/title/edition".into(),
             crate::hud::Rect { w: 128, h: 16, ..r },
         );
-        // Starling: three icons, its Mods in Options (as in 0.8.0).
+        // Starexx: three icons, its Mods in Options (as in 0.8.0).
         for (i, icon) in ["friends/friends", "icon/language", "icon/accessibility"]
             .into_iter()
             .enumerate()

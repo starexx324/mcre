@@ -48,7 +48,7 @@ READERS = {
         "crates/horizon-mod-package/tests/index", "docs/modding/src/how-to/native-mods.md", "tools/ci/rust-version",
     ],
     "horizon-client": HORIZON_CLIENT,
-    # Starling's Android library is built from horizon-client's files, like horizon-client-lib.
+    # Starexx's Android library is built from horizon-client's files, like horizon-client-lib.
     "horizon-android": HORIZON_CLIENT,
     # Shares horizon-client's sources, so its unit tests run the same reads.
     "horizon-client-lib": HORIZON_CLIENT,
@@ -90,9 +90,9 @@ READERS = {
     ],
     "horizon-shader-api": ["docs/api/shaders-reference.md", "docs/api/shaders-reference-0.2.md"],
     "horizon-world": ["crates/horizon-core", "Cargo.lock"],
-    # Starling's own crates: the account tests read the research lock, the catalog its launcher's sources.
-    "starling-account": ["research-lock.json"],
-    "starling-catalog": ["launcher/src"],
+    # Starexx's own crates: the account tests read the research lock, the catalog its launcher's sources.
+    "starexx-account": ["research-lock.json"],
+    "starexx-catalog": ["launcher/src"],
     # Commands (tokens, icons, package), not tests: listed so the scan finds nothing unexplained.
     "xtask": [
         "crates/horizon-client/src", "crates/horizon-mod-vocab/src/hooks", "crates/horizon-perf/web",

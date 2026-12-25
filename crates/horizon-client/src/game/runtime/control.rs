@@ -1794,7 +1794,7 @@ impl Game<'_> {
     }
 }
 
-/// `horizon-ctl account ...`: Starling's Microsoft account (`accounts`). The status never holds
+/// `horizon-ctl account ...`: Starexx's Microsoft account (`accounts`). The status never holds
 /// a token: the name, the device code the player types at the link, the game files' progress.
 fn account_control(words: &[&str]) -> Result<Option<Value>> {
     use horizon_client::accounts::{self, Files, State};

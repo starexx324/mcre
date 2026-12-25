@@ -61,7 +61,7 @@ back() {
 back rustup .rustup ro
 back android android ro
 back cargo .cargo rw
-back cache .cache/starling-native rw
+back cache .cache/starexx-native rw
 back source source ro
 back mods job/mods ro
 back out job/out rw

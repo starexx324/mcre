@@ -30,7 +30,7 @@ pub fn native_unsupported(project: &Project) -> bool {
 /// Asked once: the list asks for every row of every frame.
 fn native_mods_load() -> bool {
     static LOADS: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
-    *LOADS.get_or_init(|| match std::env::var("STARLING_STORE_LOADER").as_deref() {
+    *LOADS.get_or_init(|| match std::env::var("STAREXX_STORE_LOADER").as_deref() {
         Ok("1") => true,
         Ok("0") => false,
         _ => std::fs::read_to_string("/proc/self/maps")
@@ -81,7 +81,7 @@ impl RendererMode {
 #[serde(default)]
 pub struct Config {
     pub profile: u32,
-    /// Starling: the app opens straight into this instance, past the launcher; the Launcher
+    /// Starexx: the app opens straight into this instance, past the launcher; the Launcher
     /// button of the title screen and the pause menu comes back here.
     #[serde(default)]
     pub open_directly: bool,
@@ -332,7 +332,7 @@ impl Config {
         }
     }
     /// The rendering mode chosen in the launcher, as the instance's graphics API: OpenGL ES, or
-    /// Starling's own choice (Vulkan, and OpenGL ES after a driver that died starting).
+    /// Starexx's own choice (Vulkan, and OpenGL ES after a driver that died starting).
     pub fn apply_renderer_to_game(&self, home: &Path) {
         use crate::ha_launcher::client::graphics::GraphicsApi;
         let game = self.game_home(home);
@@ -389,7 +389,7 @@ impl Config {
         }
         settings.horizon.cave_culling = true;
         // Entity culling stays the player's choice in the game's Video Settings (three modes).
-        // Starling's game reads the rest from its graphics settings (horizon-graphics.txt): the
+        // Starexx's game reads the rest from its graphics settings (horizon-graphics.txt): the
         // workers' ceiling as their number, and the leaf culling as its Hidden mode, leaving a
         // mode the player chose in Video Settings as it is.
         if self.worker_limit > 0 {
@@ -1243,7 +1243,7 @@ impl Catalog {
                 && self.local.iter().any(|item| {
                     item.kind == crate::ha_launcher::client::content_files::Kind::Mods
                         // The registry's id is its mod's: a package under any name (the
-                        // in-game catalog's `<id>.hmod`, a file opened with Starling) is it.
+                        // in-game catalog's `<id>.hmod`, a file opened with Starexx) is it.
                         && ((project.source == browser::SourceId::Horizon
                             && item.mod_id == project.id)
                             || item.file == format!("{}.hmod", project.id)
@@ -2210,7 +2210,7 @@ mod package_id_tests {
     /// A catalog download is named with its version: the switch is keyed by the manifest's id.
     #[test]
     fn a_mod_is_known_by_its_manifest_id_not_its_file_name() {
-        let dir = std::env::temp_dir().join(format!("starling-mod-id-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("starexx-mod-id-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
         let hmod = dir.join("accelerateddecay-0.2.1.hmod");
         let mut zip = zip::ZipWriter::new(std::fs::File::create(&hmod).unwrap());

@@ -286,7 +286,7 @@ def check(crate: Path):
 
 def vocab_output(path: Path) -> bool:
     """Whether `path` is in horizon-mod-vocab's build script output: `build/horizon-mod-vocab-<hash>/out`, or
-    `build/horizon-mod-vocab/<hash>/out` in the layout newer Cargo writes (Starling: its `checks` builds with
+    `build/horizon-mod-vocab/<hash>/out` in the layout newer Cargo writes (Starexx: its `checks` builds with
     `+stable`, which found none in the old layout's place)."""
     build = path.parent.parent
     return bool(re.fullmatch(r"horizon-mod-vocab-[0-9a-f]+", build.name)) or (

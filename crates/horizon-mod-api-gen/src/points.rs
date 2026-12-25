@@ -1437,7 +1437,7 @@ mod tests {
 
     /// Two functions whose paths snake-case to one name (`a::b_c` and `a_b::c` both give
     /// `game_a_b_c`): the build warns, naming both, and leaves the second out instead of failing,
-    /// as Starling's old-API shims need.
+    /// as Starexx's old-API shims need.
     #[test]
     fn engine_points_with_one_snake_cased_name_keep_the_first() {
         let root =

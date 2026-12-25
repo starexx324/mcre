@@ -87,7 +87,7 @@ thread_local! {
     static TICK: Cell<u64> = const { Cell::new(0) };
 }
 
-/// Fibonacci hashing's multiplier at the pointer's width (Starling's armv7 and x86 APKs are
+/// Fibonacci hashing's multiplier at the pointer's width (Starexx's armv7 and x86 APKs are
 /// 32-bit).
 #[cfg(target_pointer_width = "64")]
 const GOLDEN: usize = 0x9E37_79B9_7F4A_7C15;

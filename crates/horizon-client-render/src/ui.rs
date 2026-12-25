@@ -49,7 +49,7 @@ fn parse_nine_slice(v: &serde_json::Value) -> Option<NineSlice> {
         stretch_inner: s["stretch_inner"].as_bool().unwrap_or(false),
     })
 }
-/// Starling's low-budget skin (`assets/starling/skin.json`, packaging/lowbudget): how many takes
+/// Starexx's low-budget skin (`assets/starexx/skin.json`, packaging/lowbudget): how many takes
 /// of each button it drew (`widget/button_1`...), and the writing on a pressed one (RGB, 0: none).
 static BUTTON_TAKES: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(1);
 static PRESSED_LABEL: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
@@ -57,7 +57,7 @@ static PRESSED_LABEL: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU3
 fn load_skin(root: &ResourceSource) {
     use std::sync::atomic::Ordering::Relaxed;
     let skin: serde_json::Value = root
-        .read("assets/starling/skin.json")
+        .read("assets/starexx/skin.json")
         .ok()
         .and_then(|b| serde_json::from_slice(&b).ok())
         .unwrap_or_default();

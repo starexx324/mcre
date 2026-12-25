@@ -18,7 +18,7 @@ impl Game<'_> {
     /// ([`Game::remote_walking_speed`]), the instabuild bit where the packet
     /// is handled (`Game::creative`).
     ///
-    /// Starling: also for a LocalPlayer made after the packet came (it follows Login): without
+    /// Starexx: also for a LocalPlayer made after the packet came (it follows Login): without
     /// one since the last respawn, the game mode's (GameType.updatePlayerAbilities).
     pub(super) fn apply_remote_abilities(&mut self) {
         let abilities = self.remote.as_ref().and_then(|r| r.abilities.clone());

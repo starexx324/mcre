@@ -87,8 +87,8 @@ xxhash-rust = { version = "0.8.19", features = ["xxh3"] }
 # Opt-in data collection: the game keeps, the launcher sends (docs/telemetry.md).
 horizon-telemetry = { path = "../horizon-telemetry", default-features = false }
 horizon-bench = { path = "../horizon-bench" }
-# Starling's Microsoft sign-in inside the game (`accounts.rs`): a phone has no launcher.
-starling-account = { path = "../starling-account" }
+# Starexx's Microsoft sign-in inside the game (`accounts.rs`): a phone has no launcher.
+starexx-account = { path = "../starexx-account" }
 # The game files prepared on a phone (`preparer.rs`), where no computer prepares them.
 horizon-prepare = { path = "../horizon-prepare" }
 crc32fast = "1"

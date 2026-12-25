@@ -1,12 +1,12 @@
 //! Horizon's launcher's account API (launcher/src/account.rs), as Horizon Android's launcher calls
-//! it, over Starling's accounts (`crate::accounts`, crate starling-account): the same profiles the
+//! it, over Starexx's accounts (`crate::accounts`, crate starexx-account): the same profiles the
 //! game's own account screen shows, their secrets sealed by the Android Keystore, the sign-in kept
 //! in the foreground while the player is in the browser. The game renews the session itself when it
 //! starts, so the launcher hands it no session file.
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
-pub use starling_account::{Account, Provider, SecretStore, Secrets};
+pub use starexx_account::{Account, Provider, SecretStore, Secrets};
 
 /// The code the player types at Microsoft's page.
 #[derive(Clone)]
@@ -15,12 +15,12 @@ pub struct DeviceCode {
     pub verification_uri: String,
 }
 
-/// The Microsoft app Starling signs in with.
+/// The Microsoft app Starexx signs in with.
 pub fn client_id() -> Option<String> {
-    starling_account::client_id()
+    starexx_account::client_id()
 }
 
-/// Starling's app is its own, approved for these scopes: no app of the player's to check.
+/// Starexx's app is its own, approved for these scopes: no app of the player's to check.
 pub fn legacy_client(_client_id: &str) -> bool {
     true
 }
@@ -34,12 +34,12 @@ pub fn store() -> Arc<dyn SecretStore> {
 pub struct Accounts {
     pub accounts: Vec<Account>,
     pub selected: Option<String>,
-    saved: starling_account::Accounts,
+    saved: starexx_account::Accounts,
 }
 
 impl Accounts {
     pub fn load() -> Self {
-        let saved = starling_account::Accounts::load(&crate::accounts::dir());
+        let saved = starexx_account::Accounts::load(&crate::accounts::dir());
         Self {
             accounts: saved.accounts.clone(),
             selected: saved.selected.clone(),
@@ -50,7 +50,7 @@ impl Accounts {
         let key = self.selected.as_ref()?;
         self.accounts.iter().find(|a| &a.key() == key)
     }
-    /// A changed selection goes through Starling's, which plays as it (and leaves an offline
+    /// A changed selection goes through Starexx's, which plays as it (and leaves an offline
     /// profile when none is chosen).
     pub fn save(&self) -> Result<(), String> {
         if self.selected != self.saved.selected {
@@ -88,7 +88,7 @@ pub enum SignInState {
     Done(Result<Account, String>),
 }
 
-/// Starling's sign-in in progress (`crate::accounts::sign_in`): one at a time, for the game and
+/// Starexx's sign-in in progress (`crate::accounts::sign_in`): one at a time, for the game and
 /// the launcher alike.
 pub struct SignIn;
 
@@ -126,15 +126,15 @@ pub mod session {
     use super::{Account, Secrets};
     /// The selected account with a token good for playing, renewed if needed.
     pub fn selected_session(_client_id: &str) -> Result<Option<(Account, Secrets)>, String> {
-        starling_account::session(
-            &starling_account::Endpoints::live(),
+        starexx_account::session(
+            &starexx_account::Endpoints::live(),
             super::store().as_ref(),
             &crate::accounts::dir(),
         )
     }
 }
 
-/// Starling's game renews and keeps its session itself (`accounts::resume`): no file to hand it.
+/// Starexx's game renews and keeps its session itself (`accounts::resume`): no file to hand it.
 pub fn write_session_file(
     _dir: &Path,
     _account: &Account,
@@ -149,7 +149,7 @@ pub fn request_to(method: &str, url: &str) -> ureq::Request {
         ureq::AgentBuilder::new()
             .timeout(std::time::Duration::from_secs(20))
             .user_agent(&format!(
-                "starling/{}",
+                "starexx/{}",
                 crate::ha_launcher::backend::VERSION
             )),
         url,

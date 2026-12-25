@@ -165,7 +165,7 @@ const ENTITIES: [&str; 4] = [
 ];
 
 /// `gbuffers_damagedblock` and its fallbacks (2.3, the spec's table: it falls back to
-/// `gbuffers_terrain`, as in Iris). Without the chain a pack with no program of its own, Starling
+/// `gbuffers_terrain`, as in Iris). Without the chain a pack with no program of its own, Starexx
 /// Visuals among them, drew no breaking cracks at all.
 const DAMAGED_BLOCK: [&str; 5] = [
     "gbuffers_damagedblock",

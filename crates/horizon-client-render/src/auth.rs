@@ -149,7 +149,7 @@ impl AuthSession {
 static CURRENT: RwLock<Option<Arc<AuthSession>>> = RwLock::new(None);
 
 /// The account the game plays as: the launcher's (set at start), or one signed in inside the
-/// game (Starling's `accounts`, which sets it again when it renews the token).
+/// game (Starexx's `accounts`, which sets it again when it renews the token).
 pub fn set_current(session: AuthSession) {
     *CURRENT.write().unwrap_or_else(PoisonError::into_inner) = Some(Arc::new(session));
 }

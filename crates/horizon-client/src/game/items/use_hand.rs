@@ -407,7 +407,7 @@ impl Game<'_> {
         let (Some(stack), Some(info)) = (stack, info) else {
             return Ok(false);
         };
-        // Starling: the old hook first, for the mods made for it (native_compat.rs): a claimed
+        // Starexx: the old hook first, for the mods made for it (native_compat.rs): a claimed
         // use swings the hand, and neither the item's useOn nor its use runs.
         if let Some(hit) = block_hit {
             let mut claimed = false;
@@ -711,7 +711,7 @@ impl Game<'_> {
         // BlockItem.place: the used statistic and the placed_block trigger.
         self.award_stat("used", &stack.item, 1);
         self.trigger_block("minecraft:placed_block", target, &stack);
-        // Starling: the old hook, for the mods made for it (native_compat.rs).
+        // Starexx: the old hook, for the mods made for it (native_compat.rs).
         self.native_place_block(&stack, target, state);
         self.check_wither_spawn(target)?;
         self.check_golem_spawn(target)?;

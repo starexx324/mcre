@@ -25,7 +25,7 @@ use std::{
 
 /// Read filesystem-bound package declarations concurrently, retaining dependency order and
 /// keeping an individual package's refusal attached to that package.
-/// Each request: the package, its manifest, the items its native code declares, and (Starling) the
+/// Each request: the package, its manifest, the items its native code declares, and (Starexx) the
 /// folder its assets were fetched into from Modrinth (`mod_assets.rs`).
 #[allow(clippy::type_complexity)]
 fn read_contents(
@@ -125,7 +125,7 @@ pub(super) struct ModsState {
     /// The entries of the mods' datapack registries this world session has published, at the
     /// generation of the load or reload that built them; `None` when no mod declared one.
     pub(super) datapack_registries: Option<Arc<mod_api::DatapackRegistrySet>>,
-    /// Starling: what the content build tells the loading screen while it works
+    /// Starexx: what the content build tells the loading screen while it works
     /// ([`ContentNote`]'s line), and `None` once it is done. The menu's loader sets it.
     pub(super) note: Option<Arc<dyn Fn(Option<String>) + Send + Sync>>,
 }
@@ -742,7 +742,7 @@ pub(super) struct ContentOverlay {
     pub(super) content_mods: Vec<horizon_client::save::level_mods::ModRecord>,
 }
 
-/// Starling: the folder mod `m`'s assets from Modrinth are unpacked in (`mod_assets.rs`), fetched
+/// Starexx: the folder mod `m`'s assets from Modrinth are unpacked in (`mod_assets.rs`), fetched
 /// now when they are not there yet, with `note` hearing how far the download is; the Mods page
 /// says why one failed (`mod_assets::failed`).
 fn fetched_assets(
@@ -860,7 +860,7 @@ pub(super) fn content_overlay(
             note(text);
         }
     };
-    // Starling: a mod's assets from Modrinth, fetched here (one at a time, before the reads) the
+    // Starexx: a mod's assets from Modrinth, fetched here (one at a time, before the reads) the
     // first time it is on.
     let assets_cache = horizon_client::logging::cache_dir();
     let requests: Vec<_> = order
@@ -965,7 +965,7 @@ pub(super) fn content_overlay(
     // Content admission and the live code-dispatch boundary jointly determine
     // what loaded. Namespaces and raw startup metadata cannot answer this.
     let inventory = sources.enabled_inventory(|id| mods.iter().any(|loaded| loaded.id == id));
-    // Starling: the loading screen says a build is due, only when one is.
+    // Starexx: the loading screen says a build is due, only when one is.
     let names = (mods.iter().map(|m| m.id.as_str()))
         .collect::<Vec<_>>()
         .join(", ");
@@ -1133,7 +1133,7 @@ pub(super) fn content_root(
     register_menu_types(&overlay.mods)?;
     register_iterated_registries(overlay.root.prepared())?;
     horizon_client::mod_content::set_fluid_looks(&overlay.mods);
-    // Starling: the mods adding blocks or items this process loaded, which a world's own set is
+    // Starexx: the mods adding blocks or items this process loaded, which a world's own set is
     // compared with (world_content.rs).
     super::world_content::set_running(
         (overlay.mods.iter())
@@ -1508,12 +1508,12 @@ fn not_built(
     let mut paths: Vec<PathBuf> = std::fs::read_dir(dir)
         .map(|d| d.flatten().map(|e| e.path()).collect())
         .unwrap_or_default();
-    // Starling's `.hnmod` (the catalog's and Open with's, as in 0.8.0) and Horizon's `.hmod`.
+    // Starexx's `.hnmod` (the catalog's and Open with's, as in 0.8.0) and Horizon's `.hmod`.
     paths.retain(|p| p.extension().is_some_and(|e| e == "hnmod" || e == "hmod"));
     paths.sort();
     let mut out: Vec<Installed> = Vec::new();
     for path in paths {
-        // Starling: either format, the registry's `.hnmod` bundle too (`native::Any`).
+        // Starexx: either format, the registry's `.hnmod` bundle too (`native::Any`).
         let bundle = match horizon_mod_package::index::native::Any::read(&path) {
             Ok(bundle) => bundle,
             // Said on its row: a file left out without a word looks like the folder isn't read.
@@ -1529,7 +1529,7 @@ fn not_built(
                         title,
                         id: String::new(),
                         description: String::new(),
-                        problem: Some(format!("Not a native mod Starling can read: {e}")),
+                        problem: Some(format!("Not a native mod Starexx can read: {e}")),
                         dev: false,
                         native: None,
                     });
@@ -1742,7 +1742,7 @@ impl Game<'_> {
                     m.id.clone(),
                     mod_list::ModInfo::of(m, package.icon.as_ref()),
                 );
-                // Starling: a mod whose assets come from Modrinth says so, and why they could
+                // Starexx: a mod whose assets come from Modrinth says so, and why they could
                 // not be downloaded at this start (mod_assets.rs).
                 let fetched = m.assets.as_ref().map_or_else(String::new, |a| {
                     format!(
@@ -1812,7 +1812,7 @@ impl Game<'_> {
     /// server's data reload (`mods_reloaded`); those that add blocks, items or
     /// worldgen wait for a restart, and the Mods page says so.
     ///
-    /// Starling: with `apply` false only the Mods page's note follows the switches. Options apply
+    /// Starexx: with `apply` false only the Mods page's note follows the switches. Options apply
     /// them as they close, in one reload: a reload for every switch put the loading screen up
     /// between two taps, and the switches made under it were lost.
     pub(super) fn switch_mods(&mut self, apply: bool) {
@@ -1908,7 +1908,7 @@ impl Game<'_> {
         if let Some(server) = &self.integrated {
             server.post(reload);
         } else if self.remote.is_none() {
-            // Starling: with no server yet (the title screen) the reload runs on this game, where
+            // Starexx: with no server yet (the title screen) the reload runs on this game, where
             // the switches are the player's: they keep what the player chose, a mod waiting for a
             // restart or a switch made during the reload too, not only what loaded.
             let wanted = self.settings.mods.enabled.clone();
@@ -3227,7 +3227,7 @@ mod tests {
             broken[0]
                 .problem
                 .as_deref()
-                .is_some_and(|p| p.starts_with("Not a native mod Starling can read"))
+                .is_some_and(|p| p.starts_with("Not a native mod Starexx can read"))
         );
         let ids: Vec<_> = rows.iter().map(|r| r.id.as_str()).collect();
         assert_eq!(ids, ["machine_sample", "minimap", "veinminer", "zoom"]);

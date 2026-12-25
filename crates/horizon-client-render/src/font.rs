@@ -139,7 +139,7 @@ pub struct Font {
     pub uniform: bool,
     /// "Japanese Glyph Variants": the `jp` filter option.
     pub japanese: bool,
-    /// The default font's other takes (`"starling:variants"` beside its providers): a skin that
+    /// The default font's other takes (`"starexx:variants"` beside its providers): a skin that
     /// writes each letter by hand several times (packaging/lowbudget), picked by `glyph_varied`.
     variants: Vec<String>,
 }
@@ -707,7 +707,7 @@ impl Font {
             .and_then(|b| serde_json::from_slice::<serde_json::Value>(&b).ok())
             .and_then(|v| {
                 let ids = &ids;
-                v["starling:variants"].as_array().map(|takes| {
+                v["starexx:variants"].as_array().map(|takes| {
                     takes
                         .iter()
                         .filter_map(|t| t.as_str())

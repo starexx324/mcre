@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Build Minecraft Rust's Android APK (Horizon on Android): horizon-android as a
+"""Build RTLauncher's Android APK (Horizon on Android): horizon-android as a
 NativeActivity library.
 
 The APK holds the game library, the launcher icon, and what prepares the game
@@ -12,8 +12,8 @@ horizon-prepare makes from the player's own copy are made on the phone, or copie
     python3 packaging/android/build_apk.py --no-build      # package the library built last
     python3 packaging/android/build_apk.py --install       # and adb install it
     python3 packaging/android/build_apk.py --zip           # and a zip of it to send
-    python3 packaging/android/build_apk.py --dev           # Minecraft Rust Dev, beside the release
-    python3 packaging/android/build_apk.py --preview       # Minecraft Rust Preview, the organisation's CI build
+    python3 packaging/android/build_apk.py --dev           # RTLauncher Dev, beside the release
+    python3 packaging/android/build_apk.py --preview       # RTLauncher Preview, the organisation's CI build
 
 Needs the Android SDK (ANDROID_HOME, else the default folder) with the build-tools, platform and
 NDK pinned below, the aarch64-linux-android Rust target, cargo-ndk and a JDK (javac, keytool,
@@ -35,17 +35,18 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 HERE = Path(__file__).resolve().parent
 
-APPLICATION_ID = "com.starexx.minecraft"
-LAUNCHER_NAME = "minecraft-rust"
-LABEL = "Minecraft Rust"
+APPLICATION_ID = "live.starexx.rt"
+LAUNCHER_NAME = "rtlauncher"
+LABEL = "RTLauncher"
 # --dev and --preview: an app of its own, installed beside the release (which a build signed with
-# another key cannot install over), with its own folder (Minecraft RustActivity.sharedFolder: Minecraft RustDev,
-# Minecraft RustPreview) and its own sign-in and game files. Preview is what minecraft-client/minecraft's
+# another key cannot install over), with its own folder (MainActivity.sharedFolder: RTLauncherDev,
+# RTLauncherPreview) and its own sign-in and game files. Preview is what minecraft-client/minecraft's
 # CI builds, signed with that repository's test key: the release key stays out of it.
 DEV_SUFFIX = ".dev"
 VARIANTS = {"dev": (DEV_SUFFIX, " Dev"), "preview": (".preview", " Preview")}
-VERSION_NAME = "26.3_0.1.3"
-VERSION_CODE = 18
+# Version scheme: v0.1{major}{minor}{fix} (0.1 prefix, no separator between m/m/f), starting at 0.1000.
+VERSION_NAME = "0.1000"
+VERSION_CODE = 19
 MIN_SDK = 26  # AAudio (cpal)
 TARGET_SDK = 35
 PLATFORM = 36
@@ -322,12 +323,12 @@ def assets(out, abi=None):
 
 
 def compile_java(build_tools, android_jar, out):
-    """Minecraft RustActivity and LauncherActivity (java/) as classes.dex."""
+    """MainActivity and LauncherActivity (java/) as classes.dex."""
     classes, dex = out / "classes", out / "dex"
     for folder in (classes, dex):
         shutil.rmtree(folder, ignore_errors=True)
         folder.mkdir()
-    sources = sorted((HERE / "java").rglob("*.java")) + [out / "generated" / "com/starexx/minecraft/R.java"]
+    sources = sorted((HERE / "java").rglob("*.java")) + [out / "generated" / "live/starexx/rt/R.java"]
     run("javac", "--release", "8", "-nowarn", "-classpath", android_jar, "-d", classes, *sources)
     # A single archive also avoids cmd.exe's command-line limit on Windows.
     archive = out / "classes.jar"
@@ -395,7 +396,7 @@ def link_resources(aapt2, android_jar, out, assets, variant, abi=ABI):
     run(
         aapt2, "link", "-o", out / "base.apk",
         "--manifest", out / "AndroidManifest.xml",
-        "--java", out / "generated", "--custom-package", "com.starexx.minecraft",
+        "--java", out / "generated", "--custom-package", "live.starexx.rt",
         "-I", android_jar,
         "--min-sdk-version", MIN_SDK, "--target-sdk-version", TARGET_SDK,
         "--version-code", VERSION_CODE, "--version-name", version_name(variant),
@@ -417,7 +418,7 @@ def add_code(base, libraries, dex, unsigned, abi=ABI):
 
 def sign(build_tools, aligned, apk, out):
     keystore = os.environ.get("ANDROID_KEYSTORE")
-    alias = os.environ.get("ANDROID_KEY_ALIAS", "minecraft-rust")
+    alias = os.environ.get("ANDROID_KEY_ALIAS", "rtlauncher")
     env = dict(os.environ)
     if not keystore:
         keystore = out / "debug.keystore"
@@ -503,11 +504,11 @@ def main():
     )
     parser.add_argument(
         "--dev", action="store_true",
-        help=f"Minecraft Rust Dev ({APPLICATION_ID}{DEV_SUFFIX}), installed beside the release",
+        help=f"RTLauncher Dev ({APPLICATION_ID}{DEV_SUFFIX}), installed beside the release",
     )
     parser.add_argument(
         "--preview", action="store_true",
-        help=f"Minecraft Rust Preview ({APPLICATION_ID}{VARIANTS['preview'][0]}), the organisation's CI build",
+        help=f"RTLauncher Preview ({APPLICATION_ID}{VARIANTS['preview'][0]}), the organisation's CI build",
     )
     parser.add_argument("--abi", choices=TARGETS, default=ABI, help="Android ABI (default: arm64-v8a)")
     args = parser.parse_args()

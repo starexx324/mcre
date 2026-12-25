@@ -151,7 +151,7 @@ fn symlinked_homes_share_the_reentrant_lock() {
 }
 
 /// Android's shared storage answers a file lock with ENOSYS: the catalog installs there anyway
-/// (Starling's catalog refused every install with "Function not implemented (os error 38)").
+/// (Starexx's catalog refused every install with "Function not implemented (os error 38)").
 #[cfg(any(target_os = "linux", target_os = "android"))]
 #[test]
 fn a_filesystem_without_file_locks_does_not_refuse_the_install() {

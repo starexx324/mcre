@@ -89,7 +89,7 @@ pub enum Event {
     Brand(String),
     /// The server runs mods' quiet commands (`horizon_protocol::quiet`).
     QuietCommands,
-    /// Starling: the server carries the old mod messages (`horizon_protocol::mod_net`).
+    /// Starexx: the server carries the old mod messages (`horizon_protocol::mod_net`).
     ModNet,
     /// The server supports private custom recipe-book synchronization.
     CustomBooks,
@@ -2449,7 +2449,7 @@ mod tests {
             assert_eq!(cfg::Serverbound::decode(id, &body).unwrap(), expected);
         }
         // A failure reads as 0 and fails the assertion below.
-        // Starling's configure answers a kick apart from a failure: either reads as 0.
+        // Starexx's configure answers a kick apart from a failure: either reads as 0.
         let revision = thread
             .join()
             .unwrap()

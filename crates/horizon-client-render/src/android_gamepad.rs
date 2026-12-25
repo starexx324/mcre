@@ -1,6 +1,6 @@
 // Adapted from Starling (https://github.com/starling-client/starling, `android` branch at
 // 150a414b09a1, `crates/horizon-client-render/src/android_gamepad.rs` and the input-mode part of
-// `android_runtime.rs`), written by Vasysik and the Starling contributors. Copyright (c) 2026
+// `android_runtime.rs`), written by Vasysik and the Starexx contributors. Copyright (c) 2026
 // Ludovic Marie and the Horizon contributors, under the same MIT license as Horizon (LICENSE at
 // the repository root).
 

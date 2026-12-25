@@ -1457,11 +1457,11 @@ pub(crate) trait Hosted {
     /// The clicks until it is set back are a controller's Left or Right: on a choice they step
     /// it, as the arrow keys do, rather than press it.
     fn clicks_step(&mut self, on: bool);
-    /// Starling: whether a finger at `at` is on a row a press acts on, other than a slider (whose
+    /// Starexx: whether a finger at `at` is on a row a press acts on, other than a slider (whose
     /// track a moving finger drags): such a finger scrolls the list once it moves, as on the
     /// menus' other lists (`OptionsUi::list_button_at`).
     fn pressable_at(&mut self, s: &Settings, size: (f32, f32), at: (f32, f32)) -> bool;
-    /// Starling: whether a finger at `at` is on a slider's row: it takes the slider only when it
+    /// Starexx: whether a finger at `at` is on a slider's row: it takes the slider only when it
     /// moves clearly sideways, and scrolls the list otherwise (touch.rs, `prefer_slider`).
     fn slider_at(&mut self, s: &Settings, size: (f32, f32), at: (f32, f32)) -> bool;
     /// `waiting`: the binding the host waits on.

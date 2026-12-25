@@ -677,7 +677,7 @@ fn resolve_shapes<'a>(
         .collect()
 }
 
-/// A declared `properties.shape` (Starling): its boxes, made for a state facing up (or along y),
+/// A declared `properties.shape` (Starexx): its boxes, made for a state facing up (or along y),
 /// turned to each state's `facing`, else its `axis`, as Create's shapers turn theirs.
 fn turned_shapes<'a>(
     boxes: &[[f32; 6]],
@@ -1699,7 +1699,7 @@ impl<'a> Plan<'a> {
                         row.set("outline_edges", J::Arr(shape_edges(shape)));
                     }
                     if b.decl.properties.shape.is_some() {
-                        // A shape of Starling's own does not occlude, and light goes through.
+                        // A shape of Starexx's own does not occlude, and light goes through.
                         for key in ["solid_render", "can_occlude", "shape_occlusion"] {
                             row.set(key, J::Bool(false));
                         }

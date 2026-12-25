@@ -292,7 +292,7 @@ pub fn cache_dir() -> Option<std::path::PathBuf> {
     })
 }
 
-/// Browse one of the launcher's folders in the system's file manager: Starling's provider
+/// Browse one of the launcher's folders in the system's file manager: Starexx's provider
 /// (GameFolderProvider) shows the game folder, the reports are the app's own diagnostics.
 pub fn open_documents(id: &str) -> bool {
     let path = if id == "reports" {
@@ -485,7 +485,7 @@ pub fn poll() -> Vec<Output> {
         };
         let mut out = Vec::new();
         if new != *old {
-            // Starling's editor sends the whole text: what changed is a run of backspaces over
+            // Starexx's editor sends the whole text: what changed is a run of backspaces over
             // the old text's end, then the new end.
             let common = old
                 .chars()
@@ -678,7 +678,7 @@ pub fn poll_gamepad_connections() {
         LAST_IDS.with(|c| *c.borrow_mut() = Some((values.clone(), controllers.clone())));
         Ok((values, controllers))
     });
-    // Starling's input hook tells the controllers apart itself (android.rs).
+    // Starexx's input hook tells the controllers apart itself (android.rs).
     if let Some((ids, _controllers)) = ids {
         crate::ha_launcher::client::android_runtime::retain_gamepads(&ids);
         if crate::ha_launcher::client::android_runtime::active_gamepad_id().is_none() {

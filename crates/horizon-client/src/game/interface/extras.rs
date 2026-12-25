@@ -43,7 +43,7 @@ impl Game<'_> {
     }
     /// Mouse buttons while playing, for mods' clicks.
     pub(super) fn extras_mouse(&mut self, button: MouseButton, pressed: bool) {
-        // Starling: the mods made for the old hooks hear it as a key (native_compat.rs).
+        // Starexx: the mods made for the old hooks hear it as a key (native_compat.rs).
         self.native_mouse_event(button, pressed);
         let i = match button {
             MouseButton::Left => 0,
@@ -72,7 +72,7 @@ impl Game<'_> {
         let (world_partial_tick, partial_tick) = self.frame_partial_ticks();
         self.extras.frame_partial_ticks = Some((world_partial_tick, partial_tick));
         self.native_render_frame_pre(elapsed, world_partial_tick, partial_tick);
-        // Starling: the old hook, for the mods made for it (native_compat.rs).
+        // Starexx: the old hook, for the mods made for it (native_compat.rs).
         self.native_frame(elapsed);
         // A clear a mod asked for (in this frame's `RenderFrameEvent.Pre`, or after the last
         // frame was drawn) lands before this frame's particles are drawn, paused or not.
@@ -222,7 +222,7 @@ impl Game<'_> {
         }
         self.draw_pvp_hud(batch, &mut corners);
         self.native_render_gui_post(batch, &mut corners);
-        // Starling: the old hook, for the mods made for it (native_compat.rs).
+        // Starexx: the old hook, for the mods made for it (native_compat.rs).
         self.native_hud(batch, &mut corners);
     }
     /// The height the status effect icons take at the top right

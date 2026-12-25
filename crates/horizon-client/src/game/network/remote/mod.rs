@@ -483,7 +483,7 @@ pub(super) struct Remote {
     pub(super) features: std::sync::Arc<[String]>,
     /// The server announced it runs mods' quiet commands.
     pub quiet_commands: bool,
-    /// Starling: the server announced it carries the old mod messages (old_mod_net.rs).
+    /// Starexx: the server announced it carries the old mod messages (old_mod_net.rs).
     pub mod_net: bool,
     /// The server advertised private custom recipe-book synchronization.
     pub custom_books: bool,
@@ -2001,7 +2001,7 @@ impl Game<'_> {
                     "action",
                     Tag::compound([
                         ("type", Tag::String("minecraft:dynamic/custom".into())),
-                        ("id", Tag::String("starling:server_stick".into())),
+                        ("id", Tag::String("starexx:server_stick".into())),
                         (
                             "additions",
                             Tag::compound([("mode", Tag::String(mode.name().into()))]),
@@ -2020,45 +2020,45 @@ impl Game<'_> {
         };
         let dialog = Tag::compound([
             ("type", Tag::String("minecraft:multi_action".into())),
-            ("title", t("starling.stick_prompt.title")),
+            ("title", t("starexx.stick_prompt.title")),
             ("pause", Tag::Byte(0)),
             ("columns", Tag::Int(1)),
             (
                 "body",
                 Tag::compound([
                     ("type", Tag::String("minecraft:plain_message".into())),
-                    ("contents", t("starling.stick_prompt.body")),
+                    ("contents", t("starexx.stick_prompt.body")),
                     ("width", Tag::Int(300)),
                 ]),
             ),
             (
                 "inputs",
                 Tag::List(vec![
-                    toggle("remember", "starling.stick_prompt.remember", true),
-                    toggle("dont_ask", "starling.stick_prompt.dont_ask", false),
+                    toggle("remember", "starexx.stick_prompt.remember", true),
+                    toggle("dont_ask", "starexx.stick_prompt.dont_ask", false),
                 ]),
             ),
             (
                 "actions",
                 Tag::List(vec![
-                    choice("starling.stick_prompt.free", ServerStick::Free),
-                    choice("starling.stick_prompt.keys", ServerStick::Keys),
-                    choice("starling.stick_prompt.analog", ServerStick::Analog),
+                    choice("starexx.stick_prompt.free", ServerStick::Free),
+                    choice("starexx.stick_prompt.keys", ServerStick::Keys),
+                    choice("starexx.stick_prompt.analog", ServerStick::Analog),
                 ]),
             ),
         ]);
         self.show_local_dialog(&dialog);
     }
-    /// A click in one of the game's own dialogs (`starling:` actions).
-    pub(super) fn starling_dialog_click(&mut self, id: &str, payload: Option<&Tag>) {
+    /// A click in one of the game's own dialogs (`starexx:` actions).
+    pub(super) fn starexx_dialog_click(&mut self, id: &str, payload: Option<&Tag>) {
         // The link confirmation's Open (`confirm_link`).
-        if id == "starling:open_link" {
+        if id == "starexx:open_link" {
             if let Some(Tag::String(url)) = payload.and_then(|p| p.get("url")) {
                 self.open_link(&url.to_string_lossy());
             }
             return;
         }
-        if id != "starling:server_stick" {
+        if id != "starexx:server_stick" {
             log::warn!("Horizon: no such dialog action {id}");
             return;
         }
@@ -3814,7 +3814,7 @@ impl Game<'_> {
     }
 
     /// Map a menu slot to Horizon's inventory screen slot ids.
-    // Starling: open to the game, for the old helper native mods call (`menu_slot_old`).
+    // Starexx: open to the game, for the old helper native mods call (`menu_slot_old`).
     pub(in crate::game) fn inventory_screen_slot(menu: &str, slot: i32) -> Option<usize> {
         let s = usize::try_from(slot).ok()?;
         // A container of `n` slots, then the inventory and the hotbar.
@@ -4012,7 +4012,7 @@ impl Game<'_> {
             C::CustomPayload(p) if p.channel == horizon_client::lan::recipes::CONTENT_CHANNEL => {
                 self.remote_recipe_content(&p.data);
             }
-            // Starling: the old mod messages (old_mod_net.rs).
+            // Starexx: the old mod messages (old_mod_net.rs).
             C::CustomPayload(p) if p.channel == horizon_protocol::mod_net::CHANNEL => {
                 self.remote_old_mod_net(&p.data);
             }
@@ -7037,7 +7037,7 @@ impl Game<'_> {
         // The rockets boosting this player tick after it, also while it waits
         // for chunks.
         self.tick_own_rockets();
-        // Starling: client mods made for the old hooks tick on any server, single player's own
+        // Starexx: client mods made for the old hooks tick on any server, single player's own
         // included (native_compat.rs).
         self.native_tick();
         self.tick_old_mod_net();

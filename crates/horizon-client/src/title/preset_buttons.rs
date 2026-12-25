@@ -68,7 +68,7 @@ impl Title {
                     .does(crate::widgets::Action::Exit),
                 ];
                 // CommonButtons' icon buttons; Horizon's Join a Friend (an
-                // invite code) sits behind vanilla's Friends button. Starling keeps its Mods in
+                // invite code) sits behind vanilla's Friends button. Starexx keeps its Mods in
                 // Options > Mods (the switches and Compile), as in 0.8.0: three icons, centred.
                 for (i, (key, plain, id, icon)) in [
                     ("gui.friends.open", "Friends", 5, "friends/friends"),

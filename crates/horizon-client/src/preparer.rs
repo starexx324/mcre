@@ -1,5 +1,5 @@
 //! The game files prepared on the device, where no computer does it (Android): once the sign-in
-//! has fetched the official files (accounts.rs), the Java runtime (starling_account::java) and
+//! has fetched the official files (accounts.rs), the Java runtime (starexx_account::java) and
 //! the preparer's kit the app carries (`assets/prepare-kit.zip`, build_apk.py), then
 //! horizon-prepare over those files with the app's Java launchers. What it makes becomes the
 //! game's resources folder; the runtime goes once it is done.
@@ -76,7 +76,7 @@ fn home() -> PathBuf {
 /// Prepare the fetched files into `resources` (the folder the game reads), on a thread of its
 /// own; `stage` follows it.
 pub fn start(resources: PathBuf) {
-    let Some(runtime) = starling_account::java::android_runtime(std::env::consts::ARCH) else {
+    let Some(runtime) = starexx_account::java::android_runtime(std::env::consts::ARCH) else {
         *shared() = Stage::Failed("On 32-bit x86, import prepared resources as a .mcrust file. An Android x86 Java 25 runtime is not available.".into());
         return;
     };
@@ -118,11 +118,11 @@ pub fn start(resources: PathBuf) {
 }
 
 fn run(resources: &Path, started: Instant) -> Result<(), String> {
-    let runtime = starling_account::java::android_runtime(std::env::consts::ARCH)
+    let runtime = starexx_account::java::android_runtime(std::env::consts::ARCH)
         .ok_or("No Java runtime is available for this architecture.")?;
     let server_jar = crate::accounts::server_jar()
         .ok_or("The game files are not all there: download them again.")?;
-    let library = crate::platform::library_dir().ok_or("Starling cannot find its own files.")?;
+    let library = crate::platform::library_dir().ok_or("Starexx cannot find its own files.")?;
     let home = home();
     let kit = home.join("kit");
     unpack_kit(&kit)?;
@@ -130,7 +130,7 @@ fn run(resources: &Path, started: Instant) -> Result<(), String> {
         return Err("The app's exporter bundle is missing, outdated or damaged. Install the current APK again.".into());
     }
     let jre = home.join("jre25");
-    starling_account::java::install(
+    starexx_account::java::install(
         runtime,
         &jre,
         &|done, total| {
@@ -149,7 +149,7 @@ fn run(resources: &Path, started: Instant) -> Result<(), String> {
         java: library.join("libjava_launcher.so"),
         javac: library.join("libjavac_launcher.so"),
         env: vec![
-            ("STARLING_JAVA_HOME".into(), env(&jre)),
+            ("STAREXX_JAVA_HOME".into(), env(&jre)),
             // The runtime's libraries need one another by name (libnio.so libnet.so): Android's
             // linker finds them on this path only. Not lib/server, libjvm.so's (loaded by its
             // path): with that on it the launcher runs the runtime's bin/java again, which an
@@ -233,7 +233,7 @@ fn copy_sounds(kit: &Path) -> Result<(), String> {
     .map(drop)
 }
 
-/// Starling before 0.1.6 prepared the game without its sounds: once the fetched files are
+/// Starexx before 0.1.6 prepared the game without its sounds: once the fetched files are
 /// there, they are added to the prepared `resources`, before the game reads its sounds.
 pub fn complete_sounds(resources: &Path) {
     if !crate::platform::registered()
@@ -361,7 +361,7 @@ fn crc32(bytes: &[u8]) -> u32 {
 /// The kit the app carries, over `dir` (its sources replaced, horizon-prepare's work kept).
 fn unpack_kit(dir: &Path) -> Result<(), String> {
     let bytes = crate::platform::asset("prepare-kit.zip")
-        .ok_or("Starling's preparer is missing from the app: install it again.")?;
+        .ok_or("Starexx's preparer is missing from the app: install it again.")?;
     install::reset_kit_sources(dir)?;
     unpack(&bytes, dir)
 }

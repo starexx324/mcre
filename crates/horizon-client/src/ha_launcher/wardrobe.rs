@@ -57,7 +57,7 @@ impl Wardrobe {
         let note = loaded.as_ref().err().cloned().unwrap_or_default();
         let mut value = Self {
             root,
-            // Starling's prepared resources (the app's own files).
+            // Starexx's prepared resources (the app's own files).
             default_skin: crate::ha_launcher::client::logging::private_home()
                 .join("resources/assets/minecraft/textures/entity/player/wide/steve.png"),
             default_worker: None,

@@ -71,7 +71,7 @@ mod tests {
     use super::*;
     fn root() -> std::path::PathBuf {
         let path = std::env::temp_dir().join(format!(
-            "starling-resource-swap-{}-{}",
+            "starexx-resource-swap-{}-{}",
             std::process::id(),
             std::time::SystemTime::now()
                 .duration_since(std::time::UNIX_EPOCH)

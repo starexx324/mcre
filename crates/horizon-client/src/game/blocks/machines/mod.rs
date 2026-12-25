@@ -1062,7 +1062,7 @@ impl Game<'_> {
         rest
     }
 
-    /// Starling (Create's funnels): the item handler at `pos` seen from `face` taking `stack`
+    /// Starexx (Create's funnels): the item handler at `pos` seen from `face` taking `stack`
     /// (`ItemHandlerHelper.insertItemStacked`): a machine's (processing.rs) or a container's as a
     /// hopper fills it. None when nothing there holds items; else what did not go in.
     pub(in crate::game) fn inventory_insert(
@@ -1078,7 +1078,7 @@ impl Game<'_> {
         Some(self.add_item(None, &view, stack, Some(face)))
     }
 
-    /// Starling (Create's chutes): whether a container (a block entity with slots, or a double
+    /// Starexx (Create's chutes): whether a container (a block entity with slots, or a double
     /// chest) is at `pos`.
     pub(in crate::game) fn has_container(&self, pos: [i32; 3]) -> bool {
         self.containers()
@@ -1086,7 +1086,7 @@ impl Game<'_> {
             .is_some()
     }
 
-    /// Starling (Create's funnels): `ItemHelper.extract` up to `max` of the first item the
+    /// Starexx (Create's funnels): `ItemHelper.extract` up to `max` of the first item the
     /// handler at `pos` gives from `face` (`ExtractionCountMode.UPTO`). None when nothing there
     /// holds items; else what came out, if anything.
     pub(in crate::game) fn inventory_extract(

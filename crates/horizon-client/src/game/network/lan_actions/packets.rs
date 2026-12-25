@@ -824,7 +824,7 @@ impl Game<'_> {
             {
                 self.guest_book_settings(conn, &p.data)
             }
-            // Starling: the old mod messages (old_mod_net.rs).
+            // Starexx: the old mod messages (old_mod_net.rs).
             S::CustomPayload(p) if p.channel == horizon_protocol::mod_net::CHANNEL => {
                 self.guest_old_mod_net(conn, &p.data)
             }

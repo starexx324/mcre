@@ -34,8 +34,8 @@ fn phone_game_folder() -> Option<std::path::PathBuf> {
     let shared = crate::logging::game_home() != crate::logging::private_home();
     shared.then(|| std::env::current_dir().unwrap_or_default())
 }
-/// `drop_info` on a phone, for the game's folder. It differs between the builds (Starling,
-/// StarlingPreview, StarlingDev): shown from the storage's root, as a file manager does.
+/// `drop_info` on a phone, for the game's folder. It differs between the builds (Starexx,
+/// StarexxPreview, StarexxDev): shown from the storage's root, as a file manager does.
 fn phone_drop_info(data: bool, folder: Option<&std::path::Path>) -> String {
     let Some(folder) = folder else {
         return "In the app's own files: Open Pack Folder to reach them".into();
@@ -603,7 +603,7 @@ impl PackScreen {
     }
     fn title(&self) -> Text {
         if self.data {
-            // Starling: the world's content mods are chosen here too.
+            // Starexx: the world's content mods are chosen here too.
             Text::literal("Select Mods and Data Packs")
         } else {
             self.title.clone()

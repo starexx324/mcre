@@ -1,5 +1,5 @@
-//! The wardrobe's choice, worn by Starling's game: Horizon Android's game read the launcher's
-//! `horizon-appearance.json`; Starling's wears the choice each profile keeps in the instance
+//! The wardrobe's choice, worn by Starexx's game: Horizon Android's game read the launcher's
+//! `horizon-appearance.json`; Starexx's wears the choice each profile keeps in the instance
 //! (`own_skin`: `horizon-skins.json` and the PNGs of `skins/`), which its Skin Customization
 //! shows too.
 use std::path::Path;
@@ -22,7 +22,7 @@ pub fn wear(game: &Path, skin: Option<&Path>, slim: bool) -> Result<(), String> 
         }
         None => None,
     };
-    let key = starling_account::Accounts::load(&crate::accounts::dir())
+    let key = starexx_account::Accounts::load(&crate::accounts::dir())
         .player()
         .map(|p| p.key());
     SkinChoice { file, slim }
@@ -30,11 +30,11 @@ pub fn wear(game: &Path, skin: Option<&Path>, slim: bool) -> Result<(), String> 
         .map_err(|e| e.to_string())
 }
 
-/// Horizon Android's offline name plays as Starling's offline profile of that name.
+/// Horizon Android's offline name plays as Starexx's offline profile of that name.
 pub fn play_offline(name: &str) {
     let name = name.trim();
-    if starling_account::valid_offline_name(name)
-        && let Err(error) = starling_account::add_offline(&crate::accounts::dir(), name)
+    if starexx_account::valid_offline_name(name)
+        && let Err(error) = starexx_account::add_offline(&crate::accounts::dir(), name)
     {
         log::warn!("Launcher: offline profile {name}: {error}");
     }

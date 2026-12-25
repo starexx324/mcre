@@ -1,6 +1,6 @@
 # Horizon's parity audit
 
-Starling's game is [Horizon](https://github.com/ludovic111/horizon)'s. This page keeps Horizon's own audit of each subsystem, as of the Horizon version Starling is built on: it was measured by Horizon's harnesses on the desktop, not on Android. The current audit is in [Horizon's README](https://github.com/ludovic111/horizon#project-status); the state of the Android port is in [Starling's README](../README.md#android-status).
+Starexx's game is [Horizon](https://github.com/ludovic111/horizon)'s. This page keeps Horizon's own audit of each subsystem, as of the Horizon version Starexx is built on: it was measured by Horizon's harnesses on the desktop, not on Android. The current audit is in [Horizon's README](https://github.com/ludovic111/horizon#project-status); the state of the Android port is in [Starexx's README](../README.md#android-status).
 
 The table below is the project's own audit of each subsystem. Every subsystem matches vanilla in every harness that compares it; that is a statement about what the harnesses compare, not proof that nothing else differs. The remaining known differences are listed below.
 

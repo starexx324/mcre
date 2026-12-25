@@ -418,7 +418,7 @@ pub(super) fn spawn_loader(
     let vanilla_root = vanilla_root.to_path_buf();
     let mut mod_sources = options.mods.clone();
     mod_sources.capture_code_switches(&settings.mods.disabled);
-    // Starling: a content build takes a while (about 40 s on a phone for Create), and a mod's
+    // Starexx: a content build takes a while (about 40 s on a phone for Create), and a mod's
     // assets may come from Modrinth first: the menu bundle goes ahead at the first word of it, so
     // the loading screen can say what it waits for.
     {
@@ -616,9 +616,9 @@ impl Loading {
             }
             horizon_client::touch::Target::Stick => (String::new(), None),
         };
-        // Starling's own buttons (packaging/touch), which every atlas carries.
+        // Starexx's own buttons (packaging/touch), which every atlas carries.
         let sprite = |name: &str| {
-            let key = format!("starling:gui/sprites/touch/{name}");
+            let key = format!("starexx:gui/sprites/touch/{name}");
             gui.atlas.sprites.contains_key(&key).then_some(key)
         };
         let skin = |target: horizon_client::touch::Target| match target {
@@ -864,7 +864,7 @@ impl Loading {
                     #[cfg(target_os = "android")]
                     crate::android::set_monochrome_logo(self.settings.file.bool("darkMojangStudiosBackground"));
                     self.save_menu_settings();
-                    // Starling: the touch options (vibration, ...) live in horizon-touch.json,
+                    // Starexx: the touch options (vibration, ...) live in horizon-touch.json,
                     // which options.txt's save leaves alone; the game loads them from there.
                     #[cfg(target_os = "android")]
                     if let Err(e) = self.settings.touch.save() {
@@ -1653,7 +1653,7 @@ impl Loading {
                     );
                     self.menu_option_events(events);
                 } else if let Some(title) = &mut self.menu.title {
-                    // Starling: a finger's drag scrolls and never cycles a button.
+                    // Starexx: a finger's drag scrolls and never cycles a button.
                     if finger {
                         title.finger_scroll(amount, self.menu.cursor, (batch.width, batch.height));
                     } else {
@@ -1711,7 +1711,7 @@ impl Loading {
                 .options
                 .diagnostics_status
                 .push(horizon_client::lang::tr(
-                    "starling.diagnostics.hardware",
+                    "starexx.diagnostics.hardware",
                     &[&r.info.name, &format!("{:?}", r.info.backend)],
                 ));
         }
@@ -1948,7 +1948,7 @@ mod tests {
         assert!(loading.loaded.take().unwrap().is_err());
         loading.failure = Some("first failure".into());
         let scratch = std::env::temp_dir().join(format!(
-            "starling-retry-{}-{}",
+            "starexx-retry-{}-{}",
             std::process::id(),
             std::time::SystemTime::now()
                 .duration_since(std::time::UNIX_EPOCH)

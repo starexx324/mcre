@@ -10,9 +10,9 @@ use super::{
     scheduled_tasks::{ScheduledTasks, run_all},
 };
 use mod_api::{ScheduleError, TaskId};
-// Starling: the old name mods made for the old hooks use (native_compat.rs).
+// Starexx: the old name mods made for the old hooks use (native_compat.rs).
 #[allow(unused_imports)]
-pub use horizon_client::starling_mod_api::NativeLifecycleContext;
+pub use horizon_client::starexx_mod_api::NativeLifecycleContext;
 // Their old home, for mixin code that names them here.
 pub(super) use mod_api::{
     Authority, LifecycleContext, ServerTickPhase, TickId, WorldEpoch, WorldPhase,

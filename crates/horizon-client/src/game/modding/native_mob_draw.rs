@@ -9,9 +9,9 @@
 //! drawing this frame, the later passes' name tag, shadow, flames and leash included: they ask
 //! [`Game::render_canceled`], which the frame's entity pass starts afresh.
 pub use mod_api::game::{MobRender, PlayerRender};
-// Starling: the old names mods made for the old hooks use (native_compat.rs).
+// Starexx: the old names mods made for the old hooks use (native_compat.rs).
 #[allow(unused_imports)]
-pub use horizon_client::starling_mod_api::{NativeMobRender, NativePlayerRender};
+pub use horizon_client::starexx_mod_api::{NativeMobRender, NativePlayerRender};
 
 use super::{Game, native_block_entity_draw::BlockEntityDraw};
 use glam::{DVec3, Mat4};

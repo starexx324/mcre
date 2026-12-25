@@ -76,7 +76,7 @@ mod tests {
     #[ignore = "downloads the pinned control textures from Mojang"]
     fn fresh_resources_receive_the_complete_verified_overlay() {
         let root =
-            std::env::temp_dir().join(format!("starling-fresh-controls-{}", std::process::id()));
+            std::env::temp_dir().join(format!("starexx-fresh-controls-{}", std::process::id()));
         let _ = fs::remove_dir_all(&root);
         fs::create_dir_all(&root).unwrap();
         fetch(&root, |_, _| {}).unwrap();

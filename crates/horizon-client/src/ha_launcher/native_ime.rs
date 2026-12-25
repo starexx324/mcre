@@ -1,4 +1,4 @@
-//! Horizon Android's keyboard, pointer and screen bridge, over Starling's: MainActivity already
+//! Horizon Android's keyboard, pointer and screen bridge, over Starexx's: MainActivity already
 //! owns the keyboard's editor (TextMirror), the system bars, the camera cutout's insets, the
 //! pointer's capture and the file picker, and two editors in one activity would fight over the
 //! keyboard. Horizon Android's own (an EditText it added through JNI) is not used.

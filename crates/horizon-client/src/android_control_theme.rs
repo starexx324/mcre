@@ -1836,7 +1836,7 @@ impl<'a> Ui<'a> {
         }
     }
 
-    /// Renders a solid Mojang-red loading intro screen without Starling branding.
+    /// Renders a solid Mojang-red loading intro screen without Starexx branding.
     pub fn draw_horizon_intro(&mut self, elapsed: f32, loading_progress: f32, _status_text: &str) {
         let real_prog = loading_progress.clamp(0.0, 1.0);
         let dissolve = if real_prog >= 0.999 && elapsed > 1.15 {
@@ -1948,7 +1948,7 @@ fn wordmark(atlas: &HudAtlas, batch: &mut HudBatch) {
         accent,
     );
 
-    ui.text_centered(Face::SemiBold, size, cx, top, BOOT_TEXT, "Starling");
+    ui.text_centered(Face::SemiBold, size, cx, top, BOOT_TEXT, "Starexx");
     let sub_y = top + size * 1.45 + small * 0.6;
     ui.text_centered(
         Face::Mono,

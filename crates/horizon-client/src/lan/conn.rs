@@ -1413,7 +1413,7 @@ fn login_and_configure(
                 data: Vec::new(),
             }),
         )?;
-        // Starling: and that it carries the old mod messages (horizon_protocol::mod_net).
+        // Starexx: and that it carries the old mod messages (horizon_protocol::mod_net).
         send(
             c,
             cfg::Clientbound::CustomPayload(cfg::CustomPayload {

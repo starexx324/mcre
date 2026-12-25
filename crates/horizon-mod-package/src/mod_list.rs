@@ -43,7 +43,7 @@ pub const NOT_BUILT: &str =
 #[cfg(not(target_os = "android"))]
 pub const NOT_BUILT_TIP: &str = "horizon.mods.not_built_tip";
 #[cfg(target_os = "android")]
-pub const NOT_BUILT_TIP: &str = "starling.mods.native.not_built_tip";
+pub const NOT_BUILT_TIP: &str = "starexx.mods.native.not_built_tip";
 
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct ModList {

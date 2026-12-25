@@ -669,7 +669,7 @@ struct FallingBlock {
     /// The UUID and compound it was loaded with, kept while it moves.
     saved: Option<Box<([i32; 4], horizon_core::nbt::Tag)>>,
 }
-// Starling: in a module of its own, so the game module calls no macro at its top: horizon-mixins
+// Starexx: in a module of its own, so the game module calls no macro at its top: horizon-mixins
 // can't tell what such a call defines, and refused a native mod's macros in every function under
 // the game module (E_UNSUPPORTED_MACRO).
 mod falling_block_attachments {
@@ -1742,13 +1742,13 @@ struct Game<'a> {
     frame_graph: horizon_client::perf_overlay::FrameGraph,
     /// The Stats overlay's sampler and caches (game/perf.rs).
     stats_overlay: perf::Perf,
-    /// Starling's performance test: draw choices and each setup's averages (perf_lab.rs).
+    /// Starexx's performance test: draw choices and each setup's averages (perf_lab.rs).
     perf_lab: perf_lab::PerfLab,
-    /// Starling: the old mod messages, for the mods made for them (old_mod_net.rs).
+    /// Starexx: the old mod messages, for the mods made for them (old_mod_net.rs).
     old_mod_net: old_mod_net::OldModNet,
     /// Files handed to the game from outside (game/imports.rs).
     imports: imports::Imports,
-    /// The offer of the Starling folder in shared storage (game/files_offer.rs).
+    /// The offer of the Starexx folder in shared storage (game/files_offer.rs).
     #[cfg(target_os = "android")]
     files_offer: files_offer::FilesOffer,
     #[cfg(target_os = "android")]
@@ -4144,7 +4144,7 @@ impl Game<'_> {
         let mut canceled = false;
         let mut exp_to_drop = None;
         self.native_break_block(pos, state, &mut canceled, &mut exp_to_drop);
-        // Starling: the old hook, for the mods made for it (native_compat.rs).
+        // Starexx: the old hook, for the mods made for it (native_compat.rs).
         if !canceled {
             self.native_destroy_block(pos, state, &mut canceled);
         }
@@ -8697,8 +8697,8 @@ impl Game<'_> {
         let depth_far =
             horizon_client::camera::depth_far(terrain_distance, self.settings.cloud_range);
         // Only native mods read it: no matrices or allocation per frame without one.
-        // Starling: and the mods made for Horizon's own API (`native_camera`,
-        // starling/native_compat.rs), which that list doesn't hold.
+        // Starexx: and the mods made for Horizon's own API (`native_camera`,
+        // starexx/native_compat.rs), which that list doesn't hold.
         let mods_read_camera = true;
         self.screen_blur_requested.set(false);
         self.native_camera_frame = (mods_read_camera && !title).then(|| {
@@ -9743,7 +9743,7 @@ impl Game<'_> {
                         } else if stick_scroll {
                             title.stick_scroll(d, self.cursor, gui);
                         } else if finger {
-                            // Starling: a finger's drag scrolls and never cycles a button.
+                            // Starexx: a finger's drag scrolls and never cycles a button.
                             title.finger_scroll(d, self.cursor, gui);
                         } else {
                             title.scroll_worlds(d, self.cursor, gui);
@@ -9752,7 +9752,7 @@ impl Game<'_> {
                     // MouseHandler.onScroll: the hotbar (or the spectator
                     // menu) takes the wheel only when no screen is open; a
                     // book, lectern, sign or prompt drawn over gameplay is one.
-                    // Starling: a mod made for the old hooks may take the steps first
+                    // Starexx: a mod made for the old hooks may take the steps first
                     // (native_compat.rs).
                     if self.hotbar_takes_wheel() && !self.native_wheel_event(d) {
                         let scroll =
@@ -10485,7 +10485,7 @@ impl Game<'_> {
                     };
                     let mut perf_times = None;
                     let mut diagnostic_sample = None;
-                    // Starling: the frame for the performance test's averages (perf_lab.rs).
+                    // Starexx: the frame for the performance test's averages (perf_lab.rs).
                     let mut lab_sample = None;
                     if let Some(r) = self.renderer.as_mut() {
                         let cpu = now.elapsed().saturating_sub(r.last_wait);
@@ -11604,7 +11604,7 @@ pub(crate) fn run_with(
     options
         .mods
         .capture_code_switches(&early_settings.mods.disabled);
-    // Starling: the mods adding blocks or items are those of the world a restart was made for, or
+    // Starexx: the mods adding blocks or items are those of the world a restart was made for, or
     // the last world's (world_content.rs), so a world plays with the set it was made with.
     let game_dir = std::env::current_dir()?;
     let content_set =
@@ -11725,9 +11725,9 @@ pub(crate) fn run_with(
     )?;
     let gui = loaded.gui.ok_or("missing menu bundle")?;
     options.resources = loaded.root.clone();
-    // Starling: a phone's setup before 0.1.6 left the sounds out.
+    // Starexx: a phone's setup before 0.1.6 left the sounds out.
     horizon_client::preparer::complete_sounds(&vanilla_root);
-    // Starling: the prepared resources loaded, the files they came from can go.
+    // Starexx: the prepared resources loaded, the files they came from can go.
     horizon_client::preparer::drop_downloads(&vanilla_root);
     let audio = if !options.execution_role.is_client() || options.headless {
         Audio::silent(&loaded.pack.source)

@@ -1,5 +1,5 @@
-//! Starling's stick mode per server ([`ServerStick`]) when the player asked the game to remember
-//! it: `starling-servers.txt` in the game folder, one `address=mode` line each.
+//! Starexx's stick mode per server ([`ServerStick`]) when the player asked the game to remember
+//! it: `starexx-servers.txt` in the game folder, one `address=mode` line each.
 use crate::gamepad::ServerStick;
 use std::path::Path;
 
@@ -50,7 +50,7 @@ mod tests {
 
     #[test]
     fn a_server_keeps_its_own_mode() {
-        let dir = std::env::temp_dir().join(format!("starling-sticks-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("starexx-sticks-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
         assert_eq!(get(&dir, "pika-network.net"), None);
         set(&dir, "Pika-Network.net", ServerStick::Free);

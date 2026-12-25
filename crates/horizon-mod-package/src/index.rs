@@ -363,8 +363,8 @@ impl Index {
                         .map_err(|e| at(format!("native signature: {e}")))?;
                 }
                 let f = &v.file;
-                // Starling: a native mod may also be the `.hnmod` the registry's index publishes and
-                // Starling compiles (0.8.0's extension): one refused entry left the whole catalog
+                // Starexx: a native mod may also be the `.hnmod` the registry's index publishes and
+                // Starexx compiles (0.8.0's extension): one refused entry left the whole catalog
                 // empty.
                 let extension_ok = p
                     .kind
@@ -646,7 +646,7 @@ pub fn inspect(kind: &Kind, path: &Path) -> Result<Facts, String> {
                 crate::Content::read(path, &bundle.manifest)?;
                 Ok(bundle.facts())
             }
-            // Starling: the registry's `.hnmod` bundle, as 0.8.0 inspected it.
+            // Starexx: the registry's `.hnmod` bundle, as 0.8.0 inspected it.
             legacy => Ok(legacy.facts()),
         },
         Kind::Mod => {

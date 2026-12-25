@@ -20,7 +20,7 @@ use crate::control::Request;
 pub const SEED: i64 = 1234;
 /// The world the benchmark creates under `saves/`, replaced on every run.
 pub const WORLD: &str = "benchmark";
-/// Written into the world so a later run only ever replaces its own world; Starling leaves a
+/// Written into the world so a later run only ever replaces its own world; Starexx leaves a
 /// world with it out of the world list (`title::list_worlds`).
 pub const MARKER: &str = "benchmark.txt";
 
@@ -187,8 +187,8 @@ pub fn start(requests: Sender<Request>, setup: Setup) {
         .expect("spawn the benchmark thread");
 }
 
-/// The game's own command queue, as `horizon-ctl` reaches it; Starling's Calibrate... drives it
-/// too (`game/starling/perf_lab.rs`).
+/// The game's own command queue, as `horizon-ctl` reaches it; Starexx's Calibrate... drives it
+/// too (`game/starexx/perf_lab.rs`).
 pub struct Control(pub Sender<Request>);
 
 impl Control {

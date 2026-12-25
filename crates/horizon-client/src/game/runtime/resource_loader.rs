@@ -285,7 +285,7 @@ pub(super) fn run_loading(
         .then(|| {
             let root = vanilla_root.clone();
             std::thread::spawn(move || {
-                // Starling: a phone's setup before 0.1.6 left the sounds out.
+                // Starexx: a phone's setup before 0.1.6 left the sounds out.
                 horizon_client::preparer::complete_sounds(&root);
                 horizon_client::sound_events::SoundRegistry::load(
                     &horizon_assets::resource_source::ResourceSource::directory(root),

@@ -3,7 +3,7 @@
 //! game `crates/horizon-theme`, `docs/design-system.md`). Every menu is vanilla's (`ui`); what is left
 //! here draws Horizon's own overlays that vanilla has no screen for: the
 //! on-screen keyboard a controller types with (`osk`), the Stats overlay, and
-//! Starling's touch controls, imports and loading failure (the game binary's
+//! Starexx's touch controls, imports and loading failure (the game binary's
 //! `touch.rs`, `imports.rs`, `files_offer.rs`), plus the `horizon.txt`
 //! preferences.
 //!
@@ -108,7 +108,7 @@ pub mod color {
     pub fn on_accent() -> u32 {
         hex(p().on_accent, 255)
     }
-    // Starling's overlays (touch controls, imports, setup) take these as constants.
+    // Starexx's overlays (touch controls, imports, setup) take these as constants.
     pub const MUTED: u32 = hex(P.ink_soft, 255);
     pub const ACCENT: u32 = hex(P.accent, 255);
     pub const ON_ACCENT: u32 = hex(P.on_accent, 255);
@@ -877,7 +877,7 @@ fn wordmark(atlas: &HudAtlas, batch: &mut HudBatch) {
     let small = (size * 0.25).clamp(micro(), 18.0);
     let block = size * 1.45 + small * 0.6 + small * 1.5;
     let top = (ui.h - block) / 2.0;
-    let (name, tagline) = ("Minecraft Rust", "Minecraft Java Edition in Rust");
+    let (name, tagline) = ("RTLauncher", "Minecraft Java Edition in Rust");
     ui.text_centered(Face::Semibold, size, ui.w / 2.0, top, BOOT_TEXT, name);
     ui.text_centered(
         Face::Mono,
@@ -960,7 +960,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn control_editor_and_starling_share_ui_pixels_without_overwriting_each_other() {
+    fn control_editor_and_starexx_share_ui_pixels_without_overwriting_each_other() {
         reset_atlas();
         let atlas = HudAtlas::boot();
         let mut first = HudBatch::new(
@@ -971,7 +971,7 @@ mod tests {
             },
         );
         let mut ui = Ui::new(&atlas, &mut first, (-1., -1.));
-        ui.text(Face::Regular, 16., 10., 10., color::text(), "Starling");
+        ui.text(Face::Regular, 16., 10., 10., color::text(), "Starexx");
         ui.finish();
         let before = first.patches.clone();
         let mut second = HudBatch::new(
@@ -1018,7 +1018,7 @@ mod tests {
             },
         );
         let mut ui = Ui::new(&atlas, &mut third, (-1., -1.));
-        ui.text(Face::Regular, 16., 10., 10., color::text(), "Starling");
+        ui.text(Face::Regular, 16., 10., 10., color::text(), "Starexx");
         ui.finish();
         assert!(third.patches.is_empty());
     }

@@ -29,15 +29,15 @@ pub(crate) mod shader_catalog;
 pub(crate) mod browser;
 pub(crate) mod proxy;
 pub(crate) mod skins;
-// Starling's accounts under the names Horizon's launcher gave them (account.rs).
+// Starexx's accounts under the names Horizon's launcher gave them (account.rs).
 pub(crate) mod account;
 pub(crate) mod content_files;
-// The wardrobe's choice for Starling's game (own_skin).
+// The wardrobe's choice for Starexx's game (own_skin).
 pub(crate) mod appearance;
 // The account's head on the header and the account pages (Horizon Android's game had it).
 pub(crate) mod skin_head;
 /// Horizon Android's documents provider told the launcher when the Files app changed a file;
-/// Starling's (GameFolderProvider) is the system's, which tells it nothing.
+/// Starexx's (GameFolderProvider) is the system's, which tells it nothing.
 pub(crate) mod document_provider {
     pub fn take_changes() -> bool {
         false
@@ -45,7 +45,7 @@ pub(crate) mod document_provider {
 }
 // The game's own, which Horizon Android's had beside these.
 
-/// Starling's diagnostics, the ZIP players attach to their reports (`crate::diagnostics`, as the
+/// Starexx's diagnostics, the ZIP players attach to their reports (`crate::diagnostics`, as the
 /// game's Diagnostics exports it): kept in the app's private files, where Horizon Android named
 /// the launcher's folder.
 pub(crate) mod diagnostics {
@@ -73,10 +73,10 @@ pub(crate) mod performance {
         crate::performance::export(&horizon_client::logging::private_home())
     }
 }
-// What its launcher drew with from Horizon Android's game, over Starling's boot renderer.
+// What its launcher drew with from Horizon Android's game, over Starexx's boot renderer.
 pub(crate) mod game;
 
-/// The game's library as Horizon Android 0.7.8 named it. Starling has the same code under other
+/// The game's library as Horizon Android 0.7.8 named it. Starexx has the same code under other
 /// names: Horizon Android's touch controls, their editor, its theme and its keyboard came over as
 /// `android_controls`, `android_control_ui`, `android_control_theme` and
 /// `android_control_keyboard`.
@@ -89,13 +89,13 @@ pub(crate) mod client {
     pub use horizon_client::*;
     pub use horizon_client_render::android_gamepad;
 
-    /// Horizon Android's input runtime, over Starling's: the controllers come through the input
+    /// Horizon Android's input runtime, over Starexx's: the controllers come through the input
     /// hook (`android::pad_state`), not winit's device events.
     pub mod android_runtime {
         use horizon_client::gamepad::PadState;
         pub use horizon_client_render::android_runtime::*;
 
-        /// The active controller's state; Starling's input hook keeps it.
+        /// The active controller's state; Starexx's input hook keeps it.
         pub fn gamepad_state() -> PadState {
             crate::android::pad_state()
                 .map(|(_, state)| state)
@@ -105,7 +105,7 @@ pub(crate) mod client {
         pub fn active_gamepad_id() -> Option<i32> {
             crate::android::pad_state().map(|(id, _)| id)
         }
-        /// Starling's input hook takes a controller's events before winit.
+        /// Starexx's input hook takes a controller's events before winit.
         pub fn gamepad_event(_id: i32, _event: &winit::event::DeviceEvent) -> bool {
             false
         }
@@ -122,7 +122,7 @@ pub(crate) mod client {
         pub fn configure_gpu(_batching: bool) {}
         pub fn configure_graphics(_open_gl: bool) {}
         pub fn set_experimental_leaf_culling(_enabled: bool) {}
-        /// Horizon Android's Vulkan start-up marker; Starling's game keeps its own
+        /// Horizon Android's Vulkan start-up marker; Starexx's game keeps its own
         /// (`graphics::RENDERER_MARKER`) and goes to OpenGL ES by itself after a failed start.
         pub mod graphics_startup {
             pub fn configure(_home: std::path::PathBuf) {}
@@ -132,7 +132,7 @@ pub(crate) mod client {
         }
     }
 
-    /// Horizon Android installed the game's files itself. Starling's game does it on its setup
+    /// Horizon Android installed the game's files itself. Starexx's game does it on its setup
     /// screen (the official files from Mojang, then the preparing on the phone: `accounts`,
     /// `preparer`), so the launcher only asks whether that is done, and Play starts the game
     /// there when it is not.
@@ -187,13 +187,13 @@ pub(crate) mod client {
     }
 
     /// The game's mod list. Horizon Android's game carried mods of its own, which its Mods page
-    /// listed beside the installed ones; Starling's has none.
+    /// listed beside the installed ones; Starexx's has none.
     pub mod mod_list {
         pub use horizon_client::mod_list::*;
         pub const ANDROID_BUNDLED: [(&str, &str, &str); 0] = [];
     }
 
-    /// Horizon Android mended its own engine data's structure files; Starling's prepared files
+    /// Horizon Android mended its own engine data's structure files; Starexx's prepared files
     /// need nothing of the kind.
     pub mod android_resources {
         pub fn repair_structure_transforms(
@@ -294,7 +294,7 @@ pub fn acknowledge_play(private: &Path) {
     }
 }
 
-/// A restart the game asks for (a build with other native mods, a file opened with Starling)
+/// A restart the game asks for (a build with other native mods, a file opened with Starexx)
 /// comes back to the game.
 pub fn restart_into_game() {
     let _ = std::fs::write(horizon_client::logging::private_home().join(PLAY), b"");

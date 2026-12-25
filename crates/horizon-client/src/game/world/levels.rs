@@ -1267,7 +1267,7 @@ impl Game<'_> {
             if observe_level && let Some(level) = self.level(dim.id()) {
                 self.native_level_tick_post(level);
             }
-            // Starling: the old hook, for the mods made for it (native_compat.rs).
+            // Starexx: the old hook, for the mods made for it (native_compat.rs).
             self.native_level_tick_post_old(dim.id());
             horizon_client::spans::time("server_debug", || self.publish_server_debug(dim));
             // An entity that crossed into a level that already ticked this

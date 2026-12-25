@@ -2701,7 +2701,7 @@ async fn open_backend(
             adapter.get_info().name
         )));
     }
-    // Starling: every 3D pass draws into a Depth32Float target, and a driver that can't (Adreno
+    // Starexx: every 3D pass draws into a Depth32Float target, and a driver that can't (Adreno
     // 506's Vulkan, #395) failed at the first pipeline with no way back: the next backend
     // (OpenGL ES) is tried instead.
     if !renders_depth(adapter.get_texture_format_features(wgpu::TextureFormat::Depth32Float)) {
@@ -6110,7 +6110,7 @@ impl Renderer {
         Ok(())
     }
     /// Which A/B switches this device takes: flat draws, indirect multi-draws, the late sky
-    /// and occlusion culling (Starling's performance test offers only these).
+    /// and occlusion culling (Starexx's performance test offers only these).
     pub fn draw_choices(&self) -> [bool; 4] {
         [
             self.flat.is_some(),

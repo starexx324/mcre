@@ -5,7 +5,7 @@ from pathlib import Path
 
 from build_apk import LAUNCHER_NAME, ROOT
 
-RELEASE_ABIS = ("arm64-v8a",)
+RELEASE_ABIS = ("arm64-v8a", "armeabi-v7a", "x86_64", "x86")
 
 
 def apk_name(version, abi):

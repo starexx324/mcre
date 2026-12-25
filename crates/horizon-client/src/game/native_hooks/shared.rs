@@ -820,7 +820,7 @@ impl Game<'_> {
             if pressed {
                 self.native_panel_key(name);
             }
-            // Starling: and to the mods made for the old hooks, down and up (native_compat.rs).
+            // Starexx: and to the mods made for the old hooks, down and up (native_compat.rs).
             self.native_key(name, pressed);
         }
     }
@@ -1147,7 +1147,7 @@ impl Game<'_> {
         &mut self,
         packet: &horizon_protocol::packets::play::Clientbound,
     ) {
-        // Starling: the old hook, which mods made for Horizon's API read the decoded packet in.
+        // Starexx: the old hook, which mods made for Horizon's API read the decoded packet in.
         self.native_client_packet_old(packet);
         if !mod_api::__private::listened(mod_api::HookId::ClientPacket) {
             return;
@@ -2132,7 +2132,7 @@ impl Game<'_> {
         self.draw_mod_gui_layers(Some(layer), batch);
         let mut canceled = false;
         self.native_gui_layer_pre(layer, batch, &mut canceled);
-        // Starling: the hooks Horizon's mods have, with `&mut self` (starling/native_compat.rs).
+        // Starexx: the hooks Horizon's mods have, with `&mut self` (starexx/native_compat.rs).
         self.native_gui_layer_pre_old(layer, batch, &mut canceled);
         let drawn = (!canceled).then(|| draw(self, batch));
         self.native_gui_layer_post(layer, batch);
@@ -2518,7 +2518,7 @@ impl Game<'_> {
         stack: Option<&ItemStack>,
     ) -> BlockClickAnswer {
         let (mut use_block, mut use_item) = (TriState::Default, TriState::Default);
-        // Starling: the old hook first, for the mods made for it (native_compat.rs).
+        // Starexx: the old hook first, for the mods made for it (native_compat.rs).
         let mut canceled = false;
         self.native_right_click_block_old(hit.pos, hit.face, &mut canceled);
         if canceled {
@@ -2708,7 +2708,7 @@ impl Game<'_> {
         for (player, name) in players {
             self.native_player_logged_out(player, &name);
         }
-        // Starling: no tick follows to send what they said (old_mod_net.rs).
+        // Starexx: no tick follows to send what they said (old_mod_net.rs).
         self.flush_old_mod_net();
     }
     /// The mobs from index `from` on are new in the world.
@@ -3249,7 +3249,7 @@ impl Game<'_> {
             row.native = Some(NativePage { mappings, settings });
             self.settings.mods.installed.push(row);
         }
-        // Starling: and the mods made for the old hooks (native_compat.rs).
+        // Starexx: and the mods made for the old hooks (native_compat.rs).
         self.list_old_native_mods();
     }
     /// The settings mod `mod_id` registered, with their kept values, as its page shows them.
@@ -3292,7 +3292,7 @@ impl Game<'_> {
     /// Setting `j` of native mod `i`'s page (its index in Options > Mods) changed on the page:
     /// kept as the mod registered it, then the mod is told (`setting_changed`).
     pub(super) fn native_setting_event(&mut self, i: usize, j: usize) {
-        // Starling: a button of a mod made for the old hooks (native_compat.rs).
+        // Starexx: a button of a mod made for the old hooks (native_compat.rs).
         if self.old_native_setting_event(i, j) {
             return;
         }
@@ -3319,7 +3319,7 @@ impl Game<'_> {
     }
     /// Native mod `i`'s page opened: its settings' kept values read again.
     pub(super) fn native_settings_refresh(&mut self, i: usize) {
-        // Starling: the buttons of a mod made for the old hooks (native_compat.rs).
+        // Starexx: the buttons of a mod made for the old hooks (native_compat.rs).
         if self.old_native_settings_refresh(i) {
             return;
         }

@@ -23,7 +23,7 @@ pub(super) const CONTROL_HELP: &[&str] = &[
     "graphics-set KEY VALUE         set a Horizon graphics setting (resolutionScale 25..200, presentMode, workers...), apply and save it",
 ];
 
-/// Starling: on a phone a menu over the world (pause, inventory, ...) draws at most 60 frames a
+/// Starexx: on a phone a menu over the world (pause, inventory, ...) draws at most 60 frames a
 /// second. A paused game's menu draws its kept backdrop (`menu_blur_cache`) so cheaply that it
 /// ran at 300+ FPS, warming the phone for nothing. A computer keeps its limit.
 fn menu_frame_cap(limit: i32, has_screen: bool) -> i32 {
@@ -36,8 +36,8 @@ fn menu_frame_cap(limit: i32, has_screen: bool) -> i32 {
 
 impl Game<'_> {
     /// One of the game's folders (packs, shader packs, mods) in the file manager. On a phone the
-    /// Files app shows it through Starling's own provider, wherever the game keeps it. A folder it
-    /// can't show from the app's private files gets the offer of the Starling folder instead.
+    /// Files app shows it through Starexx's own provider, wherever the game keeps it. A folder it
+    /// can't show from the app's private files gets the offer of the Starexx folder instead.
     fn open_game_folder(&mut self, dir: &std::path::Path) {
         let _ = std::fs::create_dir_all(dir);
         #[cfg(target_os = "android")]
@@ -988,7 +988,7 @@ impl Game<'_> {
             .settings
             .horizon
             .battery_limit(limit, self.title.is_none(), self.focused);
-        // Starling: a phone's menu over the world draws at most 60 frames a second
+        // Starexx: a phone's menu over the world draws at most 60 frames a second
         // (`menu_frame_cap`). No `cfg` here: dynamic_fps_for_rust hooks this function, and
         // horizon-mixins refuses a target body with one.
         let limit = menu_frame_cap(limit, context.has_screen);

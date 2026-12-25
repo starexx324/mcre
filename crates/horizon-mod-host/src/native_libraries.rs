@@ -147,7 +147,7 @@ pub struct Opened {
 /// installed. Every patch copy is installed and checked before any mod's hook factory runs, as the
 /// generated `main` did: a factory may call a patched function, and a refused install stops the
 /// start before any mod code beyond the installs has run. The desktop's fixed executable reads the
-/// folder beside it ([`main`]); Starling's Android start reads one in the app's own storage
+/// folder beside it ([`main`]); Starexx's Android start reads one in the app's own storage
 /// (android_lib.rs), since a phone has no executable to put them beside.
 pub fn open(folder: &Path) -> Result<Opened, String> {
     let libraries = load(folder)?;
@@ -173,7 +173,7 @@ pub fn open(folder: &Path) -> Result<Opened, String> {
 
 /// The packages of the mods `built` names, read where [`main_with`](crate::main_with) reads them
 /// beside an executable: `folder`'s `horizon-native-mods/<id>/`. For a start that has no
-/// executable beside its libraries (Starling's Android start).
+/// executable beside its libraries (Starexx's Android start).
 pub fn packages_beside(
     folder: &Path,
     built: &'static [mod_api::__private::native::BuiltMod],

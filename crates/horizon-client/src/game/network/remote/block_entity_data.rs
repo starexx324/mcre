@@ -12,7 +12,7 @@ impl Game<'_> {
         source: BlockEntityDataSource,
         tag: &Tag,
     ) {
-        // Starling: a content mod's machine (kinetics.rs). Its tag is kept as the chunk keeps the
+        // Starexx: a content mod's machine (kinetics.rs). Its tag is kept as the chunk keeps the
         // block entities it does not model, for the window to draw what the machine holds.
         if kind == horizon_client::lan::chunks::MACHINE_ENTITY_TYPE {
             if let Tag::Compound(fields) = tag

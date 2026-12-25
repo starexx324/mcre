@@ -149,14 +149,14 @@ derivative work. These rules are part of the pipeline, not advice to users:
    public documentation. The repository holds the pipeline, the API, metadata (ids, names, versions, licences, counts)
    and test fixtures we write ourselves.
 
-   **Starling** (this fork) narrows the rule by licence: a mod whose code is MIT, or under another
+   **Starexx** (this fork) narrows the rule by licence: a mod whose code is MIT, or under another
    licence that allows copying and modifying it, may be read and its code ported, with its
    copyright and licence notice kept beside what came from it (`licenses/`). Create's code is
    MIT (its assets are All Rights Reserved and stay out). Mods under any other licence keep
    rule 4 as written.
 
    A port whose code may be shared but whose assets may not ships without them, and the game
-   fetches them on the player's device from the mod's own file on Modrinth (Starling,
+   fetches them on the player's device from the mod's own file on Modrinth (Starexx,
    `horizon_mods::fetch`), as `prepare` gets Minecraft's from Mojang. The manifest names the
    file by its SHA-512 and the folders the game takes from it:
 
@@ -272,7 +272,7 @@ implements and the harnesses already check. Items work the same way (`"template"
 "minecraft:diamond"`, overriding `max_stack_size`, `rarity`, `crafting_remainder` and any
 data component in `components`; a block's item takes `components` too).
 
-A block shaped unlike its template declares its own shape (Starling): `"properties": {"shape":
+A block shaped unlike its template declares its own shape (Starexx): `"properties": {"shape":
 [[0, 6, 0, 16, 10, 16], [5, 0, 5, 11, 16, 11]]}`, boxes in sixteenths as model elements are
 (-16 to 32: a block out at most), made for a state facing up (or along y) and turned to each
 state's `facing`, else its `axis`, as Create's shapers are. Its outline and collision are
@@ -281,8 +281,8 @@ chain's template, a crushing wheel that is a whole block but lets its neighbours
 
 
 A block that keeps items of its own declares the **machine** it is, `"machine": "depot" |
-"basin" | "belt" | "burner" | "funnel" | "chute"` (Starling, `machines.json` in the root): its block entity
-is a tag the chunk saves (its id its block's), sent to the players near with a Starling-only
+"basin" | "belt" | "burner" | "funnel" | "chute"` (Starexx, `machines.json` in the root): its block entity
+is a tag the chunk saves (its id its block's), sent to the players near with a Starexx-only
 block entity type, and its items drop when it breaks (game/machine_entities.rs). Hoppers put into
 a depot, a millstone, a basin or a saw and take from their outputs. A `funnel` (its states'
 `facing`, `extracting` and `powered`) faces away from the inventory behind it: it puts what comes
@@ -295,7 +295,7 @@ the inventory above or landing on it to the one below, the chute it leads into, 
 (game/chutes.rs). A block may also declare `models`, more models the game draws for it in the
 order its machine names them (a blaze burner's blaze, rods and flame: `block-models.json`).
 
-A block can also be a **kinetic part** (Starling: rotation passed from block to block, as
+A block can also be a **kinetic part** (Starexx: rotation passed from block to block, as
 Create's; `horizon_client::kinetics`): `"kinetic": { "part": "shaft" | "cogwheel" |
 "large_cogwheel" | "gearbox" | "motor" | "crank" | "drill" | "crushing_wheel" | "millstone" |
 "press" | "mixer" | "fan" | "water_wheel" | "clutch" | "gearshift" | "belt" | "saw" | "bearing" |
@@ -324,7 +324,7 @@ them (game/processing.rs, basins.rs, fans.rs). A `water_wheel` is a source the w
 it turns, 8 RPM; a `clutch` breaks and a `gearshift` reverses its axle while powered. `head` and
 `pole` name the models a press or a mixer moves down as it works. A `saw` facing sideways cuts the
 wood, leaves and plants it faces as a drill does and fells the tree above, which tips over away
-from it and breaks where it lands (Starling: Create breaks it standing); facing up it is an
+from it and breaks where it lands (Starexx: Create breaks it standing); facing up it is an
 axle across it (its `axis_along_first`) cutting the items put on it (`create:cutting`, the
 stonecutter's recipes, and the wood recipes Create makes as the game loads), its `models` the
 blade's: sideways running, reversed and still, then upright (game/saws.rs). A `bearing` (a

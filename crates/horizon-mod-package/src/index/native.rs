@@ -14,15 +14,15 @@ pub fn prebuilt_prefix() -> String {
 }
 
 /// Whether a valid package is native, irrespective of its install folder: a flat package with
-/// native code, or Starling's `horizon-native.json` bundle ([`legacy`]).
+/// native code, or Starexx's `horizon-native.json` bundle ([`legacy`]).
 pub fn holds(path: &Path) -> bool {
     legacy::holds(path) || crate::Package::read(path).is_ok_and(|package| package.is_native())
 }
 
 pub mod legacy;
 
-/// Starling: a native mod in either format a phone holds: Horizon's flat package ([`Bundle`]), or
-/// the bundle the registry's index publishes as `.hnmod` and Starling's build service compiles
+/// Starexx: a native mod in either format a phone holds: Horizon's flat package ([`Bundle`]), or
+/// the bundle the registry's index publishes as `.hnmod` and Starexx's build service compiles
 /// ([`legacy::Bundle`]), as 0.8.0 read them.
 pub enum Any {
     Flat(Bundle),
@@ -59,7 +59,7 @@ impl Any {
         }
     }
 
-    /// What Starling's build service is sent for it.
+    /// What Starexx's build service is sent for it.
     pub fn for_build(&self) -> Result<Vec<u8>, String> {
         match self {
             Any::Flat(b) => b.for_build(),
@@ -106,7 +106,7 @@ impl Bundle {
         })
     }
 
-    /// The bundle as the Android build service needs it (Starling): its manifest and sources,
+    /// The bundle as the Android build service needs it (Starexx): its manifest and sources,
     /// without the content only the game reads (`assets/`, `data/`), so a mod's assets don't
     /// count against the request's size. The same files always make the same bytes, which is
     /// how the service knows it built them before.

@@ -14,7 +14,7 @@ pub fn pressed_slot(id: u32) -> u32 {
 
 /// A slot's sprite in the atlas.
 pub fn sprite(id: u32) -> String {
-    format!("starling:gui/sprites/touch/own_{id}")
+    format!("starexx:gui/sprites/touch/own_{id}")
 }
 
 fn path(id: u32) -> PathBuf {

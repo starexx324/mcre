@@ -4,7 +4,7 @@ The same ABI selection supports `x86` and `x86_64`, adapted from the Android
 fork's four-ABI build. Their native launchers, C++ libraries and updater APK
 selection match the selected ABI. CI builds each ABI separately.
 Android x86_64 uses the pinned x86_64 Java 25 runtime. The runtime publisher
-does not provide Android x86 Java 25: 32-bit x86 uses imported prepared `.starling`
+does not provide Android x86 Java 25: 32-bit x86 uses imported prepared `.starexx`
 resources, as the Android fork's prepared-resource approach did. On-device
 preparation reports this limitation instead of downloading an ARM runtime.
 The x86 architectures have not been tested on a physical device.
@@ -32,7 +32,7 @@ ABI. The ARMv7 Java launchers and C++ runtime are 32-bit, and resource preparati
 selects the pinned Android ARM32 OpenJDK 25 archive with SHA-256 verification.
 Every architecture follows the same Preview/debug/release signing rules and
 profile selection. Tagged releases are published once, with all four APKs and
-one shared Starling Visuals archive, only in the existing release repository.
+one shared Starexx Visuals archive, only in the existing release repository.
 PR and fork builds never publish releases. ARM64 is only the local command's
 default ABI. Manual native-mod APK builds also receive the selected ABI and
 variant, with separate build caches for each architecture; the separate native-mod
@@ -43,12 +43,12 @@ prebuilt-library service retains its existing scope.
 The renderer still selects available backends and checks their capabilities.
 Legacy GLES driver workarounds are adapted from the Android fork: conditional
 sprite selection, unrolled RGSS/overlay/emissive lookups, packed terrain varyings
-and conditional HDR texture selection. Starling's tiled-face RGSS behavior, HDR
+and conditional HDR texture selection. Starexx's tiled-face RGSS behavior, HDR
 scene varying and all 128 emissive entries are preserved. These transformations
 apply only to GLES; the Vulkan WGSL remains byte-for-byte unchanged.
 The Android fork's fallback for adapters without `BASE_VERTEX` rebases the
 vertex-buffer binding and draws with a zero base vertex. It applies to both
-opaque and translucent terrain, retaining Starling's bounded arena bindings.
+opaque and translucent terrain, retaining Starexx's bounded arena bindings.
 Vulkan is optional in the additional-ABI manifests so a GLES-only device can attempt to
 start; this does not guarantee support for every GLES driver. Actual API,
 texture-array and shader limits remain authoritative.
@@ -64,11 +64,11 @@ slots, reducing eligible non-UI sprites only when packing still fails.
 Android OpenGL panoramas use the fork's 256-pixel box-filtered faces and an
 explicit cube vertex buffer. Vulkan retains full-resolution panorama faces.
 
-Block-sprite budgets retain Starling's configured values and its 256 MiB default,
+Block-sprite budgets retain Starexx's configured values and its 256 MiB default,
 as in the Android fork; there is no extra 32-bit 64/128 MiB override. These
 budgets do not bound total game memory.
 Normal GPU arena growth on Android ARM32 uses steps of at most 8 MiB, following
-the Android fork's policy while retaining Starling's newer paged arenas. A single
+the Android fork's policy while retaining Starexx's newer paged arenas. A single
 larger allocation request can still require a larger step.
 
 The updater selects the APK matching the process ABI. A release with only an

@@ -324,7 +324,7 @@ impl Shape {
 }
 
 /// The name of the player's own buttons among the mods' in the layout: `<this>:<id>`.
-pub const CUSTOM_BUTTONS: &str = "starling.custom";
+pub const CUSTOM_BUTTONS: &str = "starexx.custom";
 
 /// A button a mod put on the touch controls (one of its keybinds, or its own).
 #[derive(Clone, Debug, PartialEq)]

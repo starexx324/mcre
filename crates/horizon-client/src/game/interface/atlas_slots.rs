@@ -50,7 +50,7 @@ impl<K: PartialEq> AtlasSlots<K> {
         self.held.push((key, slot, self.frame));
         Some((slot, evicted))
     }
-    /// Starling: `claim` as Horizon had it, which the site's native mods call: always a slot, the
+    /// Starexx: `claim` as Horizon had it, which the site's native mods call: always a slot, the
     /// least recently shown one even when it shows something this frame.
     #[allow(dead_code)]
     pub(super) fn claim_old(&mut self, key: K) -> (usize, Option<K>) {

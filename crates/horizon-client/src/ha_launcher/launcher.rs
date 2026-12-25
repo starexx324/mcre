@@ -253,9 +253,9 @@ impl Launcher {
             return Ok(());
         }
         let window =
-            Arc::new(events.create_window(Window::default_attributes().with_title("Starling"))?);
+            Arc::new(events.create_window(Window::default_attributes().with_title("Starexx"))?);
         crate::ha_launcher::display::prepare(&window)?;
-        // Starling's prepared resources, when there are any yet: the launcher shows before the
+        // Starexx's prepared resources, when there are any yet: the launcher shows before the
         // first preparing, with the theme's own faces (the boot screen's atlas).
         let resources = crate::ha_launcher::client::logging::private_home().join("resources");
         let source = resources
