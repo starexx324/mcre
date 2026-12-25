@@ -36,12 +36,9 @@ final class Md2Dialog {
     }
 
     static Typeface font(Context ctx, boolean bold) {
-        String path = bold ? "fonts/Monocraft-SemiBold.ttf" : "fonts/Monocraft.ttf";
-        try {
-            return Typeface.createFromAsset(ctx.getAssets(), path);
-        } catch (RuntimeException ignored) {
-            return bold ? Typeface.DEFAULT_BOLD : Typeface.DEFAULT;
-        }
+        return Typeface.create(
+                bold ? "sans-serif-medium" : "sans-serif",
+                bold ? Typeface.BOLD : Typeface.NORMAL);
     }
 
     static int dp(Context ctx, float value) {

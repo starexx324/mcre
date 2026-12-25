@@ -163,10 +163,10 @@ pub const MOJANG_LOGO_PNG: &[u8] =
 #[cfg(test)]
 const TEST_FONTS: Option<horizon_client_render::menu_style::Fonts> =
     Some(horizon_client_render::menu_style::Fonts {
-        regular: horizon_theme::fonts::MONOCRAFT_REGULAR,
-        medium: horizon_theme::fonts::MONOCRAFT_REGULAR,
-        semibold: horizon_theme::fonts::MONOCRAFT_SEMIBOLD,
-        mono: horizon_theme::fonts::MONOCRAFT_REGULAR,
+        regular: horizon_theme::fonts::GEIST_REGULAR,
+        medium: horizon_theme::fonts::GEIST_MEDIUM,
+        semibold: horizon_theme::fonts::GEIST_SEMIBOLD,
+        mono: horizon_theme::fonts::GEIST_MONO,
     });
 struct Fonts {
     faces: [FontRef<'static>; 4],

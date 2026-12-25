@@ -1,20 +1,16 @@
-## RTLauncher v0.1000
+## RTLauncher v0.1010
 
-### Full Rebrand & New Versioning
-- **App Name:** Renamed **Minecraft Rust** → **RTLauncher**.
-- **Package Name:** Changed `com.starexx.minecraft` → **`live.starexx.rt`** (`live/starexx/rt`), signed with the **same release signing key**.
-- **Internal Rename:** Replaced all `Starling` / `starling` crates, modules, lang keys, resource namespaces, and tooling with **`Starexx` / `starexx`** (`starexx-account`, `starexx-catalog`, `game/starexx`, `starexx_mod_api`, `starexx_releases`, `starexx_store`, `starexx.*`, `starexx:`).
-- **New Version Scheme:** `v0.1{major}{minor}{fix}` (prefix `0.1`, no separator between major/minor/fix), starting at **`v0.1000`** (`VERSION_CODE = 19`).
-- **APK Naming:** `rtlauncher-v0.1000_{abi}.apk` for **all 4 ABIs** (`arm64-v8a`, `armeabi-v7a`, `x86_64`, `x86`).
-- **In-App Updater:** Checks `starexx324/mcre` releases and matches `rtlauncher-v{version}_{abi}.apk` for automatic alerts on `v0.1001+`.
+### Changes
+- **Removed Monocraft from the App UI:**
+  - Removed bundled `Monocraft.ttf`, `Monocraft-SemiBold.ttf`, and `Monocraft-Bold.ttf` (and `LICENSE-Monocraft.txt`) from `crates/horizon-theme/fonts/` and stopped packaging them in the APK.
+  - Switched internal UI theme fonts (`android_control_theme.rs`, `horizon_look.rs`, `ui_theme.rs`) to **Geist / Geist Mono**.
+  - Switched Android dialog & restart screen fonts (`Md2Dialog.java`, `LauncherActivity.java`) to system `sans-serif` / `sans-serif-medium`.
+- **MD2 Dialogs Everywhere:**
+  - Converted all 6 remaining raw dark `AlertDialog.Builder` dialogs in `ControlEditorActivity` (background image pickers, key mapping picker, HEX color picker, Load map, and Save map) to `Md2Dialog.dark` / `Md2Dialog.showDark` with consistent Material 2 styling and `#F0323E` action buttons (while keeping click sounds muted in the editor).
+- **Minor Version Bump:**
+  - Bumped to **`v0.1010`** (`VERSION_CODE = 20`) under the `v0.1{major}{minor}{fix}` scheme, built for **all 4 ABIs** (`arm64-v8a`, `armeabi-v7a`, `x86_64`, `x86`) with the same release signing key.
 
-### Included from v26.3_0.1.3
-- Native Android Touch HUD (`touch_hud.rs` + `ControlsOverlayView`) using system font, no double-drawn controls during editing, live X/Y dragging, and 5px Android 12+ editor backdrop blur.
-- Overhauled MCPE/Horizon-Android analog joystick with fixed Auto Sprint, hard-push Forward Lock, and optional Floating mode (`"ft": 1`).
-- **Aim** button toggle (`"am": 1`) to hold a button and drag the same finger to look around simultaneously.
-- Pure Vanilla Options Menu across Controller Radial Menu, Radial Action Picker, and Pack Options (`Quick Keys` rename, `GoyDevv/Horizon-Android` Video & Control Settings layouts).
-
-> **Note:** Because the Android package changed from `com.starexx.minecraft` to `live.starexx.rt`, Android installs **RTLauncher** as a fresh app (your shared storage files stay safe, and legacy folders migrate automatically).
+> **Note:** In-game Minecraft fonts are unchanged.
 
 ---
 Not affiliated with Mojang or Microsoft. Based on Horizon (MIT).

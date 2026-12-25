@@ -1015,7 +1015,7 @@ public final class ControlEditorActivity extends Activity {
             @Override
             public void onClick(View v) {
                 if (hasImg) {
-                    new AlertDialog.Builder(ControlEditorActivity.this, AlertDialog.THEME_DEVICE_DEFAULT_DARK)
+                    AlertDialog imgDialog = Md2Dialog.dark(ControlEditorActivity.this)
                             .setTitle("Background image")
                             .setPositiveButton("Change", new DialogInterface.OnClickListener() {
                                 @Override public void onClick(DialogInterface d, int w) {
@@ -1031,7 +1031,9 @@ public final class ControlEditorActivity extends Activity {
                                 }
                             })
                             .setNegativeButton("Cancel", null)
-                            .show();
+                            .create();
+                    Md2Dialog.showDark(ControlEditorActivity.this, imgDialog);
+                    if (imgDialog.getWindow() != null) silence(imgDialog.getWindow().getDecorView());
                 } else {
                     pickingForStick = false;
                     launchImagePicker();
@@ -1215,7 +1217,7 @@ public final class ControlEditorActivity extends Activity {
             @Override
             public void onClick(View v) {
                 if (hasImg) {
-                    new AlertDialog.Builder(ControlEditorActivity.this, AlertDialog.THEME_DEVICE_DEFAULT_DARK)
+                    AlertDialog imgDialog = Md2Dialog.dark(ControlEditorActivity.this)
                             .setTitle("Background image")
                             .setPositiveButton("Change", new DialogInterface.OnClickListener() {
                                 @Override public void onClick(DialogInterface d, int w) {
@@ -1231,7 +1233,9 @@ public final class ControlEditorActivity extends Activity {
                                 }
                             })
                             .setNegativeButton("Cancel", null)
-                            .show();
+                            .create();
+                    Md2Dialog.showDark(ControlEditorActivity.this, imgDialog);
+                    if (imgDialog.getWindow() != null) silence(imgDialog.getWindow().getDecorView());
                 } else {
                     pickingForStick = true;
                     launchImagePicker();
@@ -1333,7 +1337,7 @@ public final class ControlEditorActivity extends Activity {
         rg.setOrientation(RadioGroup.VERTICAL);
         rg.setPadding(dp(16), dp(8), dp(16), dp(8));
         silence(rg);
-        final AlertDialog dialog = new AlertDialog.Builder(this, AlertDialog.THEME_DEVICE_DEFAULT_DARK)
+        final AlertDialog dialog = Md2Dialog.dark(this)
                 .setView(sv)
                 .create();
         for (int i = 0; i < KEY_MAPPINGS.length; i++) {
@@ -1365,7 +1369,8 @@ public final class ControlEditorActivity extends Activity {
             rg.addView(rb);
         }
         sv.addView(rg);
-        dialog.show();
+        Md2Dialog.showDark(this, dialog);
+        if (dialog.getWindow() != null) silence(dialog.getWindow().getDecorView());
     }
 
     private void showHexDialog(String title, int current, final ColorConsumer consumer) {
@@ -1384,7 +1389,7 @@ public final class ControlEditorActivity extends Activity {
         });
         box.addView(input);
         silence(box);
-        new AlertDialog.Builder(this, AlertDialog.THEME_DEVICE_DEFAULT_DARK)
+        AlertDialog dialog = Md2Dialog.dark(this)
                 .setTitle(title)
                 .setView(box)
                 .setPositiveButton("OK", new DialogInterface.OnClickListener() {
@@ -1394,7 +1399,9 @@ public final class ControlEditorActivity extends Activity {
                     }
                 })
                 .setNegativeButton("CANCEL", null)
-                .show();
+                .create();
+        Md2Dialog.showDark(this, dialog);
+        if (dialog.getWindow() != null) silence(dialog.getWindow().getDecorView());
     }
 
     private void showLoadDialog() {
@@ -1413,7 +1420,7 @@ public final class ControlEditorActivity extends Activity {
             names.add("default.json");
         }
         CharSequence[] items = names.toArray(new CharSequence[0]);
-        new AlertDialog.Builder(this, AlertDialog.THEME_DEVICE_DEFAULT_DARK)
+        AlertDialog dialog = Md2Dialog.dark(this)
                 .setTitle(dir.getPath())
                 .setItems(items, new DialogInterface.OnClickListener() {
                     @Override
@@ -1431,7 +1438,9 @@ public final class ControlEditorActivity extends Activity {
                     }
                 })
                 .setNegativeButton("CANCEL", null)
-                .show();
+                .create();
+        Md2Dialog.showDark(this, dialog);
+        if (dialog.getWindow() != null) silence(dialog.getWindow().getDecorView());
     }
 
     private void showSaveDialog() {
@@ -1441,7 +1450,7 @@ public final class ControlEditorActivity extends Activity {
         final EditText input = makeBottomOutlinedEdit("./" + activeName, InputType.TYPE_CLASS_TEXT);
         box.addView(input);
         silence(box);
-        new AlertDialog.Builder(this, AlertDialog.THEME_DEVICE_DEFAULT_DARK)
+        AlertDialog dialog = Md2Dialog.dark(this)
                 .setTitle("Save")
                 .setView(box)
                 .setNeutralButton("SAVE AND EXIT", new DialogInterface.OnClickListener() {
@@ -1459,7 +1468,9 @@ public final class ControlEditorActivity extends Activity {
                         if (saveControlMap(name)) closeSidebars();
                     }
                 })
-                .show();
+                .create();
+        Md2Dialog.showDark(this, dialog);
+        if (dialog.getWindow() != null) silence(dialog.getWindow().getDecorView());
     }
 
     private void launchImagePicker() {

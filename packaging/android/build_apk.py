@@ -44,9 +44,9 @@ LABEL = "RTLauncher"
 # CI builds, signed with that repository's test key: the release key stays out of it.
 DEV_SUFFIX = ".dev"
 VARIANTS = {"dev": (DEV_SUFFIX, " Dev"), "preview": (".preview", " Preview")}
-# Version scheme: v0.1{major}{minor}{fix} (0.1 prefix, no separator between m/m/f), starting at 0.1000.
-VERSION_NAME = "0.1000"
-VERSION_CODE = 19
+# Version scheme: v0.1{major}{minor}{fix} (0.1 prefix, no separator between m/m/f).
+VERSION_NAME = "0.1010"
+VERSION_CODE = 20
 MIN_SDK = 26  # AAudio (cpal)
 TARGET_SDK = 35
 PLATFORM = 36
@@ -299,16 +299,12 @@ def zip_folder(folder, archive):
 
 
 def assets(out, abi=None):
-    """The APK's assets/: Monocraft fonts and prepare-kit.zip (PREPARE_KIT, with the paths
-    horizon-prepare reads). Visuals.zip is no longer bundled inside the APK to reduce app size."""
+    """The APK's assets/: prepare-kit.zip (PREPARE_KIT, with the paths horizon-prepare reads).
+    Visuals.zip and Monocraft fonts are no longer bundled inside the APK to reduce app size."""
     run(sys.executable, ROOT / "tools/build_android_exporters.py")
     folder = out / "assets"
     shutil.rmtree(folder, ignore_errors=True)
     folder.mkdir()
-    fonts = folder / "fonts"
-    fonts.mkdir()
-    for name in ("Monocraft.ttf", "Monocraft-SemiBold.ttf", "Monocraft-Bold.ttf"):
-        shutil.copyfile(ROOT / "crates/horizon-theme/fonts" / name, fonts / name)
     with zipfile.ZipFile(folder / "prepare-kit.zip", "w", zipfile.ZIP_DEFLATED, compresslevel=9) as kit:
         for entry in PREPARE_KIT:
             path = ROOT / entry

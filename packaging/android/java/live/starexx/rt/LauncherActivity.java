@@ -176,7 +176,7 @@ public final class LauncherActivity extends Activity {
         private final Rect srcHalf = new Rect();
         private final RectF dstHalf = new RectF();
         private final Bitmap mojangLogo;
-        private final Typeface monocraft;
+        private final Typeface titleFont;
         private final long start = SystemClock.uptimeMillis();
 
         RestartView(Context context, String message, int[] look) {
@@ -184,13 +184,7 @@ public final class LauncherActivity extends Activity {
             this.message = message;
             this.look = look;
             this.mojangLogo = BitmapFactory.decodeResource(context.getResources(), R.drawable.mojang_studios);
-            Typeface loaded = null;
-            try {
-                loaded = Typeface.createFromAsset(context.getAssets(), "fonts/Monocraft-SemiBold.ttf");
-            } catch (Exception ignored) {
-                loaded = Typeface.create("sans-serif-medium", Typeface.BOLD);
-            }
-            this.monocraft = loaded;
+            this.titleFont = Typeface.create("sans-serif-medium", Typeface.BOLD);
         }
 
         private static int alpha(int color, float a) {
@@ -257,7 +251,7 @@ public final class LauncherActivity extends Activity {
             } else {
                 float titleSize = Math.max(18f, Math.min(logoH * 0.42f, 44f));
                 text("MOJANG STUDIOS", cx * u, (cy - titleSize * 0.5f) * u, titleSize * u,
-                        monocraft, white);
+                        titleFont, white);
             }
 
             float barY = h * 0.8325f;
