@@ -31,7 +31,7 @@ Start here before editing the repository.
 | UI Theme / Fonts | `crates/horizon-theme/` | Uses `Geist` / `Geist Mono` (`Monocraft` removed from app UI). |
 | Android Java UI | `packaging/android/java/live/starexx/` | `MainActivity`, `GameActivity`, `LauncherActivity`, `ControlEditorActivity`, `ControlsOverlayView`, `Md2Dialog`, `TelemetryActivity`, etc. |
 | APK builder | `packaging/android/build_apk.py` | Sets `APPLICATION_ID`, `LAUNCHER_NAME`, `LABEL`, `VERSION_NAME`, `VERSION_CODE`. |
-| CI & Releases | `.github/workflows/android.yml` | Builds all 4 ABIs on `v*` tags, pull requests, and manual dispatch (not branch pushes), and publishes releases on `v*` tags using the `release` environment signing secrets. |
+| CI & Releases | `.github/workflows/android.yml` | Manual-only (`workflow_dispatch`) build for all 4 ABIs; publishes releases on `v*` tags or when `publish_release` is enabled using the `release` environment signing secrets. |
 | Default touch layout | `controls/default.json` | Fetched on first launch or via Control Editor "Fetch default". |
 
 ## Hard Rules

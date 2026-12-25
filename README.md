@@ -4,7 +4,7 @@ Minecraft: Java Edition 26.3 running natively in Rust on Android.
 
 RTLauncher compiles directly to native machine code and renders with Vulkan instead of running the game on a Java virtual machine. First-time setup downloads a temporary Java 25 runtime once to prepare official game files on your phone; after that, playing doesn't use a JVM.
 
-This is an unofficial, free, open-source project built on [Starling](https://github.com/starling-client/starling) and [Horizon](https://github.com/ludovic111/horizon). It contains no Minecraft code, assets, or data.
+This is an unofficial, free, open-source project. It contains no Minecraft code, assets, or data.
 
 ## What You Can Do
 
@@ -59,12 +59,10 @@ The built APK is written to `target/android/rtlauncher-v<VERSION_NAME>_<ABI>.apk
 
 See [CONTRIBUTING.md](CONTRIBUTING.md) for code guidelines and device testing notes. Contributor and AI-agent documentation lives in [`AGENTS/`](AGENTS/index.md).
 
-## Credits & License
+## License
 
-- **RTLauncher** — maintained by Ankit Mehta ([`realstarexx`](https://github.com/realstarexx) / [`starexx324`](https://github.com/starexx324)).
-- **Starling** (formerly Horizon Android) — co-founded by [JuanLuci](https://github.com/JuanLuci) and [Vasysik](https://github.com/Vasysik), and contributors ([`starling-client/starling`](https://github.com/starling-client/starling)).
-- **Horizon** — Minecraft: Java Edition rewritten in Rust by Ludovic Marie and the Horizon contributors ([`ludovic111/horizon`](https://github.com/ludovic111/horizon)).
+Maintained by Ankit Mehta ([`realstarexx`](https://github.com/realstarexx) / [`starexx324`](https://github.com/starexx324)).
 
-This repository combines code under **PolyForm Shield 1.0.0 + Starling Additional Terms 1.0** (Starling-derived code and changes to it) and the **MIT License** (upstream Horizon and listed third-party parts). See [LICENSE](LICENSE) for the full combined text and [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) for additional notices.
+Based on [Starling](https://github.com/starling-client/starling). Full combined license terms and upstream notices are in [LICENSE](LICENSE) and [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 
 Not an official Minecraft product. Not approved by or associated with Mojang or Microsoft.
