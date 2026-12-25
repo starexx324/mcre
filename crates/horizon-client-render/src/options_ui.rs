@@ -4914,62 +4914,80 @@ impl OptionsUi {
             Page::Controls => {
                 let android = cfg!(target_os = "android");
                 let mut rows = Vec::new();
-                let mut buf = Vec::new();
                 if android {
-                    buf.push(button(
+                    rows.push(Row::Big(Opt::AndroidInputSelection));
+                }
+                rows.push(Row::Buttons(
+                    button(
                         0.0,
                         0.0,
                         150.0,
-                        Text::literal("Touch Controls..."),
-                        Act::Push(Page::ControlsTouch),
+                        tr("options.mouse_settings"),
+                        Act::Push(Page::Mouse),
+                    ),
+                    Some(button(
+                        0.0,
+                        0.0,
+                        150.0,
+                        tr("controls.keybinds"),
+                        Act::Push(Page::KeyBinds),
+                    )),
+                ));
+                let mut controls = vanilla_control_options();
+                if android {
+                    if let Some(pos) = controls.iter().position(|o| *o == Opt::AutoJump) {
+                        controls.insert(pos + 1, Opt::TouchAutoSprint);
+                    } else {
+                        controls.push(Opt::TouchAutoSprint);
+                    }
+                    controls.push(Opt::PauseOnLostFocus);
+                }
+                rows.extend(pairs(&controls));
+                rows.push(Row::Buttons(
+                    button(
+                        0.0,
+                        0.0,
+                        150.0,
+                        tr("horizon.pages.open.controller"),
+                        Act::Push(Page::Controller),
+                    ),
+                    Some(if android {
+                        button(
+                            0.0,
+                            0.0,
+                            150.0,
+                            Text::literal("Touch Controls..."),
+                            Act::Push(Page::ControlsTouch),
+                        )
+                    } else {
+                        button(
+                            0.0,
+                            0.0,
+                            150.0,
+                            Text::literal("Customize Layout..."),
+                            Act::CustomButtons,
+                        )
+                    }),
+                ));
+                if android {
+                    rows.push(Row::Buttons(
+                        option_widget_with(
+                            s,
+                            &self.output,
+                            Opt::TouchGameAnimations,
+                            0.0,
+                            0.0,
+                            150.0,
+                        ),
+                        Some(button(
+                            0.0,
+                            0.0,
+                            150.0,
+                            Text::literal("Customize Controls..."),
+                            Act::TouchLayout,
+                        )),
                     ));
                 }
-                buf.push(button(
-                    0.0,
-                    0.0,
-                    150.0,
-                    tr("horizon.pages.open.controller"),
-                    Act::Push(Page::Controller),
-                ));
-                buf.push(button(
-                    0.0,
-                    0.0,
-                    150.0,
-                    tr("options.mouse_settings"),
-                    Act::Push(Page::Mouse),
-                ));
-                buf.push(button(
-                    0.0,
-                    0.0,
-                    150.0,
-                    Text::literal("Other Controls..."),
-                    Act::Push(Page::ControlsOther),
-                ));
-                buf.push(button(
-                    0.0,
-                    0.0,
-                    150.0,
-                    tr("controls.keybinds"),
-                    Act::Push(Page::KeyBinds),
-                ));
-                if android {
-                    buf.push(button(
-                        0.0,
-                        0.0,
-                        150.0,
-                        Text::literal("Customize Controls..."),
-                        Act::TouchLayout,
-                    ));
-                } else {
-                    buf.push(button(
-                        0.0,
-                        0.0,
-                        150.0,
-                        Text::literal("Customize Layout..."),
-                        Act::CustomButtons,
-                    ));
-                }
-                flush_buttons(&mut rows, &mut buf);
                 self.filter_option_rows(rows)
             }
             Page::ControlsTouch => {
@@ -4988,7 +5006,6 @@ impl OptionsUi {
                         s.touch.preset_name.trim().to_owned()
                     }
                 });
-                buf.push(opt_w(Opt::AndroidInputSelection));
                 buf.push(opt_w(Opt::TouchMoreButton));
                 buf.push(button(
                     0.0,
@@ -5000,12 +5017,17 @@ impl OptionsUi {
                     ),
                     Act::TouchCyclePreset,
                 ));
+                buf.push(button(
+                    0.0,
+                    0.0,
+                    150.0,
+                    Text::literal("Customize Controls..."),
+                    Act::TouchLayout,
+                ));
                 for opt in [
                     Opt::TouchSensitivity,
                     Opt::TouchSensitivityHorizontal,
                     Opt::TouchSensitivityVertical,
-                    Opt::TouchMouseSensitivity,
-                    Opt::TouchPointerSize,
                     Opt::AndroidGyroscope,
                     Opt::AndroidGyroSensitivity,
                     Opt::TouchOpacity,
@@ -5325,7 +5347,7 @@ impl OptionsUi {
         use crate::graphics_ui::{CALIBRATE_NOTE, H, Item, Page as GPage};
         let mut rows = Vec::new();
         if mode == 0 {
-            let mut top_nav = vec![
+            rows.push(Row::Buttons(
                 button(
                     0.0,
                     0.0,
@@ -5333,15 +5355,78 @@ impl OptionsUi {
                     Text::literal("Display..."),
                     Act::Push(Page::VideoDisplay),
                 ),
-                button(
+                Some(button(
                     0.0,
                     0.0,
                     150.0,
                     Text::literal("Advanced..."),
                     Act::Push(Page::VideoAdvanced),
-                ),
-            ];
-            flush_buttons(&mut rows, &mut top_nav);
+                )),
+            ));
+            rows.push(Row::Header("options.video.display.header"));
+            if !ON_A_PHONE {
+                rows.push(Row::Big(Opt::ExclusiveMode));
+            }
+            let display_opts: Vec<Opt> = if ON_A_PHONE {
+                vec![
+                    Opt::MaxFps,
+                    Opt::Vsync,
+                    Opt::InactivityFps,
+                    Opt::GuiScale,
+                    Opt::Gamma,
+                    Opt::GraphicsBackend,
+                ]
+            } else {
+                vec![
+                    Opt::MaxFps,
+                    Opt::Vsync,
+                    Opt::InactivityFps,
+                    Opt::GuiScale,
+                    Opt::Fullscreen,
+                    Opt::ExclusiveFullscreen,
+                    Opt::Gamma,
+                    Opt::GraphicsBackend,
+                ]
+            };
+            rows.extend(pairs(&display_opts));
+            rows.push(Row::Header("options.video.quality.header"));
+            rows.push(Row::Big(Opt::Preset));
+            rows.extend(pairs(&[
+                Opt::BiomeBlend,
+                Opt::RenderDistance,
+                Opt::ChunkBuilder,
+                Opt::SimulationDistance,
+                Opt::SmoothLighting,
+                Opt::Clouds,
+                Opt::Particles,
+                Opt::Mipmaps,
+                Opt::EntityShadows,
+                Opt::EntityDistance,
+                Opt::MenuBlur,
+                Opt::CloudRange,
+                Opt::CutoutLeaves,
+                Opt::ImprovedTransparency,
+                Opt::TextureFiltering,
+                Opt::MaxAnisotropy,
+            ]));
+            rows.push(Row::Buttons(
+                option_widget_with(s, &self.output, Opt::WeatherRadius, 0.0, 0.0, 150.0),
+                Some(button(
+                    0.0,
+                    0.0,
+                    150.0,
+                    Text::literal("Shaders..."),
+                    Act::Push(Page::ShaderPacks),
+                )),
+            ));
+            rows.push(Row::Header("options.video.preferences.header"));
+            rows.extend(pairs(&[
+                Opt::Autosave,
+                Opt::Vignette,
+                Opt::AttackIndicator,
+                Opt::ChunkFade,
+            ]));
+            return rows;
         }
         for (gfx_page, groups) in crate::graphics_ui::rows() {
             let include = match mode {

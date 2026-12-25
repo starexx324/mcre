@@ -84,17 +84,17 @@ public final class ControlEditorActivity extends Activity {
         "UNKNOWN",
         "MOUSE_LEFT", "MOUSE_RIGHT", "MOUSE_MIDDLE",
         "SPECIAL_MOUSE", "SPECIAL_GUI", "SPECIAL_KEYBOARD",
-        "KEY_W", "KEY_A", "KEY_S", "KEY_D", "KEY_SPACE",
-        "KEY_LEFT_SHIFT", "KEY_RIGHT_SHIFT", "KEY_LEFT_CONTROL", "KEY_RIGHT_CONTROL",
-        "KEY_LEFT_ALT", "KEY_RIGHT_ALT", "KEY_TAB", "KEY_ESCAPE", "KEY_ENTER", "KEY_BACKSPACE",
-        "KEY_Q", "KEY_E", "KEY_R", "KEY_T", "KEY_Y", "KEY_U", "KEY_I", "KEY_O", "KEY_P",
-        "KEY_F", "KEY_G", "KEY_H", "KEY_J", "KEY_K", "KEY_L",
-        "KEY_Z", "KEY_X", "KEY_C", "KEY_V", "KEY_B", "KEY_N", "KEY_M",
-        "KEY_1", "KEY_2", "KEY_3", "KEY_4", "KEY_5", "KEY_6", "KEY_7", "KEY_8", "KEY_9", "KEY_0",
-        "KEY_F1", "KEY_F2", "KEY_F3", "KEY_F4", "KEY_F5", "KEY_F6",
-        "KEY_F7", "KEY_F8", "KEY_F9", "KEY_F10", "KEY_F11", "KEY_F12",
-        "KEY_SLASH", "KEY_PERIOD", "KEY_COMMA", "KEY_MINUS", "KEY_EQUAL", "KEY_GRAVE_ACCENT",
-        "KEY_UP", "KEY_DOWN", "KEY_LEFT", "KEY_RIGHT"
+        "W", "A", "S", "D", "SPACE",
+        "LEFT_SHIFT", "RIGHT_SHIFT", "LEFT_CONTROL", "RIGHT_CONTROL",
+        "LEFT_ALT", "RIGHT_ALT", "TAB", "ESCAPE", "ENTER", "BACKSPACE",
+        "Q", "E", "R", "T", "Y", "U", "I", "O", "P",
+        "F", "G", "H", "J", "K", "L",
+        "Z", "X", "C", "V", "B", "N", "M",
+        "1", "2", "3", "4", "5", "6", "7", "8", "9", "0",
+        "F1", "F2", "F3", "F4", "F5", "F6",
+        "F7", "F8", "F9", "F10", "F11", "F12",
+        "SLASH", "PERIOD", "COMMA", "MINUS", "EQUAL", "GRAVE_ACCENT",
+        "UP", "DOWN", "LEFT", "RIGHT"
     };
 
     private Typeface noto;
@@ -394,23 +394,23 @@ public final class ControlEditorActivity extends Activity {
     private void seedDefaults() {
         buttons.clear();
         sticks.clear();
-        addPresetBtn("DEBUG", 0.067f, 0.037f, 90f, 32f, "KEY_F3", true, false, false);
-        addPresetBtn("CHAT", 0.162f, 0.037f, 90f, 32f, "KEY_T", true, false, false);
-        addPresetBtn("ESCAPE", 0.258f, 0.037f, 90f, 32f, "KEY_ESCAPE", true, false, false);
-        addPresetBtn("TAB", 0.354f, 0.037f, 90f, 32f, "KEY_TAB", true, false, false);
-        addPresetBtn("3RD", 0.067f, 0.112f, 90f, 32f, "KEY_F5", true, false, false);
+        addPresetBtn("DEBUG", 0.067f, 0.037f, 90f, 32f, "F3", true, false, false);
+        addPresetBtn("CHAT", 0.162f, 0.037f, 90f, 32f, "T", true, false, false);
+        addPresetBtn("ESCAPE", 0.258f, 0.037f, 90f, 32f, "ESCAPE", true, false, false);
+        addPresetBtn("TAB", 0.354f, 0.037f, 90f, 32f, "TAB", true, false, false);
+        addPresetBtn("3RD", 0.067f, 0.112f, 90f, 32f, "F5", true, false, false);
         addPresetBtn("MOUSE", 0.95f, 0.037f, 90f, 32f, "SPECIAL_MOUSE", false, true, false);
         addPresetBtn("PRI", 0.055f, 0.651f, 50f, 50f, "MOUSE_LEFT", true, false, false);
-        addPresetBtn("▲", 0.108f, 0.651f, 50f, 50f, "KEY_W", true, false, false);
+        addPresetBtn("▲", 0.108f, 0.651f, 50f, 50f, "W", true, false, false);
         addPresetBtn("SEC", 0.161f, 0.651f, 50f, 50f, "MOUSE_RIGHT", true, false, false);
-        addPresetBtn("◄", 0.055f, 0.769f, 50f, 50f, "KEY_A", true, false, false);
-        addPresetBtn("◇", 0.108f, 0.769f, 50f, 50f, "KEY_LEFT_SHIFT", true, false, true);
-        addPresetBtn("►", 0.161f, 0.769f, 50f, 50f, "KEY_D", true, false, false);
+        addPresetBtn("◄", 0.055f, 0.769f, 50f, 50f, "A", true, false, false);
+        addPresetBtn("◇", 0.108f, 0.769f, 50f, 50f, "LEFT_SHIFT", true, false, true);
+        addPresetBtn("►", 0.161f, 0.769f, 50f, 50f, "D", true, false, false);
         addPresetBtn("GUI", 0.055f, 0.887f, 50f, 50f, "SPECIAL_GUI", true, false, false);
-        addPresetBtn("▼", 0.108f, 0.887f, 50f, 50f, "KEY_S", true, false, false);
-        addPresetBtn("INV", 0.161f, 0.887f, 50f, 50f, "KEY_E", true, false, false);
-        addPresetBtn("⬛", 0.881f, 0.74f, 50f, 50f, "KEY_SPACE", true, false, false);
-        addPresetBtn("BACK", 0.95f, 0.112f, 90f, 32f, "KEY_ESCAPE", false, true, false);
+        addPresetBtn("▼", 0.108f, 0.887f, 50f, 50f, "S", true, false, false);
+        addPresetBtn("INV", 0.161f, 0.887f, 50f, 50f, "E", true, false, false);
+        addPresetBtn("⬛", 0.881f, 0.74f, 50f, 50f, "SPACE", true, false, false);
+        addPresetBtn("BACK", 0.95f, 0.112f, 90f, 32f, "ESCAPE", false, true, false);
     }
 
     private void addPresetBtn(String name, float cx, float cy, float w, float h, String key,
@@ -1328,7 +1328,16 @@ public final class ControlEditorActivity extends Activity {
             rb.setTypeface(noto);
             rb.setTextColor(Color.WHITE);
             rb.setSoundEffectsEnabled(false);
-            rb.setChecked(key.equals(b.map[idx]));
+            String cur = b.map[idx] == null ? "" : b.map[idx];
+            if (cur.startsWith("KEY_")) cur = cur.substring(4);
+            if ("SHIFT".equals(cur)) cur = "LEFT_SHIFT";
+            else if ("CTRL".equals(cur)) cur = "LEFT_CONTROL";
+            else if ("ALT".equals(cur)) cur = "LEFT_ALT";
+            else if ("ESC".equals(cur)) cur = "ESCAPE";
+            else if ("VIRTUAL_MOUSE".equals(cur)) cur = "SPECIAL_MOUSE";
+            else if ("GUI".equals(cur)) cur = "SPECIAL_GUI";
+            else if ("KEYBOARD".equals(cur)) cur = "SPECIAL_KEYBOARD";
+            rb.setChecked(key.equals(cur));
             rb.setOnClickListener(new View.OnClickListener() {
                 @Override
                 public void onClick(View v) {
