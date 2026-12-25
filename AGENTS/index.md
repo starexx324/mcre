@@ -13,7 +13,8 @@ Start here before editing the repository.
 - [`tree.md`](tree.md) — actual directory layout of crates, Android Java sources, packaging, workflows, and tools
 - [`CLAUDE.md`](CLAUDE.md) — concise rules for Claude Code agents
 - [`GEMINI.md`](GEMINI.md) — concise rules for Gemini / Antigravity agents
-- [`../README.md`](../README.md) — user-facing overview, specs, build command, and license/attribution
+- [`../README.md`](../README.md) — user-facing overview, requirements, build command, and credits/license
+- [`../CONTRIBUTING.md`](../CONTRIBUTING.md) — contributor guidelines, device testing, and licensing rules
 
 ## Where Things Live
 | Area | Path | Notes |

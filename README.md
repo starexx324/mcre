@@ -1,47 +1,70 @@
 # RTLauncher
 
-A native Rust Android client for **Minecraft: Java Edition 26.3**.
+Minecraft: Java Edition 26.3 running natively in Rust on Android.
 
-RTLauncher compiles directly to Android machine code with Vulkan rendering, supports Iris/OptiFine shader packs (including Complementary, BSL, MakeUp, Photon, and Bliss), and ships with a native Android touch HUD, control editor, and gamepad support.
+RTLauncher compiles directly to native machine code and renders with Vulkan instead of running the game on a Java virtual machine. First-time setup downloads a temporary Java 25 runtime once to prepare official game files on your phone; after that, playing doesn't use a JVM.
 
-## Specs
-- **Game version:** Minecraft: Java Edition 26.3
-- **Package ID:** `live.starexx`
-- **Platform:** Android 8.0+ (API 26)
+This is an unofficial, free, open-source project built on [Starling](https://github.com/starling-client/starling) and [Horizon](https://github.com/ludovic111/horizon). It contains no Minecraft code, assets, or data.
+
+## What You Can Do
+
+- **Singleplayer:** Vanilla-format worlds with world generation, mobs, villagers, raids, redstone, and commands. Existing 1.8–26.2 worlds upgrade automatically.
+- **Multiplayer:** Join servers using a Microsoft account (required to download Mojang files and play on online-mode servers), Ely.by, or an offline profile.
+- **Shaders & Packs:** Drop Iris/OptiFine shader packs (such as Complementary, BSL, MakeUp, Photon, and Bliss) into `minecraft/shaderpacks/` and resource packs into `minecraft/resourcepacks/`, or open pack ZIPs directly with RTLauncher. Shader resolution, options, and FPS limits live in Video Settings > Shader Packs.
+- **Touch Controls & Editor:** Move, resize, restyle, or add custom buttons and joysticks directly on screen, assign raw keyboard/mouse/special inputs, use custom PNG images, switch between fixed and floating joysticks (with auto-sprint and hard-push forward lock), enable Hold-and-Aim on action buttons, and save layouts as JSON presets in `config/controls/`.
+- **Controllers:** USB and Bluetooth gamepads work out of the box with customizable bindings and radial menu settings.
+- **Skins & Capes:** Import classic or slim skins and capes from device storage into `minecraft/wardrobe/`, or sync owned capes from your account.
+- **Diagnostics & Drivers:** View logs, export local diagnostic ZIP reports, reset custom GPU drivers (`arm64-v8a`), and switch between Vulkan and OpenGL ES on non-arm64 builds.
+
+## Requirements
+
+- **Android:** 8.0 (API 26) or newer
 - **Architectures:** `arm64-v8a` (primary), `armeabi-v7a`, `x86_64`, `x86`
-- **Graphics:** Vulkan required on `arm64-v8a`; optional on other ABIs (OpenGL ES selectable in Telemetry)
-- **Runtime:** Native Rust during gameplay (a temporary Java 25 runtime is downloaded once during first-run setup to prepare assets)
+- **Graphics:** Vulkan required on `arm64-v8a`; optional on other ABIs
 - **Storage:** About 1.5–2 GB free
-- **Accounts:** Microsoft (required for official game file downloads and online-mode servers), Ely.by, and offline profiles
+- **Account:** Your own legally obtained copy of Minecraft: Java Edition 26.3 to download game files from Mojang and join online-mode servers
 
-## Features
-- **Singleplayer & Multiplayer:** vanilla save format, world generation, mobs, villagers, raids, redstone, commands, and automatic upgrades for 1.8–26.2 worlds.
-- **Shader Packs:** load Iris/OptiFine packs from shared storage with per-pack options, resolution, and FPS limit controls.
-- **Touch Controls & Editor:** native Android overlay (`ControlsOverlayView`) above Vulkan with a dedicated editor (`ControlEditorActivity`) for moving, resizing, styling, custom images, raw key bindings, fixed or floating joysticks with auto-sprint and forward lock, an `Aim` hold-and-look toggle, and JSON presets (`controls/default.json`).
-- **Controllers:** USB and Bluetooth gamepad support with customizable bindings and vanilla-style controller/radial menus.
-- **Resource Packs, Skins & Capes:** loaded from shared storage; classic and slim skins/capes in the wardrobe.
-- **Material 2 Dialogs:** consistent `Md2Dialog` styling across Android UI dialogs (no bundled Monocraft font).
+## Installing
 
-## Version Scheme
-`v0.1{major}{minor}{fix}` (prefix `0.1`, no separator between major, minor, and fix — e.g. `v0.1000`, `v0.1010`, `v0.1020`).
+1. Download the `rtlauncher-v<version>_<abi>.apk` for your phone (usually `arm64-v8a`) from the [Releases](https://github.com/starexx324/mcre/releases) page.
+2. Open the APK and allow installation from your browser or file manager.
+3. Grant storage access and sign in with Microsoft, Ely.by, or an offline profile.
+4. Wait once while game files are downloaded and prepared on your device.
 
-## Build from Source
-Requires Rust (pinned via `tools/ci/rustup_install.sh`), `cargo-ndk` (`3.5.4` in CI), Android SDK (`build-tools;35.0.0`, `platforms;android-36`), NDK `28.2.13676358`, JDK 25, and Python 3.10+.
+**Package ID:** `live.starexx`  
+**Version format:** `v0.1{major}{minor}{fix}` (e.g., `v0.1000`, `v0.1010`).
 
-```bash
+## Storage Layout
+
+When storage permission is granted, files are stored in:
+
+- `minecraft/` — `assets`, `worlds`, `shaderpacks`, `resourcepacks`, `datapack`, `wardrobe`, `mods`, `screenshots`
+- `config/controls/` — saved control presets (`default.json`, `active.txt`, `images/`)
+- `diagnostic/` — `reports`, `logs`, `benchmark`
+- `cache/` — `terrains`
+
+## Building from Source
+
+You need Rust (pinned via `tools/ci/rustup_install.sh`), `cargo-ndk` (`3.5.4` in CI), Android SDK (`build-tools;35.0.0`, `platforms;android-36`), NDK `28.2.13676358`, JDK 25, and Python 3.10 or newer.
+
+```sh
 git clone https://github.com/starexx324/mcre.git
 cd mcre
 python3 packaging/android/build_apk.py
 ```
 
-APK output format: `target/android/rtlauncher-v<VERSION_NAME>_<ABI>.apk`.
+The built APK is written to `target/android/rtlauncher-v<VERSION_NAME>_<ABI>.apk`.
 
-## Project Layout
-See [`AGENTS/index.md`](AGENTS/index.md) and [`AGENTS/tree.md`](AGENTS/tree.md) for architecture notes and the directory map.
+## Contributing
 
-## Attribution & License
-- **RTLauncher** modifications and maintenance by **Ankit Mehta** (`starexx324`).
-- **Starling** (upstream Android port, co-founded by JuanLuci and Vasysik, and contributors): **PolyForm Shield + Starling Additional Terms 1.0** (see [`LICENSE`](LICENSE)).
-- **Horizon** (upstream Minecraft: Java Edition engine in Rust by Ludovic Marie and contributors): **MIT License**.
+See [CONTRIBUTING.md](CONTRIBUTING.md) for code guidelines and device testing notes. Contributor and AI-agent documentation lives in [`AGENTS/`](AGENTS/index.md).
 
-> Not an official Minecraft product. Not approved by or associated with Mojang or Microsoft. RTLauncher contains no Minecraft code, assets, or data.
+## Credits & License
+
+- **RTLauncher** — maintained by Ankit Mehta ([`realstarexx`](https://github.com/realstarexx) / [`starexx324`](https://github.com/starexx324)).
+- **Starling** (formerly Horizon Android) — co-founded by [JuanLuci](https://github.com/JuanLuci) and [Vasysik](https://github.com/Vasysik), and contributors ([`starling-client/starling`](https://github.com/starling-client/starling)).
+- **Horizon** — Minecraft: Java Edition rewritten in Rust by Ludovic Marie and the Horizon contributors ([`ludovic111/horizon`](https://github.com/ludovic111/horizon)).
+
+This repository combines code under **PolyForm Shield 1.0.0 + Starling Additional Terms 1.0** (Starling-derived code and changes to it) and the **MIT License** (upstream Horizon and listed third-party parts). See [LICENSE](LICENSE) for the full combined text and [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) for additional notices.
+
+Not an official Minecraft product. Not approved by or associated with Mojang or Microsoft.
