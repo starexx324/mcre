@@ -111,8 +111,8 @@ def main():
     oracle = lab.ROOT / 'mods/horizon/src/test/java/dev/horizonlab/parity/VanillaFallingBlockOracle.java'
     sources = [oracle, Path(__file__), lab.ROOT / 'tools/test_rust_parity.py', lab.ROOT / 'tools/lab.py',
                lab.ROOT / 'tools/block_update_harness.py', lab.ROOT / 'tools/test_dispenser_parity.py',
-               lab.ROOT / 'crates/horizon-client/examples/probe/falling_block_fixture.rs',
-               lab.ROOT / 'crates/horizon-client/src/falling_block.rs',
+               lab.ROOT / 'crates/android/examples/probe/falling_block_fixture.rs',
+               lab.ROOT / 'crates/android/src/falling_block.rs',
                lab.ROOT / 'crates/horizon-world/src/level/falling.rs']
     tested = base.source_hashes(sources)
     classes = build / 'classes'

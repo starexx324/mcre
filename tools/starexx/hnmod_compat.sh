@@ -49,15 +49,15 @@ mkdir -p "$work/source"
 git -C "$source" archive --format=tar HEAD | tar -x -C "$work/source"
 find "$work/source" -type l -delete
 echo "$commit" > "$work/source/.horizon-revision"
-lib_line='path = "../horizon-client/src/android_lib.rs"'
+lib_line='path = "../android/src/android_lib.rs"'
 grep -qxF "$lib_line" "$work/source/$manifest" || fail "$manifest no longer has: $lib_line"
-sed -i "s|^path = \"../horizon-client/src/android_lib.rs\"\$|path = \"plan-stub.rs\"|" "$work/source/$manifest"
+sed -i "s|^path = \"../android/src/android_lib.rs\"\$|path = \"plan-stub.rs\"|" "$work/source/$manifest"
 : > "$work/source/crates/horizon-android/plan-stub.rs"
 lib_attr='#![cfg_attr(not(target_os = "android"), forbid(unsafe_code))]'
-grep -qxF "$lib_attr" "$work/source/crates/horizon-client/src/lib.rs" \
-  || fail "crates/horizon-client/src/lib.rs no longer has: $lib_attr"
-grep -vxF "$lib_attr" "$work/source/crates/horizon-client/src/lib.rs" > "$work/lib.rs"
-cp "$work/lib.rs" "$work/source/crates/horizon-client/src/lib.rs"
+grep -qxF "$lib_attr" "$work/source/crates/android/src/lib.rs" \
+  || fail "crates/android/src/lib.rs no longer has: $lib_attr"
+grep -vxF "$lib_attr" "$work/source/crates/android/src/lib.rs" > "$work/lib.rs"
+cp "$work/lib.rs" "$work/source/crates/android/src/lib.rs"
 cargo fetch --locked --manifest-path "$work/source/Cargo.toml" > "$out/logs/_fetch.log" 2>&1 \
   || { tail -20 "$out/logs/_fetch.log"; fail "cargo fetch failed"; }
 CARGO_TARGET_DIR=$work/materialize-target cargo run --quiet --locked --offline \

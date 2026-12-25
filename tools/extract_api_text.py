@@ -3,7 +3,7 @@
 from pathlib import Path
 
 root = Path(__file__).resolve().parents[1]
-src = root / 'crates/horizon-client/src'
+src = root / 'crates/android/src'
 old = src / 'game/modding/api_values/text_boundary.rs'
 style = old.with_name('text_style_capture.rs')
 text = old.read_text()

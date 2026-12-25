@@ -89,15 +89,15 @@ def main():
     args = parser.parse_args()
     lock, jars, libraries = base.verify_artifacts()
     source_paths = [lab.ROOT / path for path in (
-        'crates/horizon-client/src/game.rs',
-        'crates/horizon-client/src/game/melee.rs',
-        'crates/horizon-client/src/game/special_attacks.rs',
-        'crates/horizon-client/src/game/armor_stands.rs',
-        'crates/horizon-client/src/game/boats.rs',
-        'crates/horizon-client/src/game/minecarts.rs',
-        'crates/horizon-client/src/game/dragon.rs',
-        'crates/horizon-client/src/game/special_attack_fixture.rs',
-        'crates/horizon-client/src/game/dispense_fixture.rs',
+        'crates/android/src/game.rs',
+        'crates/android/src/game/melee.rs',
+        'crates/android/src/game/special_attacks.rs',
+        'crates/android/src/game/armor_stands.rs',
+        'crates/android/src/game/boats.rs',
+        'crates/android/src/game/minecarts.rs',
+        'crates/android/src/game/dragon.rs',
+        'crates/android/src/game/special_attack_fixture.rs',
+        'crates/android/src/game/dispense_fixture.rs',
         'mods/horizon/src/test/java/dev/horizonlab/parity/VanillaDispenserOracle.java',
         'tools/test_special_attack_parity.py')]
     source_hashes = base.source_hashes(source_paths)

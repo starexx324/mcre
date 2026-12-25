@@ -53,7 +53,7 @@ def daily_problems(rows, targets, matrix):
 
 def source_packages():
     """Each member's source folder, in every workspace (the launcher's too) -> the packages whose sources it holds
-    (the deepest folder wins, and crates/horizon-client also builds horizon-client-lib:
+    (the deepest folder wins, and crates/android also builds horizon-client-lib:
     tools/ci/ignored_shards.py SHARED_SOURCES)."""
     return {member: set(ignored_shards.SHARED_SOURCES.get(Path(member).name, (name,))) | {name}
             for name, (member, _) in ignored_shards.workspace_members().items()}

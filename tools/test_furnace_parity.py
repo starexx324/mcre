@@ -129,5 +129,5 @@ if __name__ == '__main__':
         'cook times, fuel stack and LIT state, RecipesUsed experience, full output and '
         'timer decay, and input changed mid-cook. --no-change leaves out the change family.',
         sources=[lab.ROOT / 'crates/horizon-client-render/src/chunk/block_entity.rs',
-                 lab.ROOT / 'crates/horizon-client/src/furnace.rs',
-                 lab.ROOT / 'crates/horizon-client/src/crafting.rs'])
+                 lab.ROOT / 'crates/android/src/furnace.rs',
+                 lab.ROOT / 'crates/android/src/crafting.rs'])

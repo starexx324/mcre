@@ -45,7 +45,7 @@ MODS_DIR = "native-mods-build"
 GAME_LIBRARIES = ("horizon-mod-host", "horizon-mod-wasm")
 # The entry module each mod library carries: its hooks, build records and build identity, which the game's
 # loader reads (crates/horizon-mod-host/src/native_libraries.rs).
-TEMPLATE = ROOT / "crates/horizon-client/src/native_mod_entry.rs.template"
+TEMPLATE = ROOT / "crates/android/src/native_mod_entry.rs.template"
 SIDES = {"both": "Both", "client": "Client", "server": "Server"}
 ID = re.compile(r"[a-z0-9][a-z0-9_]{0,63}")
 
@@ -113,7 +113,7 @@ def placeholder() -> None:
     """An empty package in the mods' folder: Cargo takes a members glob that matches nothing for a path."""
     folder = ROOT / MODS_DIR / "_placeholder"
     (folder / "src").mkdir(parents=True, exist_ok=True)
-    (folder / "Cargo.toml").write_text('[package]\nname = "starling-native-mods-placeholder"\nversion = "0.0.0"\n'
+    (folder / "Cargo.toml").write_text('[package]\nname = "starexx-native-mods-placeholder"\nversion = "0.0.0"\n'
                                        'edition = "2024"\npublish = false\n')
     (folder / "src" / "lib.rs").write_text("//! Keeps the workspace's native-mods-build/* glob matching a package.\n")
 
@@ -213,9 +213,9 @@ def mods(out: Path, packages: list[Path], profile: str, abi: str) -> None:
         entry = template
         for marker, value in rows.items():
             entry = entry.replace(f"/* {marker} */", value)
-        (work / "src" / "starling_native_entry.rs").write_text(entry)
+        (work / "src" / "starexx_native_entry.rs").write_text(entry)
         with open(work / "src" / "lib.rs", "a", encoding="utf-8") as lib:
-            lib.write('\n#[path = "starling_native_entry.rs"]\nmod starling_native_entry;\n')
+            lib.write('\n#[path = "starexx_native_entry.rs"]\nmod starexx_native_entry;\n')
         built.append((mod_id, version, identity, path))
     if not built:
         sys.exit("mods: nothing to build")

@@ -1312,7 +1312,7 @@ impl Pass {
             })
             .map(|entry| entry.path.clone())
             .collect();
-        let manifest = root.join("crates/horizon-client/Cargo.toml");
+        let manifest = root.join("crates/android/Cargo.toml");
         let text = fs::read_to_string(&manifest).map_err(|e| e.to_string())?;
         let manifest: toml::Value = toml::from_str(&text).map_err(|e| e.to_string())?;
         // The table lives in the game crate. A transitive or optional dependency's name is
@@ -1441,7 +1441,7 @@ fn collect(root: &Path, lists: &[(&str, String)], discovery: bool) -> Result<Pas
         discovery,
         ..Pass::default()
     };
-    let src = root.join("crates/horizon-client/src");
+    let src = root.join("crates/android/src");
     for source in crate::source::game_files(&src, false)?
         .into_iter()
         .chain(std::iter::once(mod_source::modules::ModuleFile {
@@ -1515,12 +1515,12 @@ mod tests {
             ));
             let fixture = Self(root);
             fixture.put(
-                "crates/horizon-client/Cargo.toml",
+                "crates/android/Cargo.toml",
                 "[package]\nname = 'horizon-client'\nversion = '0.1.0'\n",
             );
-            fixture.put("crates/horizon-client/src/lib.rs", "mod game; mod entry;\n");
-            fixture.put("crates/horizon-client/src/game.rs", game);
-            fixture.put("crates/horizon-client/src/entry.rs", "fn start() {}\n");
+            fixture.put("crates/android/src/lib.rs", "mod game; mod entry;\n");
+            fixture.put("crates/android/src/game.rs", game);
+            fixture.put("crates/android/src/entry.rs", "fn start() {}\n");
             fixture
         }
         fn put(&self, path: &str, text: &str) {
@@ -1529,7 +1529,7 @@ mod tests {
             fs::write(path, text).unwrap();
         }
         fn game(&self) -> String {
-            fs::read_to_string(self.0.join("crates/horizon-client/src/game.rs")).unwrap()
+            fs::read_to_string(self.0.join("crates/android/src/game.rs")).unwrap()
         }
         fn lower(&self) {
             self.put(
@@ -1589,7 +1589,7 @@ mod tests {
             "#[deprecated(note = \"horizon-internal:fn:horizon_client::game::f\")]\npub fn f() {}\n"
         );
         assert_eq!(
-            fs::read_to_string(diagnostic.0.join("crates/horizon-client/src/lib.rs")).unwrap(),
+            fs::read_to_string(diagnostic.0.join("crates/android/src/lib.rs")).unwrap(),
             "#![allow(deprecated)]\nmod game; mod entry;\n"
         );
         assert_eq!(
@@ -1602,15 +1602,15 @@ mod tests {
     fn file_inner_conditions_filter_files_and_internals() {
         let fixture = Fixture::new("mod test_only; mod optional; mod runtime;");
         fixture.put(
-            "crates/horizon-client/src/game/test_only.rs",
+            "crates/android/src/game/test_only.rs",
             "#![cfg(test)]\nmod missing; struct Hidden(u32); fn test_helper() {}",
         );
         fixture.put(
-            "crates/horizon-client/src/game/optional.rs",
+            "crates/android/src/game/optional.rs",
             "#![cfg(feature = \"extra\")]\nfn optional_helper() {}",
         );
-        fixture.put("crates/horizon-client/src/game/runtime.rs", "fn live() {}");
-        let src = fixture.0.join("crates/horizon-client/src");
+        fixture.put("crates/android/src/game/runtime.rs", "fn live() {}");
+        let src = fixture.0.join("crates/android/src");
         for every_build in [false, true] {
             let files = crate::source::game_files(&src, every_build).unwrap();
             assert!(
@@ -1651,21 +1651,21 @@ mod tests {
         let source = "struct Game; mod feature;";
         let module = "use super::Game; impl Game { fn action(&self) -> u8 { 7 } }";
         let before = Fixture::new(source);
-        before.put("crates/horizon-client/src/game/feature.rs", module);
+        before.put("crates/android/src/game/feature.rs", module);
         let after = Fixture::new(
             "struct Game;\ninclude!(concat!(env!(\"OUT_DIR\"), \"/game_modules.rs\"));",
         );
-        after.put("crates/horizon-client/src/game/runtime/.game-area", "");
+        after.put("crates/android/src/game/runtime/.game-area", "");
         after.put(
-            "crates/horizon-client/src/game/runtime/feature.rs",
+            "crates/android/src/game/runtime/feature.rs",
             "include!(\"feature/shared.rs\");",
         );
         after.put(
-            "crates/horizon-client/src/game/runtime/feature/shared.rs",
+            "crates/android/src/game/runtime/feature/shared.rs",
             module,
         );
         fn modules(root: &Path) -> BTreeSet<String> {
-            crate::source::game_files(&root.join("crates/horizon-client/src"), true)
+            crate::source::game_files(&root.join("crates/android/src"), true)
                 .unwrap()
                 .into_iter()
                 .map(|file| file.module)
@@ -1685,28 +1685,28 @@ mod tests {
         let mut fixture = Fixture::new(
             "struct Game;\nmod native_hooks;\ninclude!(concat!(env!(\"OUT_DIR\"), \"/game_modules.rs\"));",
         );
-        fixture.put("crates/horizon-client/src/game/runtime/.game-area", "");
+        fixture.put("crates/android/src/game/runtime/.game-area", "");
         fixture.put(
-            "crates/horizon-client/src/game/runtime/feature.rs",
+            "crates/android/src/game/runtime/feature.rs",
             "use super::Game; impl Game { fn action(&self) {} }",
         );
-        fixture.put("crates/horizon-client/src/game/native_hooks/mod.rs", "include!(concat!(env!(\"OUT_DIR\"), \"/native_hook_modules.rs\"));\ninclude!(\"shared.rs\");");
+        fixture.put("crates/android/src/game/native_hooks/mod.rs", "include!(concat!(env!(\"OUT_DIR\"), \"/native_hook_modules.rs\"));\ninclude!(\"shared.rs\");");
         fixture.put(
-            "crates/horizon-client/src/game/native_hooks/shared.rs",
+            "crates/android/src/game/native_hooks/shared.rs",
             "struct State;",
         );
         fixture.put(
-            "crates/horizon-client/src/game/native_hooks/area.rs",
+            "crates/android/src/game/native_hooks/area.rs",
             "use super::super::Game; impl Game { fn native_action(&self) {} }",
         );
-        fixture.put("crates/horizon-client/src/game/network/.game-area", "");
-        fixture.put("crates/horizon-client/src/game/network/lan_actions/mod.rs", "include!(concat!(env!(\"OUT_DIR\"), \"/lan_action_modules.rs\"));\ninclude!(\"shared.rs\");");
+        fixture.put("crates/android/src/game/network/.game-area", "");
+        fixture.put("crates/android/src/game/network/lan_actions/mod.rs", "include!(concat!(env!(\"OUT_DIR\"), \"/lan_action_modules.rs\"));\ninclude!(\"shared.rs\");");
         fixture.put(
-            "crates/horizon-client/src/game/network/lan_actions/shared.rs",
+            "crates/android/src/game/network/lan_actions/shared.rs",
             "struct GuestState;",
         );
         fixture.put(
-            "crates/horizon-client/src/game/network/lan_actions/turns.rs",
+            "crates/android/src/game/network/lan_actions/turns.rs",
             "use crate::game::Game; impl Game { fn guest_action(&self) {} }",
         );
         let before = widen_with(&fixture.0, &[]).unwrap().entries;
@@ -1714,7 +1714,7 @@ mod tests {
         fs::rename(&fixture.0, &moved).unwrap();
         fixture.0 = moved;
         let files =
-            crate::source::game_files(&fixture.0.join("crates/horizon-client/src"), true).unwrap();
+            crate::source::game_files(&fixture.0.join("crates/android/src"), true).unwrap();
         assert!(files.iter().all(|file| file.path.starts_with(&fixture.0)));
         let modules: BTreeSet<_> = files.iter().map(|file| file.module.as_str()).collect();
         assert!(modules.contains("horizon_client::game::feature"));
@@ -1726,7 +1726,7 @@ mod tests {
     fn shapes_fixture(game: &str) -> Fixture {
         let fixture = Fixture::new(game);
         fixture.put(
-            "crates/horizon-client/Cargo.toml",
+            "crates/android/Cargo.toml",
             "[package]\nname = 'horizon-client'\nversion = '0.1.0'\n[dependencies]\nhorizon-items = { path = '../horizon-items' }\n",
         );
         fixture.put(
@@ -1761,7 +1761,7 @@ pub(crate) struct ItemStack { #[allow(dead_code)] kind: StackKind }
         let discovery = Fixture::new(game);
         for fixture in [&normal, &repeat, &discovery] {
             fixture.put(
-                "crates/horizon-client/src/lib.rs",
+                "crates/android/src/lib.rs",
                 "pub mod game; mod entry;\n",
             );
             fixture.put(
@@ -1798,7 +1798,7 @@ pub(crate) struct ItemStack { #[allow(dead_code)] kind: StackKind }
                 "--crate-name=horizon_client",
                 "--error-format=json",
             ])
-            .arg(discovery.0.join("crates/horizon-client/src/lib.rs"))
+            .arg(discovery.0.join("crates/android/src/lib.rs"))
             .arg("-o")
             .arg(&library)
             .output()
@@ -2097,7 +2097,7 @@ union Value { #[cfg(windows)] windows: u32, #[cfg(test)] test_field: u32 }
         ] {
             let fixture = shapes_fixture("struct Game { stack: horizon_items::ItemStack }\n");
             fixture.put(
-                "crates/horizon-client/Cargo.toml",
+                "crates/android/Cargo.toml",
                 &format!("[package]\nname = 'horizon-client'\n[dependencies]\n{dependencies}\n"),
             );
             let widened = widen_with(&fixture.0, &[]).unwrap();
@@ -2211,7 +2211,7 @@ mod root_lookup { fn take(_: RootStack, _: RootOnly) {} }
 "#,
         );
         fixture.put(
-            "crates/horizon-client/src/lib.rs",
+            "crates/android/src/lib.rs",
             "pub use horizon_items::ItemStack as RootOnly; mod game; mod entry;\n",
         );
         let entries = widen_with(&fixture.0, &[]).unwrap().entries;
@@ -2248,7 +2248,7 @@ mod root_lookup { fn take(_: RootStack, _: RootOnly) {} }
         let fixture =
             shapes_fixture("struct Game<T> { stack: ::horizon_items::ItemStack, marker: T }\n");
         fixture.put(
-            "crates/horizon-client/src/lib.rs",
+            "crates/android/src/lib.rs",
             "pub use horizon_items::Ignored as T; mod game; mod entry;\n",
         );
         fixture.put(
@@ -2657,11 +2657,11 @@ const LABEL: &str = "é"; struct AfterUnicode;
             "mod pad {\n    #[cfg(feature = \"controllers\")]\n    mod hardware;\n    #[cfg(not(feature = \"controllers\"))]\n    mod hardware { type PadId = usize; }\n    mod nested { mod leaf; }\n}\n",
         );
         fixture.put(
-            "crates/horizon-client/src/game/pad/hardware.rs",
+            "crates/android/src/game/pad/hardware.rs",
             "type PadId = gilrs::GamepadId;\n",
         );
         fixture.put(
-            "crates/horizon-client/src/game/pad/nested/leaf.rs",
+            "crates/android/src/game/pad/nested/leaf.rs",
             "struct Leaf;\n",
         );
         let entries = widen_with(&fixture.0, &[]).unwrap().entries;
@@ -2689,7 +2689,7 @@ const LABEL: &str = "é"; struct AfterUnicode;
             fs::read_to_string(
                 fixture
                     .0
-                    .join("crates/horizon-client/src/game/pad/hardware.rs")
+                    .join("crates/android/src/game/pad/hardware.rs")
             )
             .unwrap()
             .starts_with("pub type PadId")

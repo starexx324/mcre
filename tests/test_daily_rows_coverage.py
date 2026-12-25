@@ -99,8 +99,8 @@ class DailyRowsMatchTheSource(unittest.TestCase):
 
     def test_a_shared_source_folder_belongs_to_both_packages(self):
         owners = check.source_packages()
-        self.assertEqual(owners["crates/horizon-client"], self.CLIENT)
-        functions = [("crates/horizon-client/src/save.rs", 3, "slow", self.CLIENT)]
+        self.assertEqual(owners["crates/android"], self.CLIENT)
+        functions = [("crates/android/src/save.rs", 3, "slow", self.CLIENT)]
         self.assertEqual(check.source_problems([row("horizon-client-lib", "save::tests::slow")], functions), [])
         self.assertEqual(len(check.source_problems([row("horizon-world", "save::tests::slow")], functions)), 2)
 
@@ -148,7 +148,7 @@ class RowlessIgnores(unittest.TestCase):
 
     def test_only_tests_no_shard_runs_need_a_row(self):
         functions = [self.ignored("crates/horizon-world/src/a.rs", {"horizon-world"}, "lib"),
-                     self.ignored("crates/horizon-client/src/game/b.rs", {"horizon-client", "horizon-client-lib"}, "bin"),
+                     self.ignored("crates/android/src/game/b.rs", {"horizon-client", "horizon-client-lib"}, "bin"),
                      self.ignored("crates/horizon-world/tests/c.rs", {"horizon-world"}, "test"),
                      self.ignored("crates/horizon-core/src/d.rs", {"horizon-core"}, "lib"),
                      self.ignored("launcher/src/e.rs", {"horizon-launcher"}, "lib")]

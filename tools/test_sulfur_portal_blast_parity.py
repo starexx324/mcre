@@ -18,7 +18,7 @@ except ImportError:
     import lab
     import test_rust_parity as base
 
-RUST_SOURCES = sorted((lab.ROOT / "crates/horizon-client/src").rglob("*.rs"))
+RUST_SOURCES = sorted((lab.ROOT / "crates/android/src").rglob("*.rs"))
 
 
 def child_env(scratch, resources=None):
@@ -70,8 +70,8 @@ def main(rust_filters=("portal_blast_sulfur_cube_", "portal_arrival_effects_"), 
     report.unlink(missing_ok=True)
     oracle = lab.ROOT / "mods/horizon/src/test/java/dev/horizonlab/parity/VanillaSulfurPortalBlastOracle.java"
     sources = [Path(__file__), oracle, lab.ROOT / "tools/lab.py", lab.ROOT / "tools/test_rust_parity.py",
-               lab.ROOT / "Cargo.toml", lab.ROOT / "Cargo.lock", lab.ROOT / "crates/horizon-client/Cargo.toml",
-               lab.ROOT / "crates/horizon-client/src/lib.rs",
+               lab.ROOT / "Cargo.toml", lab.ROOT / "Cargo.lock", lab.ROOT / "crates/android/Cargo.toml",
+               lab.ROOT / "crates/android/src/lib.rs",
                *[lab.ROOT / path for path in RUST_SOURCES]]
     hashes = base.source_hashes(sources)
     classes = build / "classes"

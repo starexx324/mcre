@@ -6,7 +6,7 @@ Only synthetic tuple constructors/patterns and the owned tuple type migrate here
 """
 from pathlib import Path
 
-ROOT = Path("crates/horizon-client/src")
+ROOT = Path("crates/android/src")
 FILES = ["lan/guest.rs", "lan/hub.rs", "lan/guest_list.rs", "lan/arrivals.rs",
          "game/interface/play_ping_tests.rs", "game/network/lan_actions/tests/boat_holder_movement_tests.rs"]
 for name in FILES:

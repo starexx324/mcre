@@ -54,9 +54,9 @@ def main():
     lock, jars, libraries = base.verify_artifacts()
     java = lab.ROOT / 'mods/horizon/src/test/java/dev/horizonlab/parity'
     sources = [Path(__file__), java / 'VanillaLavaCauldronItemOracle.java', java / 'ParityData.java',
-               lab.ROOT / 'crates/horizon-client/src/entities.rs',
-               lab.ROOT / 'crates/horizon-client/examples/probe/main.rs',
-               lab.ROOT / 'crates/horizon-client/examples/probe/lava_cauldron_item_fixture.rs',
+               lab.ROOT / 'crates/android/src/entities.rs',
+               lab.ROOT / 'crates/android/examples/probe/main.rs',
+               lab.ROOT / 'crates/android/examples/probe/lava_cauldron_item_fixture.rs',
                lab.ROOT / 'Cargo.lock']
     hashes = base.source_hashes(sources)
     inputs = work / 'inputs.tsv'

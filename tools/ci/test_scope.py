@@ -36,7 +36,7 @@ HORIZON_CLIENT = [
 # The generator scans these to write the mod API, the points and the host boundary: its own sources, the vocabulary, the
 # engine crates holding hook targets and their manifests.
 MOD_API_GEN = [
-    "Cargo.lock", "crates/horizon-assets/src", "crates/horizon-client", "crates/horizon-client-core/src",
+    "Cargo.lock", "crates/horizon-assets/src", "crates/android", "crates/horizon-client-core/src",
     "crates/horizon-client-render", "crates/horizon-core/src", "crates/horizon-engine-slots", "crates/horizon-items",
     "crates/horizon-mod-api", "crates/horizon-mod-api-macros/src/lib.rs", "crates/horizon-mod-package/src",
     "crates/horizon-mod-render", "crates/horizon-mod-runtime/src", "crates/horizon-mod-vocab/src",
@@ -53,16 +53,16 @@ READERS = {
     # Shares horizon-client's sources, so its unit tests run the same reads.
     "horizon-client-lib": HORIZON_CLIENT,
     # lang.rs embeds the bundled language files.
-    "horizon-client-core": ["crates/horizon-client/assets/horizon/lang"],
+    "horizon-client-core": ["crates/android/assets/horizon/lang"],
     "horizon-client-render": [
-        "crates/horizon-client/assets/horizon/lang", "crates/horizon-client/assets/horizon/textures/gui",
-        "crates/horizon-client/assets/touch",
+        "crates/android/assets/horizon/lang", "crates/android/assets/horizon/textures/gui",
+        "crates/android/assets/touch",
     ],
     # The build scripts hand the repository root to the generator.
     "horizon-engine-slots": MOD_API_GEN,
     "horizon-game": ["packaging/windows/exe.rs"],
     # The shared guest-stack tests read the sources that use its constants, and the jobs they wait on.
-    "horizon-guest-stack": ["crates/horizon-client/src", "crates/horizon-threads/src"],
+    "horizon-guest-stack": ["crates/android/src", "crates/horizon-threads/src"],
     "horizon-mod-api": MOD_API_GEN,
     "horizon-mod-api-gen": MOD_API_GEN,
     "horizon-mod-api-gen-tests": MOD_API_GEN,
@@ -81,7 +81,7 @@ READERS = {
     "horizon-perf": ["crates/horizon-perf-format/tests/fixtures", "tests/fixtures/pacing_slow_frames.hzperf"],
     "horizon-port-pack": ["docs/modpacks/atm10-mods.csv"],
     "horizon-prepare": [
-        "crates/horizon-client/src/game/runtime/launch_api.rs", "mods/horizon/src/test/java", "research-lock.json",
+        "crates/android/src/game/runtime/launch_api.rs", "mods/horizon/src/test/java", "research-lock.json",
     ],
     "horizon-release-sign": ["tools/ci/sign_native_build.sh", "tools/ci/sign_release.sh"],
     "horizon-server": [
@@ -95,7 +95,7 @@ READERS = {
     "starexx-catalog": ["launcher/src"],
     # Commands (tokens, icons, package), not tests: listed so the scan finds nothing unexplained.
     "xtask": [
-        "crates/horizon-client/src", "crates/horizon-mod-vocab/src/hooks", "crates/horizon-perf/web",
+        "crates/android/src", "crates/horizon-mod-vocab/src/hooks", "crates/horizon-perf/web",
         "crates/horizon-prepare", "crates/horizon-theme", "docs/media/brand", "mods/horizon/src/test/java", "packaging",
         "research-lock.json", "tools",
     ],

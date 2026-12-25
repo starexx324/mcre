@@ -15,13 +15,13 @@ import re
 import sys
 
 ROOTS = {
-    "horizon_client_lib": "crates/horizon-client/src/client_lib.rs",
+    "horizon_client_lib": "crates/android/src/client_lib.rs",
     "horizon_client_render": "crates/horizon-client-render/src/lib.rs",
     "horizon_client_core": "crates/horizon-client-core/src/lib.rs",
     "horizon_client_input": "crates/horizon-client-input/src/lib.rs",
 }
 FOLDERS = ("crates/horizon-client-render/src/", "crates/horizon-client-core/src/", "crates/horizon-client-input/src/")
-OLD_FOLDER = "crates/horizon-client/src/"
+OLD_FOLDER = "crates/android/src/"
 OLD_ROOT = OLD_FOLDER + "lib.rs"
 # What Horizon renamed since, and takes the same arguments.
 RENAMED = {
@@ -383,7 +383,7 @@ def adapt(text, source, modules):
 # Where a module's items are found, from the source as rustfmt leaves it: impl blocks and items start
 # at the line's start, methods four spaces in. Generated module lists must be written out first
 # (horizon-materialize, native_build.sh).
-CRATES = {"horizon_client": "crates/horizon-client/src/lib.rs", **ROOTS}
+CRATES = {"horizon_client": "crates/android/src/lib.rs", **ROOTS}
 ATTRIBUTE = re.compile(r'#\[path\s*=\s*"([^"]+)"\]')
 DECLARED = re.compile(r"(?:pub(?:\([^)]*\))?\s+)?mod (\w+);")
 IMPL = re.compile(r"impl(?:<.*?>)?\s+(?:(.+?)\s+for\s+)?(?:[\w:]+::)?(\w+)")
@@ -547,8 +547,8 @@ def relocate(target, tree):
 # Game files the fork split under another module name, by what a mod's `[[module]]` inside them reaches: the
 # inventory tweaks' sort buttons (`SORT_BUTTON`, `draw_sort_buttons`) are in extras/sorting.rs since 2026-11.
 MOVED_FILES = {
-    "crates/horizon-client/src/game/tweaks.rs": "crates/horizon-client/src/game/interface/extras/sorting.rs",
-    "crates/horizon-client/src/game/interface/tweaks.rs": "crates/horizon-client/src/game/interface/extras/sorting.rs",
+    "crates/android/src/game/tweaks.rs": "crates/android/src/game/interface/extras/sorting.rs",
+    "crates/android/src/game/interface/tweaks.rs": "crates/android/src/game/interface/extras/sorting.rs",
 }
 
 
@@ -720,7 +720,7 @@ def inline_includes(source):
     folder."""
     # Only the hooks' folder: Horizon's generator wants the `Game` methods of another folder's
     # shared.rs (lan_actions) where they are.
-    for path in list((source / "crates/horizon-client/src/game/native_hooks").glob("*.rs")):
+    for path in list((source / "crates/android/src/game/native_hooks").glob("*.rs")):
         if not path.is_file():
             continue
         text = path.read_text(encoding="utf-8")

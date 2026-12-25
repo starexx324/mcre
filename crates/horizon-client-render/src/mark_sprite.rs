@@ -2,7 +2,7 @@
 
 /// The mark's name in the HUD atlas.
 pub const SPRITE: &str = "horizon:gui/mark";
-const PNG: &[u8] = include_bytes!("../../horizon-client/assets/horizon/textures/gui/mark.png");
+const PNG: &[u8] = include_bytes!("../../android/assets/horizon/textures/gui/mark.png");
 
 /// The mark as the HUD atlas takes an image.
 pub fn image() -> std::iter::Once<(String, u32, u32, Vec<u8>)> {

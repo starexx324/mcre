@@ -48,7 +48,7 @@ def violations(root):
             for name, body in bodies:
                 dispatch = DISPATCH.search(body)
                 # This fixture constructs a Game through with_game_at first.
-                game_fixture = relative == 'crates/horizon-client/src/game/blocks/cauldron_interactions/tests.rs' and 'fixture(' in body
+                game_fixture = relative == 'crates/android/src/game/blocks/cauldron_interactions/tests.rs' and 'fixture(' in body
                 if dispatch and not game_fixture and not READY.search(body[:dispatch.start()]):
                     failures.append(f'{relative}:{name}: initialize before mod dispatch')
     return failures

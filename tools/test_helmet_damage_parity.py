@@ -18,13 +18,13 @@ PARITY_RUST_SCOPE = [
     'crates/horizon-world/src/living_damage.rs',
     'crates/horizon-world/src/server_player_combat.rs',
     'crates/horizon-world/src/server_player_damage.rs',
-    'crates/horizon-client/src/health',
-    'crates/horizon-client/src/health.rs',
-    'crates/horizon-client/src/game.rs',
-    'crates/horizon-client/src/game/mobs/creatures',
-    'crates/horizon-client/src/game/items/potions.rs',
-    'crates/horizon-client/src/game/entities/falling_damage',
-    'crates/horizon-client/src/game/entities/falling_damage.rs',
+    'crates/android/src/health',
+    'crates/android/src/health.rs',
+    'crates/android/src/game.rs',
+    'crates/android/src/game/mobs/creatures',
+    'crates/android/src/game/items/potions.rs',
+    'crates/android/src/game/entities/falling_damage',
+    'crates/android/src/game/entities/falling_damage.rs',
 ]
 TEST = 'game::falling_damage::helmet_tests::falling_impacts_wear_the_helmet_before_normal_armor_and_reduction'
 

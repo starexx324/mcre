@@ -32,12 +32,12 @@ except ImportError:
     from integration_env import run_game
 
 SOURCES = [
-    'crates/horizon-client/src/game.rs',
-    'crates/horizon-client/src/game/entities/boat_rider_fixture.rs',
-    'crates/horizon-client/src/game/network/remote_vehicles.rs',
-    'crates/horizon-client/src/game/entities/boats/mod.rs',
-    'crates/horizon-client/src/game/network/remote_objects.rs',
-    'crates/horizon-client/src/game/items/hand.rs',
+    'crates/android/src/game.rs',
+    'crates/android/src/game/entities/boat_rider_fixture.rs',
+    'crates/android/src/game/network/remote_vehicles.rs',
+    'crates/android/src/game/entities/boats/mod.rs',
+    'crates/android/src/game/network/remote_objects.rs',
+    'crates/android/src/game/items/hand.rs',
     'mods/horizon/src/test/java/dev/horizonlab/parity/VanillaBoatRiderOracle.java',
     'mods/horizon/src/test/java/dev/horizonlab/parity/ParityData.java',
     'mods/horizon/src/test/java/dev/horizonlab/parity/VanillaVehicleContainerOracle.java',

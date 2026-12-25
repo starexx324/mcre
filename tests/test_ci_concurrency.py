@@ -74,7 +74,7 @@ def concurrency_for(path, event, sha, number=None, ref="refs/heads/main", inputs
     return group, cancel
 
 
-# Starling's repository drops Horizon's dyna-ci and daily workflows (it builds its own APK); the other tests still
+# Starexx's repository drops Horizon's dyna-ci and daily workflows (it builds its own APK); the other tests still
 # import this module's parser and helpers.
 @unittest.skipUnless(WORKFLOWS[0].exists(), "Horizon's dyna-ci workflow is not in this repository")
 class ConcurrencyTests(unittest.TestCase):

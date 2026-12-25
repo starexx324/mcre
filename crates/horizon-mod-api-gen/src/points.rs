@@ -165,7 +165,7 @@ pub(crate) fn below_points(root: &Path) -> Result<std::collections::BTreeSet<Str
 
 /// The game module's files, slot lists and marked crates' files, for a build script to track.
 pub fn tracked(root: &Path) -> Result<Vec<PathBuf>, String> {
-    let mut files: Vec<_> = game_files(&root.join("crates/horizon-client/src"), true)?
+    let mut files: Vec<_> = game_files(&root.join("crates/android/src"), true)?
         .into_iter()
         .map(|file| file.path)
         .collect();
@@ -394,7 +394,7 @@ pub type WireTypes = std::collections::BTreeSet<String>;
 /// under the points' own crate.
 fn scan(root: &Path) -> Result<(Vec<Scanned>, Vec<(String, String)>), String> {
     let mut files = Vec::new();
-    for file in game_files(&root.join("crates/horizon-client/src"), true)? {
+    for file in game_files(&root.join("crates/android/src"), true)? {
         files.push((file, None));
     }
     // The wasm host's listener tests listen at points of their own fixture file.
@@ -1450,29 +1450,29 @@ mod tests {
         };
         put("crates/horizon-mod-api-gen/internals.txt", "");
         put(
-            "crates/horizon-client/Cargo.toml",
+            "crates/android/Cargo.toml",
             "[package]
 name = 'horizon-client'
 ",
         );
         put(
-            "crates/horizon-client/src/lib.rs",
+            "crates/android/src/lib.rs",
             "mod game;
 ",
         );
         put(
-            "crates/horizon-client/src/game.rs",
+            "crates/android/src/game.rs",
             "mod a;
 mod a_b;
 ",
         );
         put(
-            "crates/horizon-client/src/game/a.rs",
+            "crates/android/src/game/a.rs",
             "fn b_c() {}
 ",
         );
         put(
-            "crates/horizon-client/src/game/a_b.rs",
+            "crates/android/src/game/a_b.rs",
             "fn c() {}
 ",
         );
@@ -1508,7 +1508,7 @@ name = 'horizon-mod-api-gen'
         };
         assert_eq!(first(&root), ["horizon_client::game::a::b_c"]);
         // Without the second function the tree has the same point.
-        put("crates/horizon-client/src/game/a_b.rs", "");
+        put("crates/android/src/game/a_b.rs", "");
         assert_eq!(first(&root), ["horizon_client::game::a::b_c"]);
         std::fs::remove_dir_all(&root).unwrap();
     }
@@ -1534,9 +1534,9 @@ name = 'horizon-mod-api-gen'
         }
         put("crates/horizon-mod-api-gen/internals.txt", "");
         put("crates/horizon-mod-api-gen/replaceable.txt", "");
-        put("crates/horizon-client/src/lib.rs", "mod game;");
+        put("crates/android/src/lib.rs", "mod game;");
         put(
-            "crates/horizon-client/src/game.rs",
+            "crates/android/src/game.rs",
             "impl Game<'_> { fn connect_cancel(&self, (w, h): (f32, f32)) -> Option<(f32, f32)> { None } }",
         );
         let before = points_with(&root, &WireTypes::new()).unwrap();
@@ -1567,7 +1567,7 @@ name = 'horizon-mod-api-gen'
             fs::create_dir_all(path.parent().unwrap()).unwrap();
             fs::write(path, text).unwrap();
         };
-        put("crates/horizon-client/src/game.rs", "");
+        put("crates/android/src/game.rs", "");
         put(
             "crates/horizon-mod-api-gen/Cargo.toml",
             "[package]\nname = 'horizon-mod-api-gen'\n",
@@ -1628,33 +1628,33 @@ name = 'horizon-mod-api-gen'
         };
         put("crates/horizon-mod-api-gen/internals.txt", "");
         put(
-            "crates/horizon-client/Cargo.toml",
+            "crates/android/Cargo.toml",
             "[package]\nname = 'horizon-client'\n",
         );
-        put("crates/horizon-client/src/lib.rs", "mod game; mod entry;\n");
-        put("crates/horizon-client/src/entry.rs", "");
+        put("crates/android/src/lib.rs", "mod game; mod entry;\n");
+        put("crates/android/src/entry.rs", "");
         put(
-            "crates/horizon-client/src/game.rs",
+            "crates/android/src/game.rs",
             "mod remote;\nmod nested { mod leaf; }\n#[path = \"elsewhere\"]\nmod moved { mod deep; }\n#[cfg(test)]\nmod probes;\nimpl Game<'_> {\n    fn tick(&mut self) {}\n    pub(super) fn slot(&mut self) -> &mut u8 { todo!() }\n    fn native_tick(&mut self) {}\n    fn new() -> Self { todo!() }\n}\n",
         );
         put(
-            "crates/horizon-client/src/game/remote.rs",
+            "crates/android/src/game/remote.rs",
             "mod lan;\nimpl Game<'_> { fn send(&self, id: u32) {} }\nimpl Other { fn send(&self) {} }\nfn decode<T>(bytes: &[u8]) -> T { todo!() }\n",
         );
         put(
-            "crates/horizon-client/src/game/remote/lan.rs",
+            "crates/android/src/game/remote/lan.rs",
             "impl Game<'_> { fn join(&mut self) {} }",
         );
         put(
-            "crates/horizon-client/src/game/elsewhere/deep.rs",
+            "crates/android/src/game/elsewhere/deep.rs",
             "impl Game<'_> { fn dive(&mut self) {} }",
         );
         put(
-            "crates/horizon-client/src/game/nested/leaf.rs",
+            "crates/android/src/game/nested/leaf.rs",
             "impl Game<'_> { fn fall(&mut self) {} }",
         );
         put(
-            "crates/horizon-client/src/game/probes.rs",
+            "crates/android/src/game/probes.rs",
             "impl Game<'_> { fn probe(&self) {} }",
         );
         put(
@@ -1800,7 +1800,7 @@ name = 'horizon-mod-api-gen'
                 staged || cfg!(feature = "listener-fixture")
             );
         }
-        let game = std::fs::read_to_string(root.join("crates/horizon-client/src/game.rs")).unwrap();
+        let game = std::fs::read_to_string(root.join("crates/android/src/game.rs")).unwrap();
         assert!(
             game.contains("#[horizon_mod_api_macros::point(side = \"both\")] fn tick(")
                 && game.contains("#[horizon_mod_api_macros::point(side = \"both\")] pub(super) fn slot(")
@@ -1811,7 +1811,7 @@ name = 'horizon-mod-api-gen'
         );
         // A function the API can't carry, or that takes no replacement, is not marked.
         let remote =
-            std::fs::read_to_string(root.join("crates/horizon-client/src/game/remote.rs")).unwrap();
+            std::fs::read_to_string(root.join("crates/android/src/game/remote.rs")).unwrap();
         assert!(
             !remote.contains("game_remote_decode") && !remote.contains("game_remote_other_send"),
             "{remote}"
@@ -1824,7 +1824,7 @@ name = 'horizon-mod-api-gen'
         assert!(!manifest.contains("horizon-mod-points"), "{manifest}");
         // Staging leaves the engine manifest and lock dependency graph unchanged.
         let client =
-            std::fs::read_to_string(root.join("crates/horizon-client/Cargo.toml")).unwrap();
+            std::fs::read_to_string(root.join("crates/android/Cargo.toml")).unwrap();
         assert!(!client.contains("horizon-mod-points"), "{client}");
         let lock = std::fs::read_to_string(root.join("Cargo.lock")).unwrap();
         assert!(!lock.contains(" \"horizon-mod-points\","), "{lock}");

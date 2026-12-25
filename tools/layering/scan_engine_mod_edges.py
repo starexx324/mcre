@@ -40,11 +40,11 @@ STRANDS = ["loading", "host", "slots", "attachments", "content_render", "hooks"]
 # storage is already engine-layer (phase 4 dropped), owner 2026-11-10.
 PHASE = {"loading": 1, "host": None, "slots": 3, "attachments": None, "content_render": 5, "hooks": 6}
 # The host areas the scan inventories, as repo paths.
-MOVE_SET = ("crates/horizon-client/src/game/modding/", "crates/horizon-client/src/game/native_hooks/")
-GAME = "crates/horizon-client/src/game"
+MOVE_SET = ("crates/android/src/game/modding/", "crates/android/src/game/native_hooks/")
+GAME = "crates/android/src/game"
 # horizon-client-lib's library root sits in horizon-client's src/; these paths there are horizon-client's own.
-CLIENT_SRC = "crates/horizon-client/src/"
-CLIENT_OWN = re.compile(r"crates/horizon-client/src/(game(\.rs|/)|entry\.rs|main\.rs|lib\.rs)")
+CLIENT_SRC = "crates/android/src/"
+CLIENT_OWN = re.compile(r"crates/android/src/(game(\.rs|/)|entry\.rs|main\.rs|lib\.rs)")
 
 # (strand, pattern on the edge's path "crate::a::b"); the first match wins. Owners correct strands here.
 RULES = [

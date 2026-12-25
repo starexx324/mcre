@@ -51,11 +51,11 @@ fn fixture() -> tempfile::TempDir {
         fs::write(path, text).unwrap();
     };
     write(
-        "crates/horizon-client/Cargo.toml",
+        "crates/android/Cargo.toml",
         "[package]\nname = 'horizon-client'\n",
     );
-    write("crates/horizon-client/src/lib.rs", "pub mod game;\n");
-    write("crates/horizon-client/src/game.rs", GAME);
+    write("crates/android/src/lib.rs", "pub mod game;\n");
+    write("crates/android/src/game.rs", GAME);
     write(
         "crates/horizon-low/Cargo.toml",
         "[package]\nname = 'horizon-low'\n[lib]\nname = 'low'\n",
@@ -82,7 +82,7 @@ fn the_index_lists_each_function_with_its_text_or_its_refusal() {
         ]
     );
     let ticks = &index.functions["horizon_client::game::Game::ticks"];
-    assert_eq!(ticks.file, "crates/horizon-client/src/game.rs");
+    assert_eq!(ticks.file, "crates/android/src/game.rs");
     let [start, end] = ticks.span;
     assert_eq!(
         &GAME[start..end],
@@ -121,7 +121,7 @@ fn the_index_lists_each_function_with_its_text_or_its_refusal() {
     assert_eq!(
         game,
         &[ModuleFile {
-            path: "crates/horizon-client/src/game.rs".into(),
+            path: "crates/android/src/game.rs".into(),
             sha256: sha256(GAME.as_bytes()),
         }]
     );
@@ -167,7 +167,7 @@ fn a_target_is_checked_by_its_key_and_its_text() {
         "E_MIXIN_TARGET_AMBIGUOUS"
     );
     // A source that is not the build's: refused by name, not searched.
-    let game = root.path().join("crates/horizon-client/src/game.rs");
+    let game = root.path().join("crates/android/src/game.rs");
     fs::write(&game, GAME.replace("*self.ticks", "*self.ticks + 1")).unwrap();
     let (code, why) = check("horizon_client::game::Game::ticks").unwrap_err();
     assert_eq!(code, "E_MIXIN_SOURCE");
@@ -212,7 +212,7 @@ fn the_copy_reads_the_index_and_refuses_a_stale_source() {
     );
     assert!(generated.libs[0].1.contains("*self.ticks"));
     fs::write(
-        root.path().join("crates/horizon-client/src/game.rs"),
+        root.path().join("crates/android/src/game.rs"),
         GAME.replace("*self.ticks", "0"),
     )
     .unwrap();
@@ -233,7 +233,7 @@ fn every_file_the_copy_reads_is_checked_not_only_the_span() {
     let index = index(root.path(), &BTreeSet::new()).unwrap();
     let targets = ["horizon_client::game::Game::ticks".to_owned()];
     // The target's span is unchanged; the crate root the mirror reads is not the build's.
-    let lib = root.path().join("crates/horizon-client/src/lib.rs");
+    let lib = root.path().join("crates/android/src/lib.rs");
     fs::write(&lib, "pub mod game;\npub fn added() {}\n").unwrap();
     let refused = crate::patch::generate(
         root.path(),

@@ -620,11 +620,11 @@ mod tests {
         for checkout in [&one, &two] {
             fs::create_dir_all(checkout.join("xtask")).unwrap();
             fs::write(checkout.join("xtask/Cargo.toml"), "").unwrap();
-            fs::create_dir_all(checkout.join("crates/horizon-client/src")).unwrap();
+            fs::create_dir_all(checkout.join("crates/android/src")).unwrap();
         }
         assert_eq!(checkout_above(&one), Some(one.clone()));
         assert_eq!(
-            checkout_above(&two.join("crates/horizon-client/src")),
+            checkout_above(&two.join("crates/android/src")),
             Some(two.clone())
         );
         assert_eq!(checkout_above(&base), None);

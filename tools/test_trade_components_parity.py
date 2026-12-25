@@ -58,8 +58,8 @@ def main():
     classes.mkdir(exist_ok=True)
     oracle = lab.ROOT / 'mods/horizon/src/test/java/dev/horizonlab/parity/VanillaTradeComponentsOracle.java'
     sources = [Path(__file__), oracle,
-               lab.ROOT / 'crates/horizon-client/examples/probe/trade_components_probe.rs',
-               lab.ROOT / 'crates/horizon-client/src/merchant.rs']
+               lab.ROOT / 'crates/android/examples/probe/trade_components_probe.rs',
+               lab.ROOT / 'crates/android/src/merchant.rs']
     tested = base.source_hashes(sources)
     cp = os.pathsep.join(map(str, [jars['server'], *libraries]))
     subprocess.run(['javac', '--release', str(lock['minecraft']['java_major']), '-proc:none', '-cp', cp,

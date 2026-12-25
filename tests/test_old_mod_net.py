@@ -1,8 +1,8 @@
-"""The old mod messages keep every link they need (crates/horizon-client/src/game/starling/old_mod_net.rs).
+"""The old mod messages keep every link they need (crates/android/src/game/starexx/old_mod_net.rs).
 
 The fork replaced Horizon's `horizon:mod_net` channel with declared payloads, which the website's mods made
 for the old API never declare (ayynoxs_map_pack and elytratrails send and hear their messages with
-`native_net_send_to_*` and the `net_from_*` hooks). Sync 7 dropped them until Starling brought them back:
+`native_net_send_to_*` and the `net_from_*` hooks). Sync 7 dropped them until Starexx brought them back:
 the server's announcement, the client's flag, both ends' receiving, the host's queue and its flushes, and the
 old hooks that mods inject into. A sync that loses one of these links fails here.
 """
@@ -11,7 +11,7 @@ import unittest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-SRC = ROOT / "crates/horizon-client/src"
+SRC = ROOT / "crates/android/src"
 
 
 def read(path: str) -> str:
@@ -50,13 +50,13 @@ class OldModNet(unittest.TestCase):
             self.assertIn("self.flush_old_mod_net();", read(path), path)
 
     def test_the_old_hooks_and_sends_are_where_mods_find_them(self):
-        compat = read("game/starling/native_compat.rs")
+        compat = read("game/starexx/native_compat.rs")
         for name in ("native_net_from_client", "native_net_from_server",
                      "native_net_send_to_server", "native_net_send_to_player"):
             self.assertIn(f"pub(in crate::game) fn {name}(", compat, name)
         self.assertIn("self.old_net_send_to_server(channel, data)", compat)
         self.assertIn("self.old_net_send_to_player(player, channel, data)", compat)
-        old = read("game/starling/old_mod_net.rs")
+        old = read("game/starexx/old_mod_net.rs")
         self.assertIn("self.native_net_from_client(player, &m.channel, &m.data);", old)
         self.assertIn("self.native_net_from_server(&m.channel, &m.data)", old)
 

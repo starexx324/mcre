@@ -27,13 +27,13 @@ def main(argv=None):
     classes.mkdir(parents=True, exist_ok=True)
     oracle = lab.ROOT / 'mods/horizon/src/test/java/dev/horizonlab/parity/VanillaVillagerWitnessOracle.java'
     sources = [Path(__file__), oracle,
-               lab.ROOT / 'crates/horizon-client/src/mobs/villager.rs',
-               lab.ROOT / 'crates/horizon-client/src/mobs/villager_brain.rs',
-               lab.ROOT / 'crates/horizon-client/src/mobs/villager_brain/reputation.rs',
-               lab.ROOT / 'crates/horizon-client/src/mobs/villager_brain/reputation_witness_tests.rs',
-               lab.ROOT / 'crates/horizon-client/src/game/villagers.rs',
-               lab.ROOT / 'crates/horizon-client/src/game/villager_witness_tests.rs',
-               lab.ROOT / 'crates/horizon-client/src/game/kill_die_vibration_tests.rs']
+               lab.ROOT / 'crates/android/src/mobs/villager.rs',
+               lab.ROOT / 'crates/android/src/mobs/villager_brain.rs',
+               lab.ROOT / 'crates/android/src/mobs/villager_brain/reputation.rs',
+               lab.ROOT / 'crates/android/src/mobs/villager_brain/reputation_witness_tests.rs',
+               lab.ROOT / 'crates/android/src/game/villagers.rs',
+               lab.ROOT / 'crates/android/src/game/villager_witness_tests.rs',
+               lab.ROOT / 'crates/android/src/game/kill_die_vibration_tests.rs']
     hashes = base.source_hashes(sources)
     clean = dict(os.environ)
     for key in ('HORIZON_HOME', 'HORIZON_LAUNCHER_HOME', 'XDG_DATA_HOME', 'XDG_CONFIG_HOME'):
@@ -62,7 +62,7 @@ def main(argv=None):
         ('horizon-client', 'game::villagers::witness_tests', 1),
     ]:
         if package not in artifacts:
-            source = (lab.ROOT / 'crates/horizon-client/src' / ('client_lib.rs' if package == 'horizon-client-lib' else 'lib.rs')).resolve()
+            source = (lab.ROOT / 'crates/android/src' / ('client_lib.rs' if package == 'horizon-client-lib' else 'lib.rs')).resolve()
             built = subprocess.run(['cargo', 'test', '--locked', '-p', package, '--lib', '--no-run', '--message-format=json'],
                                    cwd=lab.ROOT, env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, encoding='utf-8')
             (build / (package + '-build.jsonl')).write_text(built.stdout, encoding='utf-8')

@@ -17,8 +17,8 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 HOST = ROOT / "crates/horizon-mod-host/src/loading.rs"
-ANDROID_LIB = ROOT / "crates/horizon-client/src/android_lib.rs"
-ANDROID = ROOT / "crates/horizon-client/src/android.rs"
+ANDROID_LIB = ROOT / "crates/android/src/android_lib.rs"
+ANDROID = ROOT / "crates/android/src/android.rs"
 # What the host installs that `install_platform` leaves out: the wasm runtime, which the phone's `start` loads
 # through `load_code`, and the installed native libraries' runtime (the phone's mods are compiled into the game).
 DESKTOP_ONLY = {"horizon_mod_wasm", "Runtime::load"}

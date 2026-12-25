@@ -15,7 +15,7 @@ import subprocess
 import sys
 
 ROOT = Path(__file__).resolve().parents[1]
-DIRECTORY = Path("crates/horizon-client/src/game/native_hooks")
+DIRECTORY = Path("crates/android/src/game/native_hooks")
 CATALOG = Path("crates/horizon-mod-vocab/src/hooks")
 
 

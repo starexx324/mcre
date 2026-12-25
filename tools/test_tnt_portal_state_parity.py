@@ -42,7 +42,7 @@ def main():
     report.unlink(missing_ok=True)
     sources = [Path(__file__), lab.ROOT / "research-lock.json", lab.ROOT / "Cargo.toml",
                lab.ROOT / "Cargo.lock", lab.ROOT / "tools/lab.py",
-               *sorted((lab.ROOT / "crates/horizon-client/src").rglob("*.rs")),
+               *sorted((lab.ROOT / "crates/android/src").rglob("*.rs")),
                *sorted((lab.ROOT / "crates/horizon-client-render/src").rglob("*.rs"))]
     hashes = base.source_hashes(sources)
     with tempfile.TemporaryDirectory(prefix="horizon-tnt-state-build-") as directory:

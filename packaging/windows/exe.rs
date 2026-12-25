@@ -1,8 +1,8 @@
 //! Windows executables' resources, shared by the build scripts of the game's executables
-//! (`crates/horizon-client/build.rs`, `crates/horizon-official/build.rs`, which include it with
+//! (`crates/android/build.rs`, `crates/horizon-official/build.rs`, which include it with
 //! `#[path]`). Embeds Horizon's icon (`packaging/icons/horizon.ico`) as icon resource 1: Explorer
 //! and the task bar show it, and the window takes it as its icon. The optional Segment Heap
-//! manifest (`crates/horizon-client/windows-segment-heap.manifest`, the package's
+//! manifest (`crates/android/windows-segment-heap.manifest`, the package's
 //! `windows-segment-heap` feature) is embedded in the same resource compilation.
 
 #[path = "../executable_link.rs"]
@@ -56,7 +56,7 @@ pub fn resources(bin: &str) {
         let mut resource = winresource::WindowsResource::new();
         resource.set_icon(&resource_icon);
         if std::env::var_os("CARGO_FEATURE_WINDOWS_SEGMENT_HEAP").is_some() {
-            let manifest = manifest_dir.join("../horizon-client/windows-segment-heap.manifest");
+            let manifest = manifest_dir.join("../android/windows-segment-heap.manifest");
             println!("cargo:rerun-if-changed={}", manifest.display());
             let resource_manifest =
                 resource_path(&manifest, &target_env).unwrap_or_else(|e| panic!("{e}"));

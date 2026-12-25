@@ -35,7 +35,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 HERE = Path(__file__).resolve().parent
 
-APPLICATION_ID = "live.starexx.rt"
+APPLICATION_ID = "live.starexx"
 LAUNCHER_NAME = "rtlauncher"
 LABEL = "RTLauncher"
 # --dev and --preview: an app of its own, installed beside the release (which a build signed with
@@ -45,8 +45,8 @@ LABEL = "RTLauncher"
 DEV_SUFFIX = ".dev"
 VARIANTS = {"dev": (DEV_SUFFIX, " Dev"), "preview": (".preview", " Preview")}
 # Version scheme: v0.1{major}{minor}{fix} (0.1 prefix, no separator between m/m/f).
-VERSION_NAME = "0.1010"
-VERSION_CODE = 20
+VERSION_NAME = "0.1020"
+VERSION_CODE = 21
 MIN_SDK = 26  # AAudio (cpal)
 TARGET_SDK = 35
 PLATFORM = 36
@@ -324,7 +324,7 @@ def compile_java(build_tools, android_jar, out):
     for folder in (classes, dex):
         shutil.rmtree(folder, ignore_errors=True)
         folder.mkdir()
-    sources = sorted((HERE / "java").rglob("*.java")) + [out / "generated" / "live/starexx/rt/R.java"]
+    sources = sorted((HERE / "java").rglob("*.java")) + [out / "generated" / "live/starexx/R.java"]
     run("javac", "--release", "8", "-nowarn", "-classpath", android_jar, "-d", classes, *sources)
     # A single archive also avoids cmd.exe's command-line limit on Windows.
     archive = out / "classes.jar"
@@ -392,7 +392,7 @@ def link_resources(aapt2, android_jar, out, assets, variant, abi=ABI):
     run(
         aapt2, "link", "-o", out / "base.apk",
         "--manifest", out / "AndroidManifest.xml",
-        "--java", out / "generated", "--custom-package", "live.starexx.rt",
+        "--java", out / "generated", "--custom-package", "live.starexx",
         "-I", android_jar,
         "--min-sdk-version", MIN_SDK, "--target-sdk-version", TARGET_SDK,
         "--version-code", VERSION_CODE, "--version-name", version_name(variant),

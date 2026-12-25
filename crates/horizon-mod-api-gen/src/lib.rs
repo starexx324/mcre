@@ -505,7 +505,7 @@ struct Sources {
 
 /// The hand-written sources, in deterministic order; `fire.rs` includes generated dispatch.
 fn native_hook_files(root: &Path) -> Result<Vec<PathBuf>, String> {
-    let dir = root.join("crates/horizon-client/src/game/native_hooks");
+    let dir = root.join("crates/android/src/game/native_hooks");
     let mut paths = fs::read_dir(&dir)
         .map_err(|e| e.to_string())?
         .map(|entry| entry.map(|entry| entry.path()).map_err(|e| e.to_string()))
@@ -981,8 +981,8 @@ mod tests {
             "crates/horizon-mod-vocab/src/exports",
             "crates/horizon-mod-vocab/src/host",
             "crates/horizon-mod-vocab/src/parts",
-            "crates/horizon-client/src/game.rs",
-            "crates/horizon-client/src/game",
+            "crates/android/src/game.rs",
+            "crates/android/src/game",
             "crates/horizon-mod-vocab/src/lib.rs",
         ]
         .map(str::to_owned)
@@ -1033,7 +1033,7 @@ mod tests {
             without_counterparts
         );
         std::fs::write(&first, original).unwrap();
-        let hooks = root.join("crates/horizon-client/src/game/native_hooks/item_picked_up.rs");
+        let hooks = root.join("crates/android/src/game/native_hooks/item_picked_up.rs");
         let shipped = std::fs::read_to_string(&hooks).unwrap();
         let call = "self.fire_item_picked_up(player, item, can_pickup);";
         assert_eq!(shipped.matches(call).count(), 1);
@@ -1074,7 +1074,7 @@ mod tests {
                 .contains("item_picked_up: needs a #[hook(...)] attribute")
         );
         std::fs::write(&declared, shipped_declarations).unwrap();
-        let second = root.join("crates/horizon-client/src/game/native_hooks/client_tick_pre.rs");
+        let second = root.join("crates/android/src/game/native_hooks/client_tick_pre.rs");
         let second_shipped = std::fs::read_to_string(&second).unwrap();
         std::fs::write(
             &second,

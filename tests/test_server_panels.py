@@ -16,8 +16,8 @@ START = SERVER / "panel-start.sh"
 AMP = SERVER / "amp"
 INIT_RS = (ROOT / "crates/horizon-server/src/init.rs").read_text()
 CONFIG_RS = (ROOT / "crates/horizon-server-launch/src/config.rs").read_text()
-DEDICATED_RS = (next(ROOT.glob('crates/horizon-client/src/game/*/dedicated/mod.rs'))).read_text()
-LAN_RS = (ROOT / "crates/horizon-client/src/game/network/lan/mod.rs").read_text()
+DEDICATED_RS = (next(ROOT.glob('crates/android/src/game/*/dedicated/mod.rs'))).read_text()
+LAN_RS = (ROOT / "crates/android/src/game/network/lan/mod.rs").read_text()
 
 # Read at install only, so init.rs does not know them.
 INSTALL_ONLY = {"HORIZON_VERSION"}

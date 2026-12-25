@@ -14,7 +14,7 @@ mixins = "MIXINS"
 
 [[native.module]]
 id = "runtime"
-file = "crates/horizon-client/src/game/world/autosave.rs"
+file = "crates/android/src/game/world/autosave.rs"
 name = "fnr_runtime"
 source = "src/runtime.rs"
 

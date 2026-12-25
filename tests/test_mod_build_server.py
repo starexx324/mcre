@@ -25,7 +25,7 @@ class WhyFailed(unittest.TestCase):
     def test_a_refused_injection_names_its_mod(self):
         said = why_failed(
             '{\n  "code": "E_UNSUPPORTED_CONTROL_FLOW",\n  "message": "closures are unsupported",\n'
-            '  "file": "crates/horizon-client/src/game.rs",\n  "mod_id": "jade",\n'
+            '  "file": "crates/android/src/game.rs",\n  "mod_id": "jade",\n'
             '  "injection_id": "tooltip"\n}\n'
         )
         self.assertEqual(

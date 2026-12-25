@@ -7,7 +7,7 @@ pub const SPRITE: &str = "horizon:gui/controller/crosshair_inv";
 pub const DRAWN: f32 = 16.0;
 
 pub(crate) const PNG: &[u8] =
-    include_bytes!("../../horizon-client/assets/horizon/textures/gui/controller/crosshair_inv.png");
+    include_bytes!("../../android/assets/horizon/textures/gui/controller/crosshair_inv.png");
 
 /// Where to draw the cursor (top-left, GUI pixels) so its centre lands on
 /// the GUI point `at`.

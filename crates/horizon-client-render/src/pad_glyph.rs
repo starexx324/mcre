@@ -35,7 +35,7 @@ macro_rules! art {
             button: Button::$button,
             sprite: concat!("horizon:gui/controller/", $file),
             png: include_bytes!(concat!(
-                "../../horizon-client/assets/horizon/textures/gui/controller/",
+                "../../android/assets/horizon/textures/gui/controller/",
                 $file,
                 ".png"
             )),

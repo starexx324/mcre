@@ -1,16 +1,18 @@
-## RTLauncher v0.1010
+## RTLauncher v0.1020
 
 ### Changes
-- **Removed Monocraft from the App UI:**
-  - Removed bundled `Monocraft.ttf`, `Monocraft-SemiBold.ttf`, and `Monocraft-Bold.ttf` (and `LICENSE-Monocraft.txt`) from `crates/horizon-theme/fonts/` and stopped packaging them in the APK.
-  - Switched internal UI theme fonts (`android_control_theme.rs`, `horizon_look.rs`, `ui_theme.rs`) to **Geist / Geist Mono**.
-  - Switched Android dialog & restart screen fonts (`Md2Dialog.java`, `LauncherActivity.java`) to system `sans-serif` / `sans-serif-medium`.
-- **MD2 Dialogs Everywhere:**
-  - Converted all 6 remaining raw dark `AlertDialog.Builder` dialogs in `ControlEditorActivity` (background image pickers, key mapping picker, HEX color picker, Load map, and Save map) to `Md2Dialog.dark` / `Md2Dialog.showDark` with consistent Material 2 styling and `#F0323E` action buttons (while keeping click sounds muted in the editor).
-- **Minor Version Bump:**
-  - Bumped to **`v0.1010`** (`VERSION_CODE = 20`) under the `v0.1{major}{minor}{fix}` scheme, built for **all 4 ABIs** (`arm64-v8a`, `armeabi-v7a`, `x86_64`, `x86`) with the same release signing key.
+- **Repository Reorganization:**
+  - Moved `crates/horizon-client/` → **`crates/android/`** (internal Rust crate package name remains `horizon-client` for compatibility with `horizon_client::` imports and native mod hooks).
+  - Renamed remaining internal `starling` references across `tools/`, `tests/`, and `docs/` to **`starexx`** (including `tools/android_native_sdk.py` placeholder crate and entry module). External upstream URLs and `LICENSE` notices remain intact.
+- **Android Package Rename:**
+  - Changed package ID from `live.starexx.rt` → **`live.starexx`** (`packaging/android/java/live/starexx/`, `AndroidManifest.xml`, `build_apk.py`, and JNI exports in `crates/android/src/android_lib.rs`).
+  - Signed with the **same release signing key**.
+- **Documentation:**
+  - Rewrote `README.md`, `AGENTS/index.md`, `AGENTS/tree.md`, `AGENTS/CLAUDE.md`, `AGENTS/GEMINI.md`, and root agent pointers (`AGENTS.md`, `CLAUDE.md`, `GEMINI.md`).
+- **Version Bump:**
+  - Bumped to **`v0.1020`** (`VERSION_CODE = 21`) for **all 4 ABIs** (`arm64-v8a`, `armeabi-v7a`, `x86_64`, `x86`).
 
-> **Note:** In-game Minecraft fonts are unchanged.
+> **Note:** Because the Android package changed from `live.starexx.rt` to `live.starexx`, Android installs `v0.1020` as a new app ID alongside any previous `live.starexx.rt` install. Shared storage files stay intact.
 
 ---
-Not affiliated with Mojang or Microsoft. Based on Horizon (MIT).
+Not an official Minecraft product. Not approved by or associated with Mojang or Microsoft.

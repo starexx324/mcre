@@ -129,7 +129,7 @@ def main():
     executable = "dispatch-fixture-layout.exe" if sys.platform == "win32" else "dispatch-fixture-layout"
     binary = Path(metadata["target_directory"]) / "debug" / executable
     manifest = json.loads(run(str(binary), source=source))
-    native = "crates/horizon-client/src/game/native_hooks"
+    native = "crates/android/src/game/native_hooks"
     paths = run("git", "ls-tree", "-r", "--name-only", base, native).splitlines() if base else [str(p.relative_to(ROOT)) for p in (ROOT / native).glob("*.rs")]
     references = {Path(p).stem: set(re.findall(r"\b\w+\b", run("git", "show", f"{base}:{p}") if base else (ROOT / p).read_text()))
                   for p in paths if p.endswith(".rs") and Path(p).stem not in ("mod", "shared", "fire")}

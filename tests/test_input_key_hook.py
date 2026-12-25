@@ -28,7 +28,7 @@ mod keybinds {
 struct Game { calls: Vec<&'static str>, keys: Vec<(String, bool)> }
 impl Game {
     fn native_panel_key(&mut self, name: &'static str) { self.calls.push(name); }
-    // Starling's old key hook (game/starling/native_compat.rs).
+    // Starexx's old key hook (game/starexx/native_compat.rs).
     fn native_key(&mut self, key: &str, pressed: bool) { self.keys.push((key.to_owned(), pressed)); }
     METHOD
 }
@@ -54,7 +54,7 @@ fn panel_receives_only_named_nonrepeat_presses() {
 
     @unittest.skipUnless(shutil.which("rustc"), "requires Rust")
     def test_original_event_after_handling_and_source_gates(self):
-        source = "".join((ROOT / "crates/horizon-client/src" / path).read_text(encoding="utf-8")
+        source = "".join((ROOT / "crates/android/src" / path).read_text(encoding="utf-8")
                          for path in ("game/runtime/window_handler.rs", "game.rs"))
         actual = method(source, "window_event")
         fixture = r"""
@@ -103,7 +103,7 @@ enum PhysicalKey { Code(i32), Unidentified(i32) }
 struct KeyEvent { physical_key: PhysicalKey, text: &'static str, state: ElementState, repeat: bool }
 enum WindowEvent { KeyboardInput { event: KeyEvent, is_synthetic: bool }, Other }
 fn glfw_modifiers(bits: u32) -> u32 { bits }
-// Starling's window_handler.rs reads the unmodified key through a function of its own (Android has no modifier
+// Starexx's window_handler.rs reads the unmodified key through a function of its own (Android has no modifier
 // supplement).
 fn key_without_modifiers(event: &KeyEvent) -> &'static str { event.text }
 struct Game { window: Option<Window>, modifiers: u32, early: bool, input: bool,
@@ -130,7 +130,7 @@ impl Game {
         let name = name.unwrap_or("key.keyboard.unknown");
         self.calls.push("hook"); self.observed.push((name, layout, raw, action, modifiers));
     }
-    // Starling's old key hook (native_compat.rs), called beside the new one.
+    // Starexx's old key hook (native_compat.rs), called beside the new one.
     fn native_input_key_old(&mut self, _: &KeyEvent, _: u32) {}
     METHOD
 }

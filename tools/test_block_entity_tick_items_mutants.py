@@ -27,11 +27,11 @@ logs.mkdir(parents=True, exist_ok=True)
 signal.signal(signal.SIGTERM, lambda *_: sys.exit(128 + signal.SIGTERM))
 
 mutants = [
-    ("immediate_publication", "crates/horizon-client/src/game/modding/block_entity_tick_items.rs",
+    ("immediate_publication", "crates/android/src/game/modding/block_entity_tick_items.rs",
      "        let key = self.block_entity_tick_key?;",
      "        let key = self.block_entity_tick_key?;\n        if let Some(entity) = self.dropped.iter_mut().find(|e| e.id == id) { entity.stack = replacement.clone().unwrap_or_else(|| ItemStack::new(\"minecraft:air\", 0)); }",
      "native_tick_publishes_or_rejects_item_proposals_with_writeback", {"ROW4_NATIVE_CASE": "invalid_stack"}),
-    ("skip_original_stack_check", "crates/horizon-client/src/game/modding/block_entity_tick_items.rs",
+    ("skip_original_stack_check", "crates/android/src/game/modding/block_entity_tick_items.rs",
      "e.id == proposal.id && e.stack == proposal.original", "e.id == proposal.id",
      "finalization_never_retargets_stale_items_or_replaced_placeholders", {"ROW4_PRECONDITION_CASE": "stack", "HORIZON_LIVE_HOLDER_GAME_CHILD": "valid"}),
     ("drop_decode_poison", "crates/horizon-mod-wasm/src/runtime.rs",

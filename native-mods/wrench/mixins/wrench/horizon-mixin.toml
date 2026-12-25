@@ -15,13 +15,13 @@ priority = 210
 
 [[module]]
 id = "runtime"
-file = "crates/horizon-client/src/game.rs"
+file = "crates/android/src/game.rs"
 name = "wrench"
 source = "runtime.rs"
 
 [[module]]
 id = "native"
-file = "crates/horizon-client/src/game.rs"
+file = "crates/android/src/game.rs"
 name = "wrench_native"
 source = "native.rs"
 

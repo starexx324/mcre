@@ -48,10 +48,10 @@ def main():
     parser.add_argument('--test-binary', type=Path, help='already built gameplay test executable')
     args = parser.parse_args()
     source_paths = [lab.ROOT / path for path in (
-        'crates/horizon-client/src/entities.rs',
-        'crates/horizon-client/src/game/explosion.rs',
-        'crates/horizon-client/src/game.rs',
-        'crates/horizon-client/src/game/native_machines.rs',
+        'crates/android/src/entities.rs',
+        'crates/android/src/game/explosion.rs',
+        'crates/android/src/game.rs',
+        'crates/android/src/game/native_machines.rs',
         'mods/horizon/src/test/java/dev/horizonlab/parity/ParityData.java',
         'mods/horizon/src/test/java/dev/horizonlab/parity/VanillaVehicleContainerOracle.java',
         'mods/horizon/src/test/java/dev/horizonlab/parity/VanillaExplosionItemsOracle.java',

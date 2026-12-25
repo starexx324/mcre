@@ -27,7 +27,7 @@ REPLACEABLE = "#[horizon_mod_api_macros::replaceable]"
 
 
 def parent_paths(source: pathlib.Path) -> None:
-    src = source / "crates/horizon-client/src"
+    src = source / "crates/android/src"
     moves = {}
     edits = []
     for file in sorted(src.rglob("*.rs")):

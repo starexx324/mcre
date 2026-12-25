@@ -215,7 +215,7 @@ impl Source {
     }
 
     pub(crate) fn new(root: &Path) -> Result<Self, String> {
-        let src = root.join("crates/horizon-client/src");
+        let src = root.join("crates/android/src");
         let mut files = BTreeMap::new();
         files.insert("horizon_client".to_owned(), vec![src.join("lib.rs")]);
         for file in crate::source::game_files(&src, false)? {
@@ -281,7 +281,7 @@ impl Source {
     fn owner_types(&mut self, krate: &str) -> Result<&crate::replace::OwnerTypes, String> {
         if !self.owners.contains_key(krate) {
             let files = if krate == "horizon_client" {
-                crate::source::game_files(&self.root.join("crates/horizon-client/src"), true)?
+                crate::source::game_files(&self.root.join("crates/android/src"), true)?
             } else {
                 crate::source::crate_files(&self.root, krate)?
             };
@@ -1972,7 +1972,7 @@ mod tests {
         let extras = Extras {
             modules: vec![SupportModule {
                 id: "support".into(),
-                file: "crates/horizon-client/src/game/world/autosave.rs".into(),
+                file: "crates/android/src/game/world/autosave.rs".into(),
                 name: "fnr_support".into(),
                 text: "pub fn twice(n: i64) -> i64 { n * 2 }".into(),
                 public: false,

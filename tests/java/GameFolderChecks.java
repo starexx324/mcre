@@ -1,4 +1,4 @@
-package io.github.juanluci.starling;
+package io.github.juanluci.starexx;
 
 import java.io.File;
 import java.io.IOException;

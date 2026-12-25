@@ -164,7 +164,7 @@ if [ "${FNR_ROUTE:-}" = prebuilt-api ]; then
   grep -qaF "$marker" "$played" || { echo "$played does not carry the holder marker $marker"; exit 1; }
   echo "holder marker $marker found in $played"
 fi
-test ! -d "$data/native/stage/crates/horizon-client" || { echo "the game was staged for a source build"; exit 1; }
+test ! -d "$data/native/stage/crates/android" || { echo "the game was staged for a source build"; exit 1; }
 test "$(sha256sum "$(game_library)" | cut -d' ' -f1)" = "$game_hash"
 
 if [ -n "$resources" ]; then

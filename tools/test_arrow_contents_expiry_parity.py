@@ -26,8 +26,8 @@ TEST = 'game::potions::arrow_contents::actual_arrow_contents_match_pinned_method
 ORACLE = 'VanillaArrowContentsExpiryOracle'
 PRODUCTION = [
     'crates/horizon-client-render/src/brewing.rs',
-    'crates/horizon-client/src/arrows.rs',
-    'crates/horizon-client/src/game/potions.rs',
+    'crates/android/src/arrows.rs',
+    'crates/android/src/game/potions.rs',
 ]
 
 
@@ -68,7 +68,7 @@ def main():
         p.error('input changed since the pinned Java oracle run')
     inputs.write_bytes(input_bytes)
     source=root/f'mods/horizon/src/test/java/dev/horizonlab/parity/{ORACLE}.java'
-    native=root/'crates/horizon-client/src/game/potions.rs'
+    native=root/'crates/android/src/game/potions.rs'
     provenance=dict(source_head=subprocess.check_output(['git','rev-parse','HEAD'],cwd=root,text=True).strip(),
                     phase=a.phase,rows=len(rows),input_sha256=sha(input_bytes),
                     oracle_source_sha256=sha(source.read_bytes()),native_source_sha256=sha(native.read_bytes()),
@@ -122,7 +122,7 @@ def main():
                     continue
                 message=json.loads(line)
                 target=message.get('target',{})
-                if message.get('reason')=='compiler-artifact' and message.get('executable') and Path(target.get('src_path','')).resolve()==(root/'crates/horizon-client/src/lib.rs').resolve():
+                if message.get('reason')=='compiler-artifact' and message.get('executable') and Path(target.get('src_path','')).resolve()==(root/'crates/android/src/lib.rs').resolve():
                     artifacts.append(Path(message['executable']).resolve())
             assert len(set(artifacts))==1, ('expected exactly one gameplay library test artifact',artifacts)
             binary=artifacts[0]

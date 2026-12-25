@@ -189,7 +189,7 @@ class World(unittest.TestCase):
 
     def test_layers_as_a_function_take_render_withs_parameters(self):
         said = adapt.code("let draw = if v { horizon_client::mobs::render::render_with } else { horizon_client::mobs::render::render_layers };")
-        self.assertIn("else { horizon_client::starling_mod_api::render_layers_old }", said)
+        self.assertIn("else { horizon_client::starexx_mod_api::render_layers_old }", said)
 
     def test_a_tooltips_display_comes_from_the_games_stack(self):
         said = adapt.code("!crate::item_tooltip::TooltipDisplay::for_stack(stack).shows(\"minecraft:container\")")
@@ -219,7 +219,7 @@ class Panel(unittest.TestCase):
         said = adapt.code(self.OLD)
         self.assertIn("fn view(v: &m::View) -> NativeRecipeViewOld {\n    NativeRecipeViewOld {", said)
         self.assertIn("game.native_panel_recipes_old(m::ID", said)
-        self.assertIn("stack: stack(&horizon_client::starling_mod_api::native_stack_old(s))", said)
+        self.assertIn("stack: stack(&horizon_client::starexx_mod_api::native_stack_old(s))", said)
 
     def test_a_panel_with_fluids_is_the_new_one(self):
         new = self.OLD.replace("note: v.note.clone(),", "note: v.note.clone(),\n        fluid_inputs: Vec::new(),")
@@ -244,12 +244,12 @@ class OldShapes(unittest.TestCase):
 
 
 class OldApi(unittest.TestCase):
-    def test_the_old_mod_api_module_is_starlings(self):
+    def test_the_old_mod_api_module_is_starexxs(self):
         said = adapt.code("use horizon_client::mod_api::NativeScreenView;\nuse crate::mod_api;\n")
         self.assertEqual(
             said,
-            "use horizon_client::starling_mod_api::NativeScreenView;\n"
-            "use crate::starling_mod_api as mod_api;\n",
+            "use horizon_client::starexx_mod_api::NativeScreenView;\n"
+            "use crate::starexx_mod_api as mod_api;\n",
         )
 
 
@@ -359,7 +359,7 @@ class Rebind(unittest.TestCase):
         said = adapt.rebind(INJECTION, tree(), {})
         self.assertIn('{ name = "batch", ty = "&mut HudBatch", value = "&mut *draw" }', said)
 
-    def test_old_parameters_bind_to_the_old_function_starling_keeps(self):
+    def test_old_parameters_bind_to_the_old_function_starexx_keeps(self):
         old = """[[injection]]
 target = "horizon_client::game::native_hooks::base::Game<'_>::native_use_item_on"
 bindings = [
@@ -422,7 +422,7 @@ class Includes(unittest.TestCase):
         import tempfile
 
         with tempfile.TemporaryDirectory() as root:
-            folder = Path(root) / "crates/horizon-client/src/game/native_hooks"
+            folder = Path(root) / "crates/android/src/game/native_hooks"
             folder.mkdir(parents=True)
             (folder / "mod.rs").write_text('mod fire;\ninclude!(concat!(env!("OUT_DIR"), "/x.rs"));\ninclude!("shared.rs");\nfn after() {}\n')
             (folder / "shared.rs").write_text("fn shared() {}\n")

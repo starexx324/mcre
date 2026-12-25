@@ -188,7 +188,7 @@ class PublicationTests(unittest.TestCase):
                      "packaging/android/java/io/github/juanluci/starling/LauncherActivity.java"]:
             self.assertFalse(check_public_tree.prohibited(path), path)
         for path in ["tools/Minecraft.java", "tests/java/Client.java", ".local/tools/JfrSummary.java",
-                     "packaging/android/java/io/github/juanluci/starling/Client.java"]:
+                     "packaging/android/java/io/github/juanluci/starexx/Client.java"]:
             self.assertTrue(check_public_tree.prohibited(path), path)
 
     def test_copied_data_fixer_tables_are_rejected_in_the_tree_only(self):

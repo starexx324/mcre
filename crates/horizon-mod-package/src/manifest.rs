@@ -1651,7 +1651,7 @@ capabilities = ["registries"]
             "a".repeat(40),
             "b".repeat(40)
         );
-        let module = "[[native.module]]\nid = 'runtime'\nfile = 'crates/horizon-client/src/game.rs'\nname = 'runtime'\nsource = 'src/runtime.rs'\n";
+        let module = "[[native.module]]\nid = 'runtime'\nfile = 'crates/android/src/game.rs'\nname = 'runtime'\nsource = 'src/runtime.rs'\n";
         let manifest = Manifest::parse(&format!("{EXAMPLE}{native}{module}")).unwrap();
         let module = &manifest.native.as_ref().unwrap().module[0];
         assert_eq!(module.name, "runtime");
@@ -1660,7 +1660,7 @@ capabilities = ["registries"]
         let forwarded = toml::to_string(manifest.native.as_ref().unwrap()).unwrap();
         assert!(forwarded.contains("[[module]]"));
         assert!(forwarded.contains("id = \"runtime\""));
-        let valid = "[[native.module]]\nid = 'runtime'\nfile = 'crates/horizon-client/src/game.rs'\nname = 'runtime'\nsource = 'src/runtime.rs'\n";
+        let valid = "[[native.module]]\nid = 'runtime'\nfile = 'crates/android/src/game.rs'\nname = 'runtime'\nsource = 'src/runtime.rs'\n";
         for bad in [
             // escapes the package's src/
             valid.replace("source = 'src/runtime.rs'", "source = '../escape.rs'"),
@@ -1675,7 +1675,7 @@ capabilities = ["registries"]
             valid.replace("name = 'runtime'", "name = 'run time'"),
             // file must stay a plain path
             valid.replace(
-                "file = 'crates/horizon-client/src/game.rs'",
+                "file = 'crates/android/src/game.rs'",
                 "file = '/abs.rs'",
             ),
             // horizon-mixins accepts exactly pub and pub(crate)

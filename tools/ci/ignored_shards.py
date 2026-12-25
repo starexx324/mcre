@@ -11,7 +11,7 @@ The ignored-tests check is a matrix with one package per shard; this file is the
 place that names them. A shard is selected when a changed crate is its package or a
 transitive dependency of it. Workspace-wide files, and any path no crate owns, select
 every shard; pushes to main always run everything (the `changes` job passes --all).
-crates/horizon-client holds horizon-client-lib's sources too (its [lib] path reaches
+crates/android holds horizon-client-lib's sources too (its [lib] path reaches
 into that tree), so that directory counts for both packages; the launcher is its own
 workspace (launcher/Cargo.lock) and selects nothing.
 """

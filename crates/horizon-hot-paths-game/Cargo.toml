@@ -7,7 +7,7 @@ publish = false
 description = "The game as tools/hot_paths.py measures it: horizon-game's entry, and on request one native mod that listens to the hooks the benchmark fires"
 
 [dependencies]
-horizon-client = { path = "../horizon-client", default-features = false }
+horizon-client = { path = "../android", default-features = false }
 horizon-guest-stack = { path = "../horizon-guest-stack" }
 horizon-mod-api = { path = "../horizon-mod-api" }
 horizon-mod-host = { path = "../horizon-mod-host", default-features = false }

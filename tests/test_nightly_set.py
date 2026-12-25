@@ -179,7 +179,7 @@ class AllowTests(unittest.TestCase):
 
 class WorkflowIdTests(unittest.TestCase):
     def test_every_command_workflow_passes_the_authors_id(self):
-        for name in ("claim-command.yml",):  # the only command workflow Starling ships
+        for name in ("claim-command.yml",):  # the only command workflow Starexx ships
             text = (ROOT / ".github/workflows" / name).read_text()
             self.assertIn("AUTHOR_ID: ${{ github.event.comment.user.id }}", text, name)
 
@@ -190,7 +190,7 @@ class RefusalTests(unittest.TestCase):
                      "crates/horizon-server/src/update.rs", "launcher/src/backend.rs", "launcher/links.json",
                      "launcher/src/signed.rs", "tools/release_train.py"):
             self.assertTrue(ns.guarded(path, PATTERNS), path)
-        for path in ("crates/horizon-client/src/game.rs", "launcher/src/main.rs", "tools/ci.py", "docs/x.md",
+        for path in ("crates/android/src/game.rs", "launcher/src/main.rs", "tools/ci.py", "docs/x.md",
                      "crates/horizon-server/src/main.rs"):
             self.assertFalse(ns.guarded(path, PATTERNS), path)
         self.assertTrue(ns.guarded("tools/ci/x.py", ns.guarded_patterns("")))  # even without CODEOWNERS

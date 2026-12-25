@@ -4,7 +4,7 @@ use super::*;
 pub(super) fn resolve(root: &Path, target: &str, name: &str) -> Result<syn::ItemFn, String> {
     let native = format!("native_{name}");
     let mut found = Vec::new();
-    for file in source::game_files(&root.join("crates/horizon-client/src"), false)? {
+    for file in source::game_files(&root.join("crates/android/src"), false)? {
         let source = fs::read_to_string(&file.path).map_err(|e| e.to_string())?;
         let parsed = syn::parse_file(&source).map_err(|e| e.to_string())?;
         collect(&parsed.items, &file.module, &file.cfg, &native, &mut found);
@@ -101,7 +101,7 @@ mod tests {
     fn enclosing_inline_module_cfg_refuses_named_hook() {
         let root =
             std::env::temp_dir().join(format!("named-hooks-inherited-cfg-{}", std::process::id()));
-        let src = root.join("crates/horizon-client/src");
+        let src = root.join("crates/android/src");
         fs::create_dir_all(&src).unwrap();
         fs::write(src.join("game.rs"), r#"#[cfg(feature = "x")] mod inner { impl Game<'_> { fn native_probe(&self) { dispatch_probe(); } } }"#).unwrap();
         let error = resolve(
@@ -118,7 +118,7 @@ mod tests {
     #[test]
     fn logical_game_hook_discovery_and_refusals() {
         let root = std::env::temp_dir().join(format!("named-hooks-{}", std::process::id()));
-        let src = root.join("crates/horizon-client/src");
+        let src = root.join("crates/android/src");
         fs::create_dir_all(src.join("game/nested")).unwrap();
         fs::write(src.join("game.rs"), "mod nested;").unwrap();
         fs::write(

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """How much of Horizon's own text each language carries, and where it still says English.
 
-`crates/horizon-client/assets/horizon/lang/en_us.json` is the reference: every key the
+`crates/android/assets/horizon/lang/en_us.json` is the reference: every key the
 game asks for. A language that misses a key falls back to English at runtime
 (`Language::load` in `crates/horizon-client-core/src/lang.rs` layers `en_us` under it), so
 a gap is not an error — it is an English sentence on a translated screen. That file's
@@ -47,7 +47,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-GAME = ROOT / "crates/horizon-client/assets/horizon/lang"
+GAME = ROOT / "crates/android/assets/horizon/lang"
 CRATES = ROOT / "crates"
 LAUNCHER = ROOT / "launcher/lang"
 REVIEW = ROOT / "tools/lang_review"

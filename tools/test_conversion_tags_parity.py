@@ -19,9 +19,9 @@ def main():
     build.mkdir(parents=True, exist_ok=True)
     report = build / 'report.json'
     report.unlink(missing_ok=True)
-    paths = ['crates/horizon-client/src/entity_nbt.rs',
-             'crates/horizon-client/src/game/mobs/creatures/mod.rs',
-             'crates/horizon-client/examples/probe/conversion_tags_fixture.rs',
+    paths = ['crates/android/src/entity_nbt.rs',
+             'crates/android/src/game/mobs/creatures/mod.rs',
+             'crates/android/examples/probe/conversion_tags_fixture.rs',
              'mods/horizon/src/test/java/dev/horizonlab/parity/VanillaConversionTagsOracle.java',
              'tools/test_conversion_tags_parity.py']
     sources = [lab.ROOT / p for p in paths]

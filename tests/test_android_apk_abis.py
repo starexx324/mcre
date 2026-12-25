@@ -6,7 +6,7 @@ import unittest
 import zipfile
 
 ROOT = Path(__file__).resolve().parents[1]
-spec = importlib.util.spec_from_file_location("starling_apk_abis", ROOT / "packaging/android/build_apk.py")
+spec = importlib.util.spec_from_file_location("starexx_apk_abis", ROOT / "packaging/android/build_apk.py")
 apk = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(apk)
 

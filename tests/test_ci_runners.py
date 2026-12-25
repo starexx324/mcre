@@ -85,7 +85,7 @@ class OwnRunnerTests(unittest.TestCase):
                 self.assertIn("vars.SELF_HOSTED_CI == 'all'", value, where)
                 self.assertIn(TRUSTED, value, where)
             else:
-                # Starling's ci.yml routes to the self-hosted labels with SELF_HOSTED_CI == 'all' (fork guard
+                # Starexx's ci.yml routes to the self-hosted labels with SELF_HOSTED_CI == 'all' (fork guard
                 # included); the carried upstream files use SELF_HOSTED_CI != 'off'. Both fall back to GitHub's.
                 self.assertTrue("vars.SELF_HOSTED_CI != 'off'" in value or "vars.SELF_HOSTED_CI == 'all'" in value,
                                 where)

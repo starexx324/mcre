@@ -79,7 +79,7 @@ class CheckTests(unittest.TestCase):
         self.assertEqual(self.run_check(found), ([], []))
 
     def test_a_new_address_outside_the_home_fails_and_names_the_doc(self):
-        problems, _ = self.run_check([("crates/horizon-client/src/net.rs", "relay.playhorizon.dev")])
+        problems, _ = self.run_check([("crates/android/src/net.rs", "relay.playhorizon.dev")])
         self.assertIn("relay.playhorizon.dev", problems[0])
         self.assertIn("docs/layers.md#built-in-addresses", problems[0])
 

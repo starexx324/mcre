@@ -11,9 +11,9 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 ANDROID = ROOT / "packaging" / "android"
-JAVA = ANDROID / "java" / "io" / "github" / "juanluci" / "starling"
+JAVA = ANDROID / "java" / "io" / "github" / "juanluci" / "starexx"
 NS = "{http://schemas.android.com/apk/res/android}"
-PROVIDER = "io.github.juanluci.starling.GameFolderProvider"
+PROVIDER = "io.github.juanluci.starexx.GameFolderProvider"
 
 
 def provider():
@@ -32,17 +32,17 @@ class GameFolderManifest(unittest.TestCase):
         self.assertEqual(action.get(NS + "name"), "android.content.action.DOCUMENTS_PROVIDER")
 
     def test_authority_follows_the_package(self):
-        # Starling and Starling Preview can't install together with one authority.
+        # Starexx and Starexx Preview can't install together with one authority.
         self.assertEqual(provider().get(NS + "authorities"), "@APPLICATION_ID@.documents")
 
     def test_the_game_ending_does_not_end_it(self):
-        # StarlingActivity.onDestroy kills its process, which would cut a copy short.
+        # StarexxActivity.onDestroy kills its process, which would cut a copy short.
         self.assertEqual(provider().get(NS + "process"), ":documents")
 
 
 class PlayerFiles(unittest.TestCase):
     def test_same_list_as_the_game_moves(self):
-        rust = (ROOT / "crates/horizon-client/src/android.rs").read_text(encoding="utf-8")
+        rust = (ROOT / "crates/android/src/android.rs").read_text(encoding="utf-8")
         java = (JAVA / "GameFolder.java").read_text(encoding="utf-8")
         moved = re.search(r"const PLAYER_FILES: &\[&str\] = &\[(.*?)\];", rust, re.S).group(1)
         shown = re.search(r"List<String> PLAYER_FILES = Arrays\.asList\((.*?)\);", java, re.S).group(1)
@@ -64,7 +64,7 @@ class GameFolderRules(unittest.TestCase):
                 check=True, capture_output=True, text=True,
             )
             ran = subprocess.run(
-                ["java", "-cp", str(classes), "io.github.juanluci.starling.GameFolderChecks", str(work)],
+                ["java", "-cp", str(classes), "io.github.juanluci.starexx.GameFolderChecks", str(work)],
                 capture_output=True, text=True,
             )
             self.assertEqual(ran.returncode, 0, ran.stdout + ran.stderr)

@@ -43,7 +43,7 @@ fn cached_points_match_full_generation_across_source_changes() {
     fs::create_dir_all(&cached).unwrap();
     compare(&root, &plain, &cached);
     compare(&root, &plain, &cached);
-    let probe = root.join("crates/horizon-client/src/game/mobs/build_cache_probe.rs");
+    let probe = root.join("crates/android/src/game/mobs/build_cache_probe.rs");
     fs::write(
         &probe,
         "pub fn build_cache_probe(value: i32) -> i32 { value }\n",

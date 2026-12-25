@@ -142,7 +142,7 @@ mod tests {
     /// text among them, and a few made-up edge cases.
     fn corpus() -> Vec<String> {
         let lang = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
-            .join("../horizon-client/assets/horizon/lang");
+            .join("../android/assets/horizon/lang");
         let mut texts: Vec<String> = [
             "en_us", "de_de", "fr_fr", "ru_ru", "ja_jp", "ta_in", "ar_sa",
         ]

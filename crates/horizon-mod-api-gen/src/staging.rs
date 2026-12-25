@@ -176,7 +176,7 @@ mod tests {
         for copy in 0..3 {
             let temporary = tempfile::tempdir().unwrap();
             let root = temporary.path().to_path_buf();
-            let source = root.join("crates/horizon-client/src/game.rs");
+            let source = root.join("crates/android/src/game.rs");
             std::fs::create_dir_all(source.parent().unwrap()).unwrap();
             std::fs::write(
                 &source,
@@ -190,7 +190,7 @@ mod tests {
             )
             .unwrap();
             std::fs::write(
-                root.join("crates/horizon-client/Cargo.toml"),
+                root.join("crates/android/Cargo.toml"),
                 "[package]\nname = 'horizon-client'\n[dependencies]\nhorizon-engine-slots = { path = '../horizon-engine-slots' }\n",
             )
             .unwrap();

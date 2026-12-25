@@ -33,7 +33,7 @@ ORIGINAL_ANDROID = {
     "packaging/android/java/io/github/juanluci/starling/HorizonImport.java",
     "packaging/android/java/io/github/juanluci/starling/GameFolder.java",
     "packaging/android/java/io/github/juanluci/starling/GameFolderProvider.java",
-    # The same activity before the app was named Starling, in the history.
+    # The same activity before the app was named Starexx, in the history.
     "packaging/android/java/dev/horizon/android/HorizonActivity.java",
 }
 # The prepared folder's files in one file (crates/horizon-core/src/prepared_files.rs): Mojang's data.

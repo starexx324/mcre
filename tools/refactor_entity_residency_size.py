@@ -3,7 +3,7 @@ import argparse
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-SRC = ROOT / 'crates/horizon-client/src'
+SRC = ROOT / 'crates/android/src'
 
 
 def change(path, old, new):

@@ -7,7 +7,7 @@ PATHS = [
     "crates/horizon-world/src/loot.rs",
     "crates/horizon-world/tests/native_load_hooks.rs",
     "crates/horizon-items/src/items.rs",
-    "crates/horizon-client/src/game/native_hooks/shared.rs",
+    "crates/android/src/game/native_hooks/shared.rs",
 ]
 
 for name in PATHS:

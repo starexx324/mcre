@@ -1249,8 +1249,8 @@ mod stack_crossing_tests {
     fn level_block_read_refusal_runtime_and_mutants() {
         let mut implementations = String::new();
         for source in [
-            include_str!("../../horizon-client/src/game/modding/mod_api_host.rs"),
-            include_str!("../../horizon-client/src/game/modding/native_level_signals.rs"),
+            include_str!("../../android/src/game/modding/mod_api_host.rs"),
+            include_str!("../../android/src/game/modding/native_level_signals.rs"),
         ] {
             for item in syn::parse_file(source).unwrap().items {
                 let syn::Item::Impl(item) = item else {
@@ -1303,7 +1303,7 @@ mod level { pub trait LevelAccess { fn block_state(&self,pos:crate::BlockPos)->c
         let index = directory.join("index.rs");
         std::fs::write(
             &index,
-            include_str!("../../horizon-client/src/game/modding/api_values/block_state.rs"),
+            include_str!("../../android/src/game/modding/api_values/block_state.rs"),
         )
         .unwrap();
         for (name, methods, success) in [
@@ -1382,7 +1382,7 @@ mod level { pub trait LevelAccess { fn block_state(&self,pos:crate::BlockPos)->c
         let directory = root.join("target/hook-index-proof");
         std::fs::create_dir_all(&directory).unwrap();
         let production = std::fs::read_to_string(
-            root.join("crates/horizon-client/src/game/modding/api_values/block_state.rs"),
+            root.join("crates/android/src/game/modding/api_values/block_state.rs"),
         )
         .unwrap();
         let fixture = include_str!("../../../tools/refactors/api-pr3b/hook_index.rs");
@@ -1493,7 +1493,7 @@ mod level { pub trait LevelAccess { fn block_state(&self,pos:crate::BlockPos)->c
             &index,
             // Count actual scalar crossings as well as collection conversions. The
             // routing helper itself must not trigger this conversion observer.
-            include_str!("../../horizon-client/src/game/modding/api_values/block_state.rs").replace(
+            include_str!("../../android/src/game/modding/api_values/block_state.rs").replace(
                 "pub(crate) fn to_api(&self, state: BlockStateId) -> Result<BlockState, BlockStateError> {",
                 "pub(crate) fn to_api(&self, state: BlockStateId) -> Result<BlockState, BlockStateError> { crate::CONVERSIONS.fetch_add(1, crate::Ordering::Relaxed);",
             ),
@@ -2086,12 +2086,12 @@ fn main() {{ generated::dispatch_setting_changed(&mut (), "a", "toggle"); assert
     fn settings_boundary_owns_and_caches_values() {
         let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
         let source = std::fs::read_to_string(
-            root.join("crates/horizon-client/src/game/native_hooks/base.rs"),
+            root.join("crates/android/src/game/native_hooks/base.rs"),
         )
         .unwrap();
         let source = source
             + &std::fs::read_to_string(
-                root.join("crates/horizon-client/src/game/native_hooks/shared.rs"),
+                root.join("crates/android/src/game/native_hooks/shared.rs"),
             )
             .unwrap();
         let file = syn::parse_file(&source).unwrap();
@@ -2124,7 +2124,7 @@ fn main() {{ generated::dispatch_setting_changed(&mut (), "a", "toggle"); assert
             })
             .collect();
         let settings_source = std::fs::read_to_string(
-            root.join("crates/horizon-client/src/game/native_hooks/mod_settings.rs"),
+            root.join("crates/android/src/game/native_hooks/mod_settings.rs"),
         )
         .unwrap();
         let settings_file = syn::parse_file(&settings_source).unwrap();

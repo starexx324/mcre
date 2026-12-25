@@ -128,7 +128,7 @@ pub(crate) fn expand(path: &Path, source: &str) -> Result<String, String> {
 /// traverse it. Uses the same source view as point discovery and internals widening, without
 /// widening visibility, adding points or requiring an OUT_DIR. Never pass a downloaded cache.
 pub fn materialize_game_modules(root: &Path) -> Result<(), String> {
-    for file in crate::source::game_files(&root.join("crates/horizon-client/src"), false)? {
+    for file in crate::source::game_files(&root.join("crates/android/src"), false)? {
         let source =
             fs::read_to_string(&file.path).map_err(|e| format!("{}: {e}", file.path.display()))?;
         let expanded = expand(&file.path, &source)?;
@@ -152,7 +152,7 @@ mod tests {
         let root = Path::new(env!("CARGO_MANIFEST_DIR"))
             .join("../../target")
             .join(format!("materialized-areas-{}", std::process::id()));
-        let src = root.join("crates/horizon-client/src");
+        let src = root.join("crates/android/src");
         let area = src.join("game/runtime");
         fs::create_dir_all(&area).unwrap();
         fs::write(area.join(".game-area"), "").unwrap();
@@ -240,7 +240,7 @@ mod tests {
             fs::write(directory.join(file), "").unwrap();
         }
         fs::remove_dir_all(directory).unwrap();
-        let game = Path::new(env!("CARGO_MANIFEST_DIR")).join("../horizon-client/src/game");
+        let game = Path::new(env!("CARGO_MANIFEST_DIR")).join("../android/src/game");
         let actual = lan_action_modules(&game.join("network/lan_actions")).unwrap();
         assert!(!actual.contains("mod shared;"));
         assert!(actual.contains("mod packets;"));
@@ -249,7 +249,7 @@ mod tests {
     #[test]
     #[ignore = "daily"]
     fn existing_game_exports_keep_their_visibility() {
-        let src = Path::new(env!("CARGO_MANIFEST_DIR")).join("../horizon-client/src");
+        let src = Path::new(env!("CARGO_MANIFEST_DIR")).join("../android/src");
         let code = declarations(&src.join("game")).unwrap();
         for (name, visibility) in [
             ("cushions", "pub(crate)"),

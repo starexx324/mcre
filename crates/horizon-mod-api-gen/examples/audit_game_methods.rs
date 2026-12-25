@@ -41,5 +41,5 @@ fn walk(path: &Path) {
     }
 }
 fn main() {
-    walk(Path::new("crates/horizon-client/src"));
+    walk(Path::new("crates/android/src"));
 }

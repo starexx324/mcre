@@ -11,8 +11,8 @@ pub trait Hooks {
     /// from upstream: new hook.
     #[notes = r###"### Passages within a level
 
-`crates/horizon-client/src/game/modding/native_passages.rs` and `native_passage_cross.rs`, with the hub's half in
-`crates/horizon-client/src/lan/hub/passage_cross.rs` (#3775, docs/modding/src/how-to/passages.md).
+`crates/android/src/game/modding/native_passages.rs` and `native_passage_cross.rs`, with the hub's half in
+`crates/android/src/lan/hub/passage_cross.rs` (#3775, docs/modding/src/how-to/passages.md).
 
 - `cross_passage(passage)` (client) moves the window's player through a passage its server told it of (feet, last
   tick's place, velocity, look, turned) and sends `horizon:passage_cross` (the number, the feet before). Refused with

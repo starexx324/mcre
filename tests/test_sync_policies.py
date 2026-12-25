@@ -12,9 +12,9 @@ class SyncAreaTests(unittest.TestCase):
     def test_areas(self):
         cases = {
             'launcher/lang/fr.json': 'translations',
-            'crates/horizon-client/assets/horizon/lang/fr_fr.json': 'translations',
-            'crates/horizon-client/src/game/entities/entity.rs': 'game',
-            'crates/horizon-client/src/game.rs': 'clientroot',
+            'crates/android/assets/horizon/lang/fr_fr.json': 'translations',
+            'crates/android/src/game/entities/entity.rs': 'game',
+            'crates/android/src/game.rs': 'clientroot',
             'crates/horizon-client-render/src/gfx.rs': 'renderlauncher',
             'launcher/src/main.rs': 'renderlauncher',
             'crates/horizon-world/src/lib.rs': 'crates',

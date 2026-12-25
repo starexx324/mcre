@@ -101,7 +101,7 @@ pub(crate) fn generate(root: &Path, out: &Path) -> Result<(), String> {
     let mut areas = Catalog::modules(&root.join(DECLARATIONS))?;
     // A fixture can support an engine entry-point module as well as a declaration.
     // Their boundaries need not match when declarations are split per hook.
-    let native_dir = root.join("crates/horizon-client/src/game/native_hooks");
+    let native_dir = root.join("crates/android/src/game/native_hooks");
     if native_dir.is_dir() {
         areas.extend(Catalog::modules(&native_dir)?);
     }

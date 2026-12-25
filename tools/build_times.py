@@ -59,7 +59,7 @@ PROFILES = ["dev", "fast"]
 EDIT_FILES = {
     "horizon-world": "crates/horizon-world/src/level/mod.rs",
     "horizon-client-render": "crates/horizon-client-render/src/gfx.rs",
-    "horizon-client": "crates/horizon-client/src/game.rs",
+    "horizon-client": "crates/android/src/game.rs",
     "horizon-items": "crates/horizon-items/src/items.rs",
 }
 EDIT_MODES = ["middle", "top", "append", "touch"]

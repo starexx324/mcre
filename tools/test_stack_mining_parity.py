@@ -48,7 +48,7 @@ def main():
                lab.ROOT / 'tools/test_rust_parity.py', lab.ROOT / 'tools/test_model_baking_parity.py',
                lab.ROOT / 'mods/horizon/src/test/java/dev/horizonlab/parity/VanillaStackMiningOracle.java',
                lab.ROOT / 'mods/horizon/src/test/java/dev/horizonlab/parity/ParityData.java',
-               lab.ROOT / 'crates/horizon-client/examples/probe/stack_mining_probe.rs',
+               lab.ROOT / 'crates/android/examples/probe/stack_mining_probe.rs',
                lab.ROOT / 'crates/horizon-items/src/items.rs', lab.ROOT / 'crates/horizon-items/src/item_data.rs',
                lab.ROOT / 'crates/horizon-items/src/item_nbt.rs', lab.ROOT / 'Cargo.toml', lab.ROOT / 'Cargo.lock']
     tested = base.source_hashes(sources)

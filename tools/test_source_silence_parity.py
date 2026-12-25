@@ -30,7 +30,7 @@ def main():
         raise RuntimeError('Prepared resources required: set HORIZON_TEST_RESOURCES')
     sources = [Path(__file__).resolve(),
         lab.ROOT / 'mods/horizon/src/test/java/dev/horizonlab/parity/VanillaSourceSilenceOracle.java',
-        *[lab.ROOT / 'crates/horizon-client/src' / p for p in (
+        *[lab.ROOT / 'crates/android/src' / p for p in (
             'game.rs', 'mobs.rs', 'mobs/hostile.rs', 'mobs/wither.rs', 'mobs/sulfur_cube.rs',
             'game/explosion.rs', 'game/tnt.rs', 'game/potions.rs', 'game/persist.rs',
             'game/creatures.rs', 'game/wither.rs', 'game/dragon.rs', 'game/minecarts.rs')]]

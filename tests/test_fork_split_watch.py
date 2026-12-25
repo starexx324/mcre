@@ -1,9 +1,9 @@
-"""The fork's game.rs split watch (tools/starling/fork_split_watch.py)."""
+"""The fork's game.rs split watch (tools/starexx/fork_split_watch.py)."""
 import importlib.util
 import unittest
 from pathlib import Path
 
-SCRIPT = Path(__file__).resolve().parents[1] / "tools" / "starling" / "fork_split_watch.py"
+SCRIPT = Path(__file__).resolve().parents[1] / "tools" / "starexx" / "fork_split_watch.py"
 spec = importlib.util.spec_from_file_location("fork_split_watch", SCRIPT)
 watch = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(watch)

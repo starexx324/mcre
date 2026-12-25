@@ -9,7 +9,7 @@ from test_world_input_capture import method
 
 ROOT = Path(__file__).resolve().parents[1]
 LEVEL = ROOT / "crates/horizon-world/src/level"
-CLIENT = ROOT / "crates/horizon-client/src"
+CLIENT = ROOT / "crates/android/src"
 
 
 def between(source, start, end):

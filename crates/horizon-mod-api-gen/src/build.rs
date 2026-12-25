@@ -55,7 +55,7 @@ pub fn generate(root: &Path, out_dir: &Path, target: Target) -> Result<(), Strin
             (
                 "lan_action_modules.rs",
                 super::game_modules::lan_action_modules(
-                    &root.join("crates/horizon-client/src/game/network/lan_actions"),
+                    &root.join("crates/android/src/game/network/lan_actions"),
                 )?,
             ),
             ("game_host_modules.rs", game_host_modules(root)?),
@@ -208,7 +208,7 @@ pub(crate) fn native_hook_modules(root: &Path) -> Result<String, String> {
 
 /// The game's side of the host traits: one module for each area file of `game/host/`.
 pub(crate) fn game_host_modules(root: &Path) -> Result<String, String> {
-    let dir = root.join("crates/horizon-client/src/game/host");
+    let dir = root.join("crates/android/src/game/host");
     let mut modules = String::new();
     for stem in ["draw", "services"] {
         let path = fs::canonicalize(dir.join(format!("{stem}.rs"))).map_err(|e| e.to_string())?;
@@ -273,7 +273,7 @@ fn render_records_need_no_game_sources() {
     let raw = "crates/horizon-mod-render/src/render.rs";
     fs::create_dir_all(root.join(raw).parent().unwrap()).unwrap();
     fs::copy(workspace.join(raw), root.join(raw)).unwrap();
-    assert!(!root.join("crates/horizon-client").exists());
+    assert!(!root.join("crates/android").exists());
     generate_render(&root, &root).unwrap();
     let generated = fs::read_to_string(root.join("native_render_generated.rs")).unwrap();
     let file = syn::parse_file(&generated).unwrap();
@@ -370,7 +370,7 @@ pub(super) fn generate_points_inner(root: &Path, out_dir: &Path) -> Result<(), S
     let mut phase = |name: &str| {
         timing.push_str(&format!("{name} {:.2}s\n", started.elapsed().as_secs_f64()));
     };
-    let src = root.join("crates/horizon-client/src");
+    let src = root.join("crates/android/src");
     crate::rerun_if_changed(&src.join("game.rs").display());
     crate::rerun_if_changed(&src.join("game").display());
     for path in super::points::tracked(root)? {
@@ -441,11 +441,11 @@ pub(super) fn track(root: &Path, all_game: bool) -> Result<(), String> {
         false,
     )?;
     if all_game {
-        directory(&root.join("crates/horizon-client/src/game"), "rs", true)?;
-        crate::rerun_if_changed(&root.join("crates/horizon-client/src/game.rs").display());
+        directory(&root.join("crates/android/src/game"), "rs", true)?;
+        crate::rerun_if_changed(&root.join("crates/android/src/game.rs").display());
     } else {
         directory(
-            &root.join("crates/horizon-client/src/game/native_hooks"),
+            &root.join("crates/android/src/game/native_hooks"),
             "rs",
             false,
         )?;

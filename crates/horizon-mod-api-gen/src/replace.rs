@@ -1003,8 +1003,8 @@ pub fn stage(root: &Path) -> Result<Staged, String> {
     let traits = declared_traits(root)?;
     let list = marked(root)?;
     let mut used = vec![false; list.len()];
-    let client = root.join("crates/horizon-client/src");
-    let game = root.join("crates/horizon-client");
+    let client = root.join("crates/android/src");
+    let game = root.join("crates/android");
     let mut crates = vec![Crate {
         name: "horizon_client".into(),
         lib: client.join("lib.rs"),
@@ -2087,15 +2087,15 @@ mod tests {
             fs::write(path, text).unwrap();
         };
         write(
-            "crates/horizon-client/Cargo.toml",
+            "crates/android/Cargo.toml",
             "[package]\nname = 'horizon-client'\n",
         );
         write(
-            "crates/horizon-client/src/lib.rs",
+            "crates/android/src/lib.rs",
             "#![forbid(unsafe_code)]\nmod game;\n",
         );
         write(
-            "crates/horizon-client/src/game.rs",
+            "crates/android/src/game.rs",
             "impl Game<'_> { fn native_tick(&mut self) {} }\nfn free(a: u8) -> u8 { a }\n",
         );
         write(
@@ -2125,7 +2125,7 @@ mod tests {
                 ]),
             }
         );
-        let lib = fs::read_to_string(root.path().join("crates/horizon-client/src/lib.rs")).unwrap();
+        let lib = fs::read_to_string(root.path().join("crates/android/src/lib.rs")).unwrap();
         assert!(lib.starts_with("#![deny(unsafe_code)]\n"), "{lib}");
         assert!(lib.contains("pub static __REPLACE: [::std::sync::atomic::AtomicPtr<()>; 2]"));
         let low = fs::read_to_string(root.path().join("crates/horizon-low/src/lib.rs")).unwrap();
@@ -2138,7 +2138,7 @@ mod tests {
         // The game crate arms the marked crate, so the staged copy depends on it.
         assert!(lib.contains("::horizon_low::__fnr_arm();"), "{lib}");
         let client: toml::Table = toml::from_str(
-            &fs::read_to_string(root.path().join("crates/horizon-client/Cargo.toml")).unwrap(),
+            &fs::read_to_string(root.path().join("crates/android/Cargo.toml")).unwrap(),
         )
         .unwrap();
         assert_eq!(
@@ -2171,11 +2171,11 @@ mod tests {
             fs::write(path, text).unwrap();
         };
         write(
-            "crates/horizon-client/Cargo.toml",
+            "crates/android/Cargo.toml",
             "[package]\nname = 'horizon-client'\n",
         );
-        write("crates/horizon-client/src/lib.rs", "mod game;\n");
-        write("crates/horizon-client/src/game.rs", "");
+        write("crates/android/src/lib.rs", "mod game;\n");
+        write("crates/android/src/game.rs", "");
         // Through a crate in between, as a cycle usually hides.
         write(
             "crates/horizon-high/Cargo.toml",
@@ -2183,7 +2183,7 @@ mod tests {
         );
         write(
             "crates/horizon-mid/Cargo.toml",
-            "[package]\nname = 'horizon-mid'\n[build-dependencies]\nhorizon-client = { path = '../horizon-client' }\n",
+            "[package]\nname = 'horizon-mid'\n[build-dependencies]\nhorizon-client = { path = '../android' }\n",
         );
         write(
             "crates/horizon-high/src/lib.rs",

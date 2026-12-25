@@ -24,7 +24,7 @@ fn untouched_writeback_runtime_and_mutants() {
         "{} self.native_generated(&mut __api_stack, &mut __api_handled); {}",
         crossing.before, crossing.after
     );
-    let handwritten = include_str!("../../horizon-client/src/game/modding/api_values.rs");
+    let handwritten = include_str!("../../android/src/game/modding/api_values.rs");
     let mut methods =
         format!("fn generated(&mut self, stack: &mut Stack, handled: &mut bool) {{ {generated} }}");
     for name in [

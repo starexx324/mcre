@@ -33,12 +33,12 @@ root = Path.cwd()
 artifacts = root / 'target' / 'stored-id-proof'
 artifacts.mkdir(parents=True, exist_ok=True)
 subprocess.run(['git', 'diff', 'HEAD', '--exit-code', '--',
-                'crates/horizon-client/src/game/modding/native_entities.rs',
-                'crates/horizon-client/src/game/blocks/nether_portal.rs',
-                'crates/horizon-client/src/game/entities/entity.rs'], check=True)
-native = 'crates/horizon-client/src/game/modding/native_entities.rs'
-portal = 'crates/horizon-client/src/game/blocks/nether_portal.rs'
-entity = 'crates/horizon-client/src/game/entities/entity.rs'
+                'crates/android/src/game/modding/native_entities.rs',
+                'crates/android/src/game/blocks/nether_portal.rs',
+                'crates/android/src/game/entities/entity.rs'], check=True)
+native = 'crates/android/src/game/modding/native_entities.rs'
+portal = 'crates/android/src/game/blocks/nether_portal.rs'
+entity = 'crates/android/src/game/entities/entity.rs'
 # Each case changes one actual expression; repeated expression positions are explicit.
 cases = [
     Mutation(

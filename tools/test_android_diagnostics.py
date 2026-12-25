@@ -20,7 +20,7 @@ def main():
     zip_version = next(p["version"] for p in lock["package"] if p["name"] == "zip" and p["version"].startswith("9."))
     threads = (ROOT / "crates/horizon-threads").as_posix()
     (harness / "Cargo.toml").write_text(f'''[package]
-name = "starling-diagnostics-tests"
+name = "starexx-diagnostics-tests"
 version = "0.0.0"
 edition = "2024"
 [workspace]
@@ -41,12 +41,12 @@ horizon-threads = {{ path = "{threads}" }}
     end = source.index("\n}", start) + 2
     struct = "#[derive(Clone, Copy, Debug, Default)]\n" + source[start:end]
     modules = {
-        "control": "crates/horizon-client/src/control.rs",
+        "control": "crates/android/src/control.rs",
         "logging": "crates/horizon-client-render/src/logging.rs",
         "spans": "crates/horizon-client-render/src/spans.rs",
-        "diagnostics": "crates/horizon-client/src/diagnostics.rs",
-        "performance": "crates/horizon-client/src/performance.rs",
-        "preparer_install": "crates/horizon-client/src/preparer_install.rs",
+        "diagnostics": "crates/android/src/diagnostics.rs",
+        "performance": "crates/android/src/performance.rs",
+        "preparer_install": "crates/android/src/preparer_install.rs",
     }
     code = '''#![allow(dead_code)]
 extern crate self as horizon_client;
@@ -58,7 +58,7 @@ mod platform { pub fn open_folder(_: &std::path::Path) -> Option<bool> { Some(fa
     for name, path in modules.items():
         code += f'#[path = "{(ROOT / path).as_posix()}"] pub mod {name};\n'
     (harness / "src/lib.rs").write_text(code, encoding="utf-8")
-    with tempfile.TemporaryDirectory(prefix="starling-diagnostics-") as scratch:
+    with tempfile.TemporaryDirectory(prefix="starexx-diagnostics-") as scratch:
         env = lab.game_env(os.environ, **{
             name: str(Path(scratch) / name.lower())
             for name in ("HORIZON_HOME", "HORIZON_LAUNCHER_HOME", "XDG_DATA_HOME", "XDG_CONFIG_HOME")

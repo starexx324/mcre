@@ -34,7 +34,7 @@ impl PublishedLoop {
 
 /// The game's published loops, from the source at `root`, by name.
 pub fn collect(root: &Path) -> Result<Vec<PublishedLoop>, String> {
-    let src = root.join("crates/horizon-client/src");
+    let src = root.join("crates/android/src");
     let mut loops = Vec::new();
     for file in crate::source::game_files(&src, false)? {
         let text = std::fs::read_to_string(&file.path)
@@ -155,7 +155,7 @@ mod tests {
 
     fn game(body: &str) -> tempfile::TempDir {
         let dir = tempfile::tempdir().unwrap();
-        let src = dir.path().join("crates/horizon-client/src");
+        let src = dir.path().join("crates/android/src");
         std::fs::create_dir_all(src.join("game")).unwrap();
         std::fs::write(src.join("game.rs"), "mod ticks;\n").unwrap();
         std::fs::write(src.join("game/ticks.rs"), body).unwrap();

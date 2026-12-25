@@ -1079,7 +1079,7 @@ mod tests {
             "crates/horizon-mod-vocab/src/lib.rs",
             "crates/horizon-mod-vocab/src/host/draw.rs",
             "crates/horizon-mod-vocab/src/exports/generated_host.rs",
-            "crates/horizon-client/src/game/native_hooks",
+            "crates/android/src/game/native_hooks",
         ] {
             assert!(
                 watched.iter().any(|path| path.ends_with(needed)),

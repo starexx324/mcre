@@ -38,11 +38,11 @@ def main():
     lock, jars, libraries = base.verify_artifacts()
     source = lab.ROOT / 'mods/horizon/src/test/java/dev/horizonlab/parity/VanillaTitleDebugOracle.java'
     sources = [Path(__file__), source, lab.ROOT / 'Cargo.lock',
-               lab.ROOT / 'crates/horizon-client/src/game.rs',
-               lab.ROOT / 'crates/horizon-client/src/game/debug_options.rs',
-               lab.ROOT / 'crates/horizon-client/src/game/debug_keys.rs',
-               lab.ROOT / 'crates/horizon-client/src/game/ime.rs',
-               lab.ROOT / 'crates/horizon-client/src/game/screen_backgrounds.rs']
+               lab.ROOT / 'crates/android/src/game.rs',
+               lab.ROOT / 'crates/android/src/game/debug_options.rs',
+               lab.ROOT / 'crates/android/src/game/debug_keys.rs',
+               lab.ROOT / 'crates/android/src/game/ime.rs',
+               lab.ROOT / 'crates/android/src/game/screen_backgrounds.rs']
     hashes = base.source_hashes(sources)
 
     def run(command, label, **kwargs):

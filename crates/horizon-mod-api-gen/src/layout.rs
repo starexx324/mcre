@@ -78,7 +78,7 @@ mod tests {
         let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
         let layout = super::native_hook_layout(&root, "").unwrap();
         let areas = layout["areas"].as_object().unwrap();
-        let dir = root.join("crates/horizon-client/src/game/native_hooks");
+        let dir = root.join("crates/android/src/game/native_hooks");
         let mut found = std::collections::BTreeSet::new();
         for entry in std::fs::read_dir(dir).unwrap() {
             let path = entry.unwrap().path();

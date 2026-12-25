@@ -16,7 +16,7 @@ from unittest import mock
 
 from tools import pr_ready
 
-PACKAGES = {"horizon-core": "crates/horizon-core", "horizon-client": "crates/horizon-client",
+PACKAGES = {"horizon-core": "crates/horizon-core", "horizon-client": "crates/android",
             "horizon-theme": "crates/horizon-theme", "xtask": "xtask"}
 LIBRARIES = set(PACKAGES) - {"xtask"}
 DEPENDENCIES = {"horizon-client": {"horizon-core"}}
@@ -212,7 +212,7 @@ class PrReadyTests(unittest.TestCase):
         self.assertEqual(step.status, "pass")
 
     def test_paths_map_to_the_crates_that_own_them(self):
-        self.assertEqual(pr_ready.touched_crates({"crates/horizon-core/src/jmath.rs", "crates/horizon-client/build.rs",
+        self.assertEqual(pr_ready.touched_crates({"crates/horizon-core/src/jmath.rs", "crates/android/build.rs",
                                                   "xtask/src/main.rs", "tools/parity.py"}, PACKAGES),
                          ["horizon-client", "horizon-core", "xtask"])
         self.assertEqual(pr_ready.touched_crates({"crates/horizon-core/README.md"}, PACKAGES), [])
@@ -227,17 +227,17 @@ class PrReadyTests(unittest.TestCase):
         packages = {**PACKAGES, "horizon-client-lib": "crates/horizon-client-lib"}
         for path in ["src/client_lib.rs", "src/health.rs", "src/lan/hub.rs", "src/bin/horizon-ctl/main.rs",
                      "examples/probe/main.rs", "tests/lan_bot.rs"]:
-            self.assertEqual(pr_ready.touched_crates({f"crates/horizon-client/{path}"}, packages),
+            self.assertEqual(pr_ready.touched_crates({f"crates/android/{path}"}, packages),
                              ["horizon-client-lib"])
         for path in ["src/lib.rs", "src/main.rs", "src/entry.rs", "src/game.rs", "src/game/items/combat.rs",
                      "tests/launch_api.rs", "Cargo.toml", "build.rs"]:
-            self.assertEqual(pr_ready.touched_crates({f"crates/horizon-client/{path}"}, packages),
+            self.assertEqual(pr_ready.touched_crates({f"crates/android/{path}"}, packages),
                              ["horizon-client"])
 
     def test_which_workspace_builds_a_path(self):
         self.assertTrue(pr_ready.workspace_rust("crates/horizon-theme/fonts/x.ttf"))
         self.assertTrue(pr_ready.workspace_rust("Cargo.toml"))
-        self.assertFalse(pr_ready.workspace_rust("crates/horizon-client/README.md"))
+        self.assertFalse(pr_ready.workspace_rust("crates/android/README.md"))
         self.assertFalse(pr_ready.workspace_rust("launcher/src/main.rs"))
         self.assertTrue(pr_ready.launcher_rust("launcher/src/main.rs"))
         # CI's launcher job also runs for the root workspace's manifests and for its own check.
@@ -249,11 +249,11 @@ class PrReadyTests(unittest.TestCase):
         self.assertTrue(pr_ready.launcher_rust("crates/horizon-mod-api-gen/src/injection.rs"))
         self.assertFalse(pr_ready.launcher_rust("launcher/links.json"))
         self.assertFalse(pr_ready.launcher_rust("launcher/README.md"))
-        self.assertFalse(pr_ready.launcher_rust("crates/horizon-client/src/game.rs"))
+        self.assertFalse(pr_ready.launcher_rust("crates/android/src/game.rs"))
 
     def test_crate_checks_do_not_link_unrelated_examples(self):
         with mock.patch.object(pr_ready, "affected_here", return_value=[]):
-            steps = pr_ready.plan(args(quick=True), "origin/main", {"crates/horizon-client/src/game.rs"}, PACKAGES, LIBRARIES, DEPENDENCIES)
+            steps = pr_ready.plan(args(quick=True), "origin/main", {"crates/android/src/game.rs"}, PACKAGES, LIBRARIES, DEPENDENCIES)
         by_name = {step.name: step for step in steps}
         self.assertEqual(by_name["clippy"].command, CLIPPY)
         self.assertEqual(by_name["tests: horizon-client"].command,
@@ -281,8 +281,8 @@ class PrReadyTests(unittest.TestCase):
             with mock.patch.object(pr_ready, "affected_here", return_value=[]):
                 steps = pr_ready.plan(args(quick=True), "origin/main", {path}, PACKAGES, LIBRARIES, DEPENDENCIES)
             return {step.name: step for step in steps}["content root tests"]
-        self.assertEqual(content_step("crates/horizon-client/src/game.rs").skip, "content root untouched")
-        for path in ["crates/horizon-client/src/mod_content.rs", "crates/horizon-client/src/mod_content_tests.rs",
+        self.assertEqual(content_step("crates/android/src/game.rs").skip, "content root untouched")
+        for path in ["crates/android/src/mod_content.rs", "crates/android/src/mod_content_tests.rs",
                      "crates/horizon-mod-package/src/content.rs", "crates/horizon-assets/src/lib.rs", "Cargo.lock"]:
             with self.subTest(path=path):
                 step = content_step(path)
@@ -476,7 +476,7 @@ class PrReadyTests(unittest.TestCase):
     def test_multiple_touched_crates_share_the_same_check_scope(self):
         with mock.patch.object(pr_ready, "affected_here", return_value=[]):
             steps = pr_ready.plan(args(), "origin/main",
-                                  {"crates/horizon-core/src/lib.rs", "crates/horizon-client/examples/probe.rs"}, PACKAGES, LIBRARIES, DEPENDENCIES)
+                                  {"crates/horizon-core/src/lib.rs", "crates/android/examples/probe.rs"}, PACKAGES, LIBRARIES, DEPENDENCIES)
         for step in steps:
             if step.name in ("tests: horizon-client, horizon-core", "doc tests"):
                 self.assertIn("-p horizon-client -p horizon-core", step.command)
@@ -541,20 +541,20 @@ class PrReadyTests(unittest.TestCase):
 
     def test_scope_warns_on_mixed_areas(self):
         self.assertEqual(pr_ready.scope_warnings({"crates/horizon-theme/src/lib.rs", "launcher/src/theme.rs"}), [])
-        self.assertEqual(pr_ready.scope_warnings({"crates/horizon-client/src/game.rs", "launcher/src/main.rs",
+        self.assertEqual(pr_ready.scope_warnings({"crates/android/src/game.rs", "launcher/src/main.rs",
                                                   ".github/workflows/ci.yml"}),
                          ["mixes CI, game, launcher"])
 
     def test_cargo_lock_changes_only_with_a_manifest(self):
         self.assertIsNone(pr_ready.lock_problem({"crates/horizon-core/src/lib.rs"}))
-        self.assertIsNone(pr_ready.lock_problem({"Cargo.lock", "crates/horizon-client/Cargo.toml"}))
+        self.assertIsNone(pr_ready.lock_problem({"Cargo.lock", "crates/android/Cargo.toml"}))
         self.assertIsNone(pr_ready.lock_problem({"launcher/Cargo.lock", "crates/horizon-theme/Cargo.toml"}))
         self.assertIn("Cargo.lock", pr_ready.lock_problem({"Cargo.lock", "crates/horizon-core/src/lib.rs"}))
 
     def test_label_follows_what_players_get(self):
         self.assertEqual(pr_ready.suggested_label({"tools/pr_ready.py", "CONTRIBUTING.md"}), "`skip-release`")
         self.assertEqual(pr_ready.suggested_label({"crates/horizon-world/examples/probe.rs"}), "`skip-release`")
-        self.assertIn("feature", pr_ready.suggested_label({"crates/horizon-client/src/game.rs"}))
+        self.assertIn("feature", pr_ready.suggested_label({"crates/android/src/game.rs"}))
         self.assertIn("feature", pr_ready.suggested_label({"launcher/src/main.rs"}))
 
     def test_affected_harnesses_come_from_the_parity_runner(self):
@@ -631,7 +631,7 @@ class PrReadyTests(unittest.TestCase):
         self.assertFalse(pr_ready.runs_parity(code))
         for path in ("tools/test_food_parity.py", "tools/parity.py", "tools/lab.py", "tools/parity_hosts.json",
                      "mods/horizon/src/test/java/dev/horizonlab/parity/VanillaFoodOracle.java",
-                     "crates/horizon-world/examples/food_probe.rs", "crates/horizon-client/src/game/sculk_fixture.rs",
+                     "crates/horizon-world/examples/food_probe.rs", "crates/android/src/game/sculk_fixture.rs",
                      ".github/workflows/parity-main.yml"):
             with self.subTest(path=path):
                 self.assertTrue(pr_ready.runs_parity(code | {path}))

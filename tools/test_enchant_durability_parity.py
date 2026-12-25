@@ -71,7 +71,7 @@ def main():
                       encoding='utf-8')
     oracle = lab.ROOT / 'mods/horizon/src/test/java/dev/horizonlab/parity/VanillaEnchantDurabilityOracle.java'
     sources = [oracle, Path(__file__), lab.ROOT / 'tools/test_rust_parity.py', lab.ROOT / 'tools/lab.py',
-               lab.ROOT / 'crates/horizon-client/examples/probe/enchant_durability_fixture.rs',
+               lab.ROOT / 'crates/android/examples/probe/enchant_durability_fixture.rs',
                lab.ROOT / 'crates/horizon-items/src/enchant.rs',
                lab.ROOT / 'crates/horizon-items/src/items.rs',
                lab.ROOT / 'crates/horizon-items/src/item_data.rs']
