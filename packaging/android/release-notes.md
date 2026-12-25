@@ -1,64 +1,30 @@
-**Minecraft Rust 0.9.0: a launcher before the game, Horizon's newest mod API, and the game built for your phone.**
+## Minecraft Rust v26.3_0.1.3
 
-## Install
-
-- **Already have Minecraft Rust:** tap **Update** inside the game.
-- **New here, or coming from Horizon Android:** download the APK for your phone below and open it. Almost every phone takes **`minecraft-rust-0.9.0-arm64-v8a.apk`**. Older 32-bit phones take `armeabi-v7a`, and x86 tablets and emulators take `x86_64` or `x86`.
-
-## What's new in 0.9.0
-
-### New
-
-- **A launcher before the game,** from Horizon Android: profiles, each with its own worlds, mods and settings; a catalog of mods, resource packs and shader packs from Horizon and Modrinth; and your installed content, to turn on and off.
-- **A wardrobe for skins and capes,** synced with your Microsoft account.
-- **Calibrate...** tries the ways your phone can draw the world and keeps the fastest.
-- **Custom GPU drivers** (64-bit ARM, experimental), from **GPU Drivers...** in the graphics settings, and **ray tracing** (experimental).
-- **Display controls and safe zones,** so the game fits around a notch or rounded corners.
-- **Touch controls:** a button's label can be edited, presets can be deleted, and the hub clicks only for a touch that did something.
-- **Pause in the Background** (Options, Recommended): the game pauses and goes quiet when you leave it.
-- **A mouse clicks the cards** on the title screen, and a small FPS counter shows over menus.
-- **Phones start at 100% resolution scale** and "Mobile" far detail.
-- **The loading screen shows in half a second.**
-- **Diagnostics** (long-press the app icon) chooses the graphics API for the next start, even when the game can't open, and shares its ZIP.
-- **Pictures of the game folder stay out of the gallery,** and **Malay** is translated further.
-
-### Faster
-
-- **Horizon Android's performance work:** terrain drawn as Horizon Android 0.7.8 draws it, paused menus no longer drawing the world, shadow maps of at most 4096, and menus over the world at most 60 FPS, so they don't heat the phone.
-- **Games with mods open faster:** about 6 seconds less on a phone with 20 or so mods.
-
-### Mods
-
-- **Mods use Horizon's newest mod API.** Content mods (`.hmod`) from Horizon's catalog load. **Native mods** from Horizon's catalog install from the launcher or the in-game catalog; then **Options > Mods > Compile** downloads a library built for your exact Minecraft Rust, usually in seconds (64-bit ARM).
-- **Minecraft Rust's old `.hnmod` mods no longer run.** Mods made for them need their Horizon versions.
-- **Mod switches apply once, when you close Options,** and keep your choice.
-- **A mod's recipe for a type no mod adds no longer stops the world from loading.**
-
-### Fixed
-
-- **The catalog lists Horizon's mods again,** and no longer downloads a mod you already have a second time.
-- **The crash when the app went to the background while a world was loading** (Mali-G57 and others).
-- **PowerVR:** the GE8320's crash on Vulkan, and the BXM's limit.
-- **Fujitsu and other 32-bit phones start again,** and slower phones no longer crash right after loading.
-- **A crash no longer switches the graphics to OpenGL ES,** and Diagnostics no longer crashes on its second report.
-- **Shader packs** with compute programs no longer write outside their images on GPUs that don't guard against it.
-- **World upgrades** work in the shared game folder, and a new world keeps its game mode when it restarts for its mods.
-- **Sliders** no longer freeze the game or grab your finger when you scroll.
-- **Touch:** the camera and chat buttons, GoyControl's sneak, the F3+F4 switcher and the control editor work as they should again.
-- **The inventory's player preview** follows the virtual cursor, and vibration turned off stays off.
-
-### Newest Horizon
-
-Minecraft Rust now sits on Horizon's newest base, about 31,000 commits ahead of 0.8.0's, most of it the new mod API the mods above are built on.
-
-## Report a bug
-
-Open an [issue](https://github.com/minecraft-rust-client/minecraft-rust/issues/new/choose) with the diagnostic ZIP: **Options > Diagnostics > Export**, or long-press the app icon > **Diagnostics** if the game can't open. On Discord, `/crash` walks you through it.
-
-## Not sure which APK to install?
-
-Take a screenshot of this page on your phone and send it to an AI assistant, like ChatGPT, asking it to look up your phone's model: it will tell you which APK fits your phone.
+### Highlights
+- **Native Android Touch HUD (`touch_hud.rs` + `ControlsOverlayView`):**
+  - Controls now render natively above Vulkan using the system font (`sans-serif`), smooth vector shapes, and optional custom PNG images — no double-drawn background buttons during editing.
+  - Added **5px background blur** on Android 12+ behind the translucent 60% `#333333` Control Editor backdrop.
+  - Dragging selected (or unselected) controls works directly while the sidebar is open, with live `X`/`Y` coordinate updates.
+  - Removed the toggle border ring — toggled buttons simply stay highlighted while active.
+  - Added **Aim** button toggle (`"am": 1`) so you can hold a button (e.g. bow / block bridging) and drag the same finger to look around simultaneously.
+- **Overhauled Joystick (MCPE / Horizon-Android behavior):**
+  - Switched to true smooth analog `PadState` movement matching `GoyDevv/Horizon-Android` (`touch.rs`) while keeping your custom texture/background.
+  - Fixed **Auto Sprint** with joystick — sprinting activates cleanly when pushing past the outer circle edge and stops immediately when pulling back inside.
+  - Added **Floating** joystick toggle (`"ft": 1`) — hidden when unused; drag anywhere on the left half to move.
+  - **Forward Lock** now requires a deliberate hard upward push past the joystick edge.
+- **Cleaner Key Tokens & Defaults:**
+  - Removed the `KEY_` prefix from mappings and `controls/default.json`, while remaining backwards-compatible with both prefixed (`KEY_W`) and unprefixed (`W`) names.
+  - Added **"Fetch default"** in the Control Editor context menu (and silent first-launch fetch from `starexx324/mcre`).
+- **Pure Vanilla Options & Menus:**
+  - Converted the **Controller Radial Menu**, **Radial Action Picker**, and **Pack Options** screens from the custom shell to standard Vanilla Options Menu widgets.
+  - Applied `GoyDevv/Horizon-Android`'s **Video Settings** and **Control Settings** layouts (no ghost buttons; `Shaders...` and `Customize Controls...` fill the slots).
+  - Moved **Virtual mouse sensitivity** & **Virtual mouse scale** together into **Mouse Settings**.
+  - Renamed `More (...) button` to **`Quick Keys`**.
+- **Fixes & Releases:**
+  - Fixed **Login / Add Profile**: restored `Add profile` and `Back` on first launch, and fixed `Back` to return to **Choose an account type** instead of **Accounts**.
+  - Removed Android Screenshot Detection (fixes crash on capture).
+  - Fixed the in-app **Update Checker** (`starling_releases.rs`) to point at `starexx324/mcre`, parse `v26.3_0.1.3`-style tags, and match `minecraft-rust-v{version}_{abi}.apk` for all future updates (`0.1.4+`).
+  - Published for **all 4 ABIs**: `arm64-v8a`, `armeabi-v7a`, `x86_64`, and `x86`.
 
 ---
-
-Minecraft Rust is unofficial: not an official Minecraft product, and not approved by or associated with Mojang or Microsoft. The game is [Horizon](https://github.com/ludovic111/horizon), by Ludovic Marie; Minecraft Rust, the Android port, formerly Horizon Android, is by its co-founders [@JuanLuci](https://github.com/JuanLuci) and [@Vasysik](https://github.com/Vasysik). MIT licensed.
+Not affiliated with Mojang or Microsoft. Based on Horizon (MIT).

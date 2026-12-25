@@ -9,7 +9,7 @@
 //! (`starling-preview-...`): only an APK named `starling-<version>-...` is an update.
 
 /// The repositories, as GitHub's API names them, the organisation's first.
-pub const REPOSITORIES: [&str; 2] = ["starling-client/starling", "JuanLuci/starling"];
+pub const REPOSITORIES: [&str; 1] = ["starexx324/mcre"];
 
 /// A repository's latest release, as GitHub's API serves it.
 pub fn latest_url(repository: &str) -> String {
@@ -25,7 +25,7 @@ pub fn native_builds_url(repository: &str) -> String {
 pub fn newer(latest: &str, current: &str) -> bool {
     let numbers = |v: &str| -> Vec<u64> {
         v.trim_start_matches('v')
-            .split(['.', '-', '+'])
+            .split(['.', '-', '+', '_'])
             .map(|part| part.parse().unwrap_or(0))
             .collect()
     };
@@ -78,7 +78,7 @@ fn update_for_abi(latest: &serde_json::Value, current: &str, abi: &str) -> Optio
         return None;
     }
     let version = tag.trim_start_matches('v');
-    let name = format!("starling-{version}-{abi}.apk");
+    let name = format!("minecraft-rust-v{version}_{abi}.apk");
     let apk = latest["assets"]
         .as_array()?
         .iter()

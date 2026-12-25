@@ -1,7 +1,8 @@
 // game-module-cfg: target_os = "android"
-//! Input dispatcher and state sync for the New Controls system.
+//! Input dispatcher and state sync for the Touch HUD controls.
 //! Visual rendering runs natively in Android (`ControlsOverlayView.java`) using the system font,
 //! preventing double-drawn controls during editing and matching `ControlEditorActivity` 1:1.
+use horizon_client::gamepad::{Button as PadButton, PadState};
 use serde_json::Value;
 use std::collections::{HashMap, HashSet};
 use std::fs;
@@ -12,6 +13,8 @@ use winit::event::TouchPhase;
 const RELOAD_INTERVAL: Duration = Duration::from_millis(350);
 const DEFAULT_BG_ARGB: u32 = 0x9900_0000;
 const DEFAULT_STROKE_ARGB: u32 = 0xFFFF_FFFF;
+/// Hard-push threshold beyond the joystick edge (`raw_y > 1.65`) to engage forward lock.
+const FORWARD_LOCK_PUSH: f32 = 1.65;
 
 #[derive(Clone, Debug)]
 pub(super) enum ControlEvent {
@@ -22,7 +25,7 @@ pub(super) enum ControlEvent {
 }
 
 #[derive(Clone, Debug)]
-struct NewBtn {
+struct HudBtn {
     name: String,
     cx: f32,
     cy: f32,
@@ -41,10 +44,12 @@ struct NewBtn {
     toggleable: bool,
     mouse_pass_thru: bool,
     swipeable: bool,
+    /// Allows holding this button and dragging the same finger to aim/look around.
+    aim: bool,
     image: String,
 }
 
-impl NewBtn {
+impl HudBtn {
     fn has_special_gui(&self) -> bool {
         self.map
             .iter()
@@ -53,7 +58,7 @@ impl NewBtn {
 }
 
 #[derive(Clone, Debug)]
-struct NewStick {
+struct HudStick {
     cx: f32,
     cy: f32,
     /// Width in Android dp.
@@ -72,15 +77,15 @@ struct NewStick {
     image: String,
 }
 
-pub(super) struct NewControls {
-    buttons: Vec<NewBtn>,
-    sticks: Vec<NewStick>,
+pub(super) struct TouchHud {
+    buttons: Vec<HudBtn>,
+    sticks: Vec<HudStick>,
     loaded: bool,
     active_file: String,
     active_mtime: Option<SystemTime>,
     json_mtime: Option<SystemTime>,
     last_check: Option<Instant>,
-    /// Ref-counted active raw/mouse tokens held by buttons or joystick.
+    /// Ref-counted active raw/mouse tokens held by buttons.
     key_counts: HashMap<String, usize>,
     /// Held finger -> button index (for direct non-swipeable buttons).
     finger_btn: HashMap<u64, usize>,
@@ -88,16 +93,14 @@ pub(super) struct NewControls {
     swipe_finger: HashMap<u64, Option<usize>>,
     /// Per-button toggle latch state.
     toggles: Vec<bool>,
-    /// Active joystick state: `(finger_id, stick_idx, anchor_gui, knob_norm_xy)`.
+    /// Active joystick state: `(finger_id, stick_idx, anchor_gui, raw_xy_up_positive)`.
     stick_state: Option<(u64, usize, [f32; 2], [f32; 2])>,
-    /// Forward-lock latch for joysticks with `forward_lock`.
+    /// Forward-lock latch triggered by a hard upward push on a `forward_lock` joystick.
     forward_locked: bool,
-    /// Joystick directions currently asserted (`[W, S, A, D]`).
-    stick_dirs: [bool; 4],
-    /// Auto-sprint latch asserted by joystick forward movement.
-    stick_sprint: bool,
     /// Camera look drag finger in world space: `(finger_id, last_norm_xy)`.
     look_finger: Option<(u64, [f32; 2])>,
+    /// Active fingers held on `aim: true` buttons: `finger_id -> last_norm_xy`.
+    aim_fingers: HashMap<u64, [f32; 2]>,
     /// Pass-thru fingers so release cleans up button keys without blocking menu/look release.
     pass_thru_fingers: HashSet<u64>,
     /// Cached signature of last state pushed to Android `ControlsOverlayView`.
@@ -105,7 +108,7 @@ pub(super) struct NewControls {
     overlay_dirty: bool,
 }
 
-impl Default for NewControls {
+impl Default for TouchHud {
     fn default() -> Self {
         Self {
             buttons: Vec::new(),
@@ -121,9 +124,8 @@ impl Default for NewControls {
             toggles: Vec::new(),
             stick_state: None,
             forward_locked: false,
-            stick_dirs: [false; 4],
-            stick_sprint: false,
             look_finger: None,
+            aim_fingers: HashMap::new(),
             pass_thru_fingers: HashSet::new(),
             last_overlay_sig: String::new(),
             overlay_dirty: true,
@@ -131,12 +133,42 @@ impl Default for NewControls {
     }
 }
 
-impl NewControls {
+impl TouchHud {
     pub(super) fn held_tokens(&self) -> impl Iterator<Item = &str> {
         self.key_counts
             .iter()
             .filter(|(_, count)| **count > 0)
             .map(|(tok, _)| tok.as_str())
+    }
+
+    /// Analog joystick state matching `GoyDevv/Horizon-Android` (`touch.rs:1325-1347`):
+    /// smooth unit-circle `state.left` with auto-sprint (`Button::LeftStick`) strictly when
+    /// pushed past the joystick radius (`raw_y > 1.0`) or while forward-locked.
+    pub(super) fn pad_state(&self, auto_sprint: bool) -> PadState {
+        let mut state = PadState::default();
+        if let Some((_, idx, _, raw)) = self.stick_state {
+            let allow_lock = self.sticks.get(idx).is_some_and(|s| s.forward_lock);
+            let mag = raw[0].hypot(raw[1]);
+            if allow_lock && self.forward_locked && raw[1] >= -0.35 {
+                state.left = [0.0, 1.0];
+                if auto_sprint {
+                    state.set(PadButton::LeftStick, true);
+                }
+            } else if mag >= 0.06 {
+                let sprint = raw[1] > 1.0;
+                let len = mag.max(1.0);
+                state.left = [raw[0] / len, raw[1] / len];
+                if auto_sprint && sprint {
+                    state.set(PadButton::LeftStick, true);
+                }
+            }
+        } else if self.forward_locked {
+            state.left = [0.0, 1.0];
+            if auto_sprint {
+                state.set(PadButton::LeftStick, true);
+            }
+        }
+        state
     }
 
     pub(super) fn ensure_loaded(&mut self) {
@@ -225,10 +257,9 @@ impl NewControls {
         self.finger_btn.clear();
         self.swipe_finger.clear();
         self.pass_thru_fingers.clear();
+        self.aim_fingers.clear();
         self.stick_state = None;
         self.forward_locked = false;
-        self.stick_dirs = [false; 4];
-        self.stick_sprint = false;
         self.look_finger = None;
         self.key_counts.clear();
         self.overlay_dirty = true;
@@ -253,6 +284,7 @@ impl NewControls {
             }
         }
         self.pass_thru_fingers.clear();
+        self.aim_fingers.clear();
         self.stick_state = None;
         self.look_finger = None;
         if clear_toggles {
@@ -266,7 +298,6 @@ impl NewControls {
                 }
             }
         }
-        self.update_stick_dirs([0.0, 0.0], false, false, &mut events);
         self.overlay_dirty = true;
         events
     }
@@ -291,19 +322,20 @@ impl NewControls {
         let vw = gui_size[0].max(1.0);
         let vh = gui_size[1].max(1.0);
         let (stick_idx, ax, ay, kx, ky) = match self.stick_state {
-            Some((_, idx, anchor, norm)) => {
+            Some((_, idx, anchor, raw)) => {
                 let rad = self
                     .sticks
                     .get(idx)
                     .map_or(75.0, |s| s.w.min(s.h) * 0.5)
                     * dp_to_gui.max(0.5);
-                let [nx, ny] = clamp_unit(norm);
+                let [rx, ry] = clamp_unit(raw);
+                // Convert `ry` (up-positive) back to screen-Y-down for drawing.
                 (
                     idx as i32,
                     (anchor[0] / vw).clamp(0.0, 1.0),
                     (anchor[1] / vh).clamp(0.0, 1.0),
-                    ((anchor[0] + nx * rad * 0.55) / vw).clamp(0.0, 1.0),
-                    ((anchor[1] + ny * rad * 0.55) / vh).clamp(0.0, 1.0),
+                    ((anchor[0] + rx * rad * 0.72) / vw).clamp(0.0, 1.0),
+                    ((anchor[1] - ry * rad * 0.72) / vh).clamp(0.0, 1.0),
                 )
             }
             None => (-1, 0.0, 0.0, 0.0, 0.0),
@@ -333,21 +365,21 @@ impl NewControls {
         );
     }
 
-    /// Returns `(consumed_by_control, emitted_events, triggered_haptic)`.
-    /// When `consumed` is `false` on `Started`, the touch may fall through to hotbar / camera look / menu UI.
+    /// Returns `(consumed, emitted_events, triggered_haptic, aim_delta_norm)`.
+    /// When `consumed` is `false` on `Started`, the touch may fall through to hotbar / look / menu UI.
     #[allow(clippy::too_many_arguments)]
     pub(super) fn handle_touch(
         &mut self,
         finger: u64,
         phase: TouchPhase,
         gui_pos: [f32; 2],
+        norm_pos: [f32; 2],
         gui_size: [f32; 2],
         dp_to_gui: f32,
         in_menu: bool,
         hide_gui: bool,
-        auto_sprint: bool,
         allow_floating: bool,
-    ) -> (bool, Vec<ControlEvent>, bool) {
+    ) -> (bool, Vec<ControlEvent>, bool, Option<[f32; 2]>) {
         let mut events = Vec::new();
         let scale = dp_to_gui.max(0.5);
         match phase {
@@ -355,6 +387,9 @@ impl NewControls {
                 if let Some(idx) = self.hit_btn(gui_pos, gui_size, scale, in_menu, hide_gui) {
                     let btn = self.buttons[idx].clone();
                     let pass_thru = btn.mouse_pass_thru;
+                    if btn.aim && !in_menu {
+                        self.aim_fingers.insert(finger, norm_pos);
+                    }
                     if btn.toggleable {
                         let on = self.toggles.get(idx).copied().unwrap_or(false);
                         let next = !on;
@@ -379,9 +414,9 @@ impl NewControls {
                     self.overlay_dirty = true;
                     if pass_thru {
                         self.pass_thru_fingers.insert(finger);
-                        return (false, events, true);
+                        return (false, events, true, None);
                     }
-                    return (true, events, true);
+                    return (true, events, true, None);
                 }
                 if !hide_gui
                     && self.stick_state.is_none()
@@ -394,18 +429,18 @@ impl NewControls {
                         [stick.cx * gui_size[0], stick.cy * gui_size[1]]
                     };
                     let rad = (stick.w.min(stick.h) * 0.5) * scale;
-                    let norm = if rad > 1.0 {
-                        [(gui_pos[0] - anchor[0]) / rad, (gui_pos[1] - anchor[1]) / rad]
+                    // Up-positive vector matching `GoyDevv/Horizon-Android` `touch.rs:1327-1330`.
+                    let raw = if rad > 1.0 {
+                        [(gui_pos[0] - anchor[0]) / rad, (anchor[1] - gui_pos[1]) / rad]
                     } else {
                         [0.0, 0.0]
                     };
-                    if stick.forward_lock && norm[1] > 0.35 {
+                    if stick.forward_lock && raw[1] < -0.35 {
                         self.forward_locked = false;
                     }
-                    self.stick_state = Some((finger, si, anchor, norm));
-                    self.update_stick_dirs(norm, stick.forward_lock, auto_sprint, &mut events);
+                    self.stick_state = Some((finger, si, anchor, raw));
                     self.overlay_dirty = true;
-                    return (true, events, true);
+                    return (true, events, true, None);
                 }
                 // Floating joystick: dragging anywhere on the left half spawns it under the finger.
                 if allow_floating
@@ -416,11 +451,10 @@ impl NewControls {
                 {
                     self.forward_locked = false;
                     self.stick_state = Some((finger, si, gui_pos, [0.0, 0.0]));
-                    self.update_stick_dirs([0.0, 0.0], false, auto_sprint, &mut events);
                     self.overlay_dirty = true;
-                    return (true, events, false);
+                    return (true, events, false, None);
                 }
-                (false, events, false)
+                (false, events, false, None)
             }
             TouchPhase::Moved => {
                 if let Some((sf, si, anchor, _)) = self.stick_state
@@ -428,23 +462,29 @@ impl NewControls {
                 {
                     let stick = self.sticks[si].clone();
                     let rad = (stick.w.min(stick.h) * 0.5) * scale;
-                    let norm = if rad > 1.0 {
-                        [(gui_pos[0] - anchor[0]) / rad, (gui_pos[1] - anchor[1]) / rad]
+                    let raw = if rad > 1.0 {
+                        [(gui_pos[0] - anchor[0]) / rad, (anchor[1] - gui_pos[1]) / rad]
                     } else {
                         [0.0, 0.0]
                     };
                     if stick.forward_lock {
-                        if norm[1] < -1.25 && norm[0].abs() < 0.7 {
+                        if raw[1] > FORWARD_LOCK_PUSH && raw[0].abs() < 0.75 {
                             self.forward_locked = true;
-                        } else if norm[1] > 0.35 {
+                        } else if raw[1] < -0.35 {
                             self.forward_locked = false;
                         }
                     }
-                    self.stick_state = Some((sf, si, anchor, norm));
-                    self.update_stick_dirs(norm, stick.forward_lock, auto_sprint, &mut events);
+                    self.stick_state = Some((sf, si, anchor, raw));
                     self.overlay_dirty = true;
-                    return (true, events, false);
+                    return (true, events, false, None);
                 }
+                let aim_delta = if let Some(prev) = self.aim_fingers.get_mut(&finger) {
+                    let d = [norm_pos[0] - prev[0], norm_pos[1] - prev[1]];
+                    *prev = norm_pos;
+                    Some(d)
+                } else {
+                    None
+                };
                 if let Some(prev_opt) = self.swipe_finger.get(&finger).copied() {
                     let next_opt = self
                         .hit_btn(gui_pos, gui_size, scale, in_menu, hide_gui)
@@ -465,27 +505,26 @@ impl NewControls {
                         self.swipe_finger.insert(finger, next_opt);
                         self.overlay_dirty = true;
                     }
-                    return (true, events, false);
+                    return (true, events, false, aim_delta);
                 }
                 if self.finger_btn.contains_key(&finger) {
                     let pass_thru = self.pass_thru_fingers.contains(&finger);
-                    return (!pass_thru, events, false);
+                    return (!pass_thru, events, false, aim_delta);
                 }
-                (false, events, false)
+                (false, events, false, aim_delta)
             }
             TouchPhase::Ended | TouchPhase::Cancelled => {
                 let pass_thru = self.pass_thru_fingers.remove(&finger);
-                if let Some((sf, si, _, _)) = self.stick_state
+                self.aim_fingers.remove(&finger);
+                if let Some((sf, _, _, _)) = self.stick_state
                     && sf == finger
                 {
-                    let fl = self.sticks.get(si).is_some_and(|s| s.forward_lock);
                     self.stick_state = None;
                     if phase == TouchPhase::Cancelled {
                         self.forward_locked = false;
                     }
-                    self.update_stick_dirs([0.0, 0.0], fl, auto_sprint, &mut events);
                     self.overlay_dirty = true;
-                    return (true, events, false);
+                    return (true, events, false, None);
                 }
                 if let Some(prev_opt) = self.swipe_finger.remove(&finger) {
                     if let Some(pi) = prev_opt {
@@ -495,7 +534,7 @@ impl NewControls {
                         }
                     }
                     self.overlay_dirty = true;
-                    return (!pass_thru, events, false);
+                    return (!pass_thru, events, false, None);
                 }
                 if let Some(idx) = self.finger_btn.remove(&finger) {
                     let btn = self.buttons[idx].clone();
@@ -503,9 +542,9 @@ impl NewControls {
                         self.emit_button_release(&btn, &mut events);
                     }
                     self.overlay_dirty = true;
-                    return (!pass_thru, events, false);
+                    return (!pass_thru, events, false, None);
                 }
-                (false, events, false)
+                (false, events, false, None)
             }
         }
     }
@@ -604,7 +643,7 @@ impl NewControls {
             || self.swipe_finger.values().any(|&o| o == Some(idx))
     }
 
-    fn emit_button_press(&mut self, btn: &NewBtn, events: &mut Vec<ControlEvent>) {
+    fn emit_button_press(&mut self, btn: &HudBtn, events: &mut Vec<ControlEvent>) {
         for raw in &btn.map {
             match map_editor_token(raw) {
                 MappedToken::None => {}
@@ -622,7 +661,7 @@ impl NewControls {
         }
     }
 
-    fn emit_button_release(&mut self, btn: &NewBtn, events: &mut Vec<ControlEvent>) {
+    fn emit_button_release(&mut self, btn: &HudBtn, events: &mut Vec<ControlEvent>) {
         for raw in &btn.map {
             if let MappedToken::Input(tok) = map_editor_token(raw) {
                 let release = if let Some(count) = self.key_counts.get_mut(tok) {
@@ -638,69 +677,6 @@ impl NewControls {
             }
         }
     }
-
-    fn update_stick_dirs(
-        &mut self,
-        norm: [f32; 2],
-        allow_lock: bool,
-        auto_sprint: bool,
-        events: &mut Vec<ControlEvent>,
-    ) {
-        let locked_fwd = allow_lock && self.forward_locked;
-        let want = [
-            norm[1] < -0.25 || locked_fwd,
-            norm[1] > 0.25,
-            norm[0] < -0.25,
-            norm[0] > 0.25,
-        ];
-        const TOKENS: [&str; 4] = [
-            "key.keyboard.w",
-            "key.keyboard.s",
-            "key.keyboard.a",
-            "key.keyboard.d",
-        ];
-        for i in 0..4 {
-            if want[i] != self.stick_dirs[i] {
-                self.stick_dirs[i] = want[i];
-                let tok = TOKENS[i];
-                if want[i] {
-                    let count = self.key_counts.entry(tok.to_owned()).or_insert(0);
-                    *count += 1;
-                    if *count == 1 {
-                        events.push(ControlEvent::Key(tok.to_owned(), true));
-                    }
-                } else if let Some(count) = self.key_counts.get_mut(tok) {
-                    *count = count.saturating_sub(1);
-                    if *count == 0 {
-                        self.key_counts.remove(tok);
-                        events.push(ControlEvent::Key(tok.to_owned(), false));
-                    }
-                }
-            }
-        }
-        // Auto Sprint: hold Left Control while joystick pushes forward (with hysteresis).
-        let want_sprint = auto_sprint
-            && (locked_fwd
-                || norm[1] < -0.55
-                || (self.stick_sprint && norm[1] < -0.35));
-        if want_sprint != self.stick_sprint {
-            self.stick_sprint = want_sprint;
-            const SPRINT: &str = "key.keyboard.left.control";
-            if want_sprint {
-                let count = self.key_counts.entry(SPRINT.to_owned()).or_insert(0);
-                *count += 1;
-                if *count == 1 {
-                    events.push(ControlEvent::Key(SPRINT.to_owned(), true));
-                }
-            } else if let Some(count) = self.key_counts.get_mut(SPRINT) {
-                *count = count.saturating_sub(1);
-                if *count == 0 {
-                    self.key_counts.remove(SPRINT);
-                    events.push(ControlEvent::Key(SPRINT.to_owned(), false));
-                }
-            }
-        }
-    }
 }
 
 fn visible_in(in_game: bool, in_menus: bool, is_menu: bool) -> bool {
@@ -708,7 +684,7 @@ fn visible_in(in_game: bool, in_menus: bool, is_menu: bool) -> bool {
 }
 
 fn clamp_unit([x, y]: [f32; 2]) -> [f32; 2] {
-    let len = (x * x + y * y).sqrt();
+    let len = x.hypot(y);
     if len > 1.0 {
         [x / len, y / len]
     } else {
@@ -864,7 +840,7 @@ fn to_hex_argb(argb: u32) -> String {
     format!("#{argb:08X}")
 }
 
-fn parse_json(text: &str) -> Option<(Vec<NewBtn>, Vec<NewStick>)> {
+fn parse_json(text: &str) -> Option<(Vec<HudBtn>, Vec<HudStick>)> {
     let root: Value = serde_json::from_str(text).ok()?;
     let mut buttons = Vec::new();
     if let Some(ba) = root.get("b").and_then(Value::as_array) {
@@ -892,7 +868,7 @@ fn parse_json(text: &str) -> Option<(Vec<NewBtn>, Vec<NewStick>)> {
                 .map_or(DEFAULT_STROKE_ARGB, |s| {
                     parse_hex_argb(s, DEFAULT_STROKE_ARGB)
                 });
-            buttons.push(NewBtn {
+            buttons.push(HudBtn {
                 name: o
                     .get("n")
                     .and_then(Value::as_str)
@@ -913,6 +889,7 @@ fn parse_json(text: &str) -> Option<(Vec<NewBtn>, Vec<NewStick>)> {
                 toggleable: o.get("tg").and_then(Value::as_i64).unwrap_or(0) != 0,
                 mouse_pass_thru: o.get("mp").and_then(Value::as_i64).unwrap_or(0) != 0,
                 swipeable: o.get("sp").and_then(Value::as_i64).unwrap_or(0) != 0,
+                aim: o.get("am").and_then(Value::as_i64).unwrap_or(0) != 0,
                 image: o
                     .get("img")
                     .and_then(Value::as_str)
@@ -934,7 +911,7 @@ fn parse_json(text: &str) -> Option<(Vec<NewBtn>, Vec<NewStick>)> {
                 .map_or(DEFAULT_STROKE_ARGB, |s| {
                     parse_hex_argb(s, DEFAULT_STROKE_ARGB)
                 });
-            sticks.push(NewStick {
+            sticks.push(HudStick {
                 cx: o.get("x").and_then(Value::as_f64).unwrap_or(0.2) as f32,
                 cy: o.get("y").and_then(Value::as_f64).unwrap_or(0.72) as f32,
                 w: o.get("w").and_then(Value::as_f64).unwrap_or(150.0) as f32,
@@ -959,7 +936,7 @@ fn parse_json(text: &str) -> Option<(Vec<NewBtn>, Vec<NewStick>)> {
     Some((buttons, sticks))
 }
 
-fn encode_compact_json(buttons: &[NewBtn], sticks: &[NewStick]) -> String {
+fn encode_compact_json(buttons: &[HudBtn], sticks: &[HudStick]) -> String {
     let ba: Vec<Value> = buttons
         .iter()
         .map(|b| {
@@ -1002,6 +979,9 @@ fn encode_compact_json(buttons: &[NewBtn], sticks: &[NewStick]) -> String {
             }
             if b.swipeable {
                 o.insert("sp".into(), Value::from(1));
+            }
+            if b.aim {
+                o.insert("am".into(), Value::from(1));
             }
             Value::Object(o)
         })
@@ -1061,8 +1041,8 @@ fn preset_btn(
     in_game: bool,
     in_menus: bool,
     toggleable: bool,
-) -> NewBtn {
-    NewBtn {
+) -> HudBtn {
+    HudBtn {
         name: name.to_owned(),
         cx,
         cy,
@@ -1084,11 +1064,12 @@ fn preset_btn(
         toggleable,
         mouse_pass_thru: false,
         swipeable: false,
+        aim: false,
         image: String::new(),
     }
 }
 
-fn seed_defaults() -> (Vec<NewBtn>, Vec<NewStick>) {
+fn seed_defaults() -> (Vec<HudBtn>, Vec<HudStick>) {
     let buttons = vec![
         preset_btn("DEBUG", 0.067, 0.037, 90.0, 32.0, "F3", true, false, false),
         preset_btn("CHAT", 0.162, 0.037, 90.0, 32.0, "T", true, false, false),

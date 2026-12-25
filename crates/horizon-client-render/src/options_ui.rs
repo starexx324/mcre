@@ -283,7 +283,7 @@ impl Opt {
             Opt::TouchSensitivityVertical => "Vertical sensitivity",
             Opt::TouchMouseButton => "Virtual Mouse Button",
             Opt::TouchKeyboardButton => "Keyboard Button",
-            Opt::TouchMoreButton => "More (...) button",
+            Opt::TouchMoreButton => "Quick Keys",
             Opt::TouchOffhand => "Swap hands button",
             Opt::TouchShield => "Raise shield with",
             Opt::TouchButtonScale => "Control button size",
@@ -2234,6 +2234,12 @@ pub(crate) enum Act {
     /// Controller Settings: bind a gamepad action or reset all bindings.
     PadBind(&'static str),
     PadResetBinds,
+    /// Vanilla Options rows for Controller Radial Menu, Action Picker, and Polytone Pack Options.
+    RadialPageStep(bool),
+    RadialOpenPick(usize, usize),
+    RadialRowPress(crate::radial_editor::RadialRow),
+    RadialPickPress(crate::radial_editor::PickRow),
+    PackOptPress(crate::pack_options_ui::Item, Option<f32>),
     /// A key a native mod registered (mod, mapping) waits for a key, or is reset.
     ModKey(usize, usize),
     ResetModKey(usize, usize),
@@ -2622,6 +2628,7 @@ pub struct OptionsUi {
     controller: shell::Shell<crate::controller_ui::ControllerScreen>,
     /// The radial menu's pages, on the settings shell.
     radial: shell::Shell<crate::radial_editor::RadialScreen>,
+    radial_page: usize,
     /// The list of actions for one of the radial menu's slots.
     radial_pick: shell::Shell<crate::radial_editor::PickScreen>,
     /// Shaders: the shader packs and the picked one's options, on the settings shell.
@@ -2811,6 +2818,7 @@ impl Default for OptionsUi {
             display_preview: false,
             controller: Default::default(),
             radial: Default::default(),
+            radial_page: 0,
             radial_pick: Default::default(),
             shader: Default::default(),
             pack_options: Default::default(),
@@ -4832,6 +4840,9 @@ impl OptionsUi {
             Page::ShaderOptions => self.filter_option_rows(self.shader_options_rows(s)),
             Page::Controller => self.filter_option_rows(self.controller_rows(s)),
             Page::PadBinds => self.filter_option_rows(self.pad_binds_rows(s)),
+            Page::ControllerRadial => self.filter_option_rows(self.radial_vanilla_rows(s)),
+            Page::ControllerRadialPick => self.filter_option_rows(self.radial_pick_vanilla_rows(s)),
+            Page::PackOptions => self.filter_option_rows(self.pack_options_vanilla_rows(s)),
             Page::Sound => {
                 // SoundOptionsScreen, without Audio Device: Horizon opens the
                 // output device itself and cannot switch it.
@@ -5745,6 +5756,180 @@ impl OptionsUi {
                 }
                 for note in info_notes {
                     rows.push(Row::Note(note));
+                }
+                flush_buttons(&mut rows, &mut widgets);
+            }
+        }
+        rows
+    }
+    /// Controller Radial Menu rendered with standard Vanilla Options widgets.
+    fn radial_vanilla_rows(&self, s: &Settings) -> Vec<Row> {
+        use crate::radial_editor::RadialRow;
+        use crate::settings_shell::{Screen as _, Value};
+        let pages = &s.controller.radial;
+        let page = pages.clamp(self.radial_page);
+        let sheets = self.radial.screen.sheets(s);
+        let mut rows = Vec::new();
+        let mut nav = Vec::new();
+        if pages.len() > 1 {
+            nav.push(button(
+                0.0,
+                0.0,
+                150.0,
+                Text::literal(format!("Prev Page ({}/{})", page + 1, pages.len())),
+                Act::RadialPageStep(true),
+            ));
+            nav.push(button(
+                0.0,
+                0.0,
+                150.0,
+                Text::literal(format!("Next Page ({}/{})", page + 1, pages.len())),
+                Act::RadialPageStep(false),
+            ));
+            flush_buttons(&mut rows, &mut nav);
+        }
+        if let Some(sheet) = sheets.get(page) {
+            for group in &sheet.groups {
+                if !group.name.is_empty() {
+                    rows.push(Row::SectionTitle(lang::get(group.name)));
+                }
+                let mut widgets = Vec::new();
+                for r in &group.rows {
+                    let widget = match (&r.id, &r.value) {
+                        (RadialRow::Opener, _) => {
+                            let label = if self.selected_pad_action == Some(crate::gamepad::RADIAL) {
+                                Text::literal("> ... <").with_color(text::YELLOW)
+                            } else {
+                                let g = crate::pad_glyph::Glyph::of(
+                                    crate::gamepad::GlyphOf::Bound(crate::gamepad::RADIAL),
+                                    &s.controller,
+                                    self.controller.screen.context.glyphs,
+                                )
+                                .map_or("Unbound", |g| g.label());
+                                Text::option_name_value(Text::literal(&r.name), Text::literal(g))
+                            };
+                            button(0.0, 0.0, 150.0, label, Act::PadBind(crate::gamepad::RADIAL))
+                        }
+                        (RadialRow::Slot(p, slot), Value::Choice(val)) => button(
+                            0.0,
+                            0.0,
+                            150.0,
+                            Text::option_name_value(Text::literal(&r.name), Text::literal(val)),
+                            Act::RadialOpenPick(*p, *slot),
+                        ),
+                        (id, Value::Choice(val)) => button(
+                            0.0,
+                            0.0,
+                            150.0,
+                            Text::option_name_value(Text::literal(&r.name), Text::literal(val)),
+                            Act::RadialRowPress(*id),
+                        ),
+                        (id, Value::Switch(on)) => button(
+                            0.0,
+                            0.0,
+                            150.0,
+                            Text::option_name_value(
+                                Text::literal(&r.name),
+                                Text::literal(if *on { "ON" } else { "OFF" }),
+                            ),
+                            Act::RadialRowPress(*id),
+                        ),
+                        (id, _) => {
+                            let w = button(0.0, 0.0, 150.0, Text::literal(&r.name), Act::RadialRowPress(*id));
+                            if !r.live { inactive(w) } else { w }
+                        }
+                    };
+                    widgets.push(widget);
+                }
+                flush_buttons(&mut rows, &mut widgets);
+            }
+        }
+        rows
+    }
+    /// Radial Menu slot action picker rendered with standard Vanilla Options widgets.
+    fn radial_pick_vanilla_rows(&self, s: &Settings) -> Vec<Row> {
+        use crate::radial_editor::PickRow;
+        use crate::settings_shell::Screen as _;
+        let mut rows = Vec::new();
+        for sheet in self.radial_pick.screen.sheets(s) {
+            for group in &sheet.groups {
+                if !group.name.is_empty() {
+                    rows.push(Row::SectionTitle(lang::get(group.name)));
+                }
+                let mut widgets = Vec::new();
+                for r in &group.rows {
+                    let PickRow::Pick(_) = r.id else {
+                        rows.push(Row::Note(r.name.clone()));
+                        continue;
+                    };
+                    let label = if matches!(r.value, crate::settings_shell::Value::Choice(_)) {
+                        Text::literal(format!("> {} <", r.name)).with_color(text::YELLOW)
+                    } else {
+                        Text::literal(&r.name)
+                    };
+                    widgets.push(button(0.0, 0.0, 150.0, label, Act::RadialPickPress(r.id)));
+                }
+                flush_buttons(&mut rows, &mut widgets);
+            }
+        }
+        rows
+    }
+    /// Polytone Pack Options rendered with standard Vanilla Options widgets.
+    fn pack_options_vanilla_rows(&self, s: &Settings) -> Vec<Row> {
+        use crate::settings_shell::{Screen as _, Value};
+        let mut rows = Vec::new();
+        for sheet in self.pack_options.screen.sheets(s) {
+            if !sheet.name.is_empty() {
+                rows.push(Row::SectionTitle(sheet.name));
+            }
+            for group in &sheet.groups {
+                if !group.name.is_empty() {
+                    rows.push(Row::Heading(lang::get(group.name)));
+                }
+                let mut widgets = Vec::new();
+                for r in &group.rows {
+                    let widget = match &r.value {
+                        Value::Switch(on) => button(
+                            0.0,
+                            0.0,
+                            150.0,
+                            Text::option_name_value(
+                                Text::literal(&r.name),
+                                Text::literal(if *on { "ON" } else { "OFF" }),
+                            ),
+                            Act::PackOptPress(r.id, None),
+                        ),
+                        Value::Choice(val) => button(
+                            0.0,
+                            0.0,
+                            150.0,
+                            Text::option_name_value(Text::literal(&r.name), Text::literal(val)),
+                            Act::PackOptPress(r.id, None),
+                        ),
+                        Value::Slider { position, steps, text } => {
+                            let step = steps.map_or(0.1, |n| 1.0 / n.max(1) as f32);
+                            let next = if *position >= 0.999 { 0.0 } else { (*position + step).min(1.0) };
+                            button(
+                                0.0,
+                                0.0,
+                                150.0,
+                                Text::option_name_value(Text::literal(&r.name), Text::literal(text)),
+                                Act::PackOptPress(r.id, Some(next)),
+                            )
+                        }
+                        Value::Read(val) => inactive(button(
+                            0.0,
+                            0.0,
+                            150.0,
+                            Text::option_name_value(Text::literal(&r.name), Text::literal(val)),
+                            Act::PackOptPress(r.id, None),
+                        )),
+                        _ => {
+                            let w = button(0.0, 0.0, 150.0, Text::literal(&r.name), Act::PackOptPress(r.id, None));
+                            if !r.live { inactive(w) } else { w }
+                        }
+                    };
+                    widgets.push(widget);
                 }
                 flush_buttons(&mut rows, &mut widgets);
             }
@@ -6935,6 +7120,40 @@ impl OptionsUi {
                         }
                         Act::PadResetBinds => {
                             s.controller.reset_bindings();
+                            events.push(Event::Changed);
+                        }
+                        Act::RadialPageStep(prev) => {
+                            let n = s.controller.radial.len().max(1);
+                            self.radial_page = if *prev {
+                                (self.radial_page + n - 1) % n
+                            } else {
+                                (self.radial_page + 1) % n
+                            };
+                        }
+                        Act::RadialOpenPick(p, slot) => {
+                            self.radial_pick.screen.open_on((*p, *slot), &s.controller.radial);
+                            self.push(Page::ControllerRadialPick);
+                        }
+                        Act::RadialRowPress(row) => {
+                            use crate::settings_shell::Screen as _;
+                            let outs = self.radial.screen.press(s, *row, false);
+                            if let Some(p) = self.radial.screen.take_shown() {
+                                self.radial_page = p;
+                            }
+                            events.extend(self.shell_events(s, outs));
+                        }
+                        Act::RadialPickPress(row) => {
+                            use crate::settings_shell::Screen as _;
+                            let outs = self.radial_pick.screen.press(s, *row, false);
+                            events.extend(self.shell_events(s, outs));
+                        }
+                        Act::PackOptPress(item, slide_to) => {
+                            use crate::settings_shell::Screen as _;
+                            if let Some(pos) = *slide_to {
+                                self.pack_options.screen.slide(s, *item, pos);
+                            } else {
+                                let _ = self.pack_options.screen.press(s, *item, false);
+                            }
                             events.push(Event::Changed);
                         }
                         Act::HudEditor => events.push(Event::HudEditor),
@@ -8322,6 +8541,11 @@ impl OptionsUi {
                         | Act::TouchResetVisibility
                         | Act::PadBind(_)
                         | Act::PadResetBinds
+                        | Act::RadialPageStep(_)
+                        | Act::RadialOpenPick(..)
+                        | Act::RadialRowPress(_)
+                        | Act::RadialPickPress(_)
+                        | Act::PackOptPress(..)
                         | Act::SkinModel
                         | Act::PickSkin
                         | Act::OpenSkinFolder

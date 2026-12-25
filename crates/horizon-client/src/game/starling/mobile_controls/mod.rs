@@ -12,12 +12,12 @@ use horizon_client::{
 };
 use winit::event::{Touch, TouchPhase};
 mod mobile_platform;
-mod new_controls;
+mod touch_hud;
 
 #[derive(Default)]
 pub(super) struct MobileControls {
     pub controls: horizon_client::android_controls::TouchControls,
-    pub new_controls: new_controls::NewControls,
+    pub touch_hud: touch_hud::TouchHud,
     pub keypad: horizon_client::keypad::Keypad,
     pub ui: horizon_client::android_control_ui::TouchUi,
     custom_keys: std::collections::HashSet<KeyCode>,
@@ -223,7 +223,7 @@ impl Game<'_> {
         self.mobile.controls.settings.virtual_mouse_hidden = true;
         self.mobile.ui.menu_direct_pointer = true;
         self.mobile.ui.classic_in_game_mouse = false;
-        self.mobile.new_controls.ensure_loaded();
+        self.mobile.touch_hud.ensure_loaded();
     }
     pub(in crate::game) fn mobile_keyboard_active(&self) -> bool {
         mobile_platform::active()
@@ -252,7 +252,7 @@ impl Game<'_> {
             0.
         };
         self.android_poll_keyboard();
-        self.mobile.new_controls.poll_reload();
+        self.mobile.touch_hud.poll_reload();
         self.mobile.frame_at = Some(Instant::now());
         let in_menu = self.pad_in_menu();
         // The F3+F4 switcher opens while F3 is held and picks the mode when F3 is let go: going
@@ -270,7 +270,13 @@ impl Game<'_> {
         self.mobile.controls.in_menu = in_menu;
         self.mobile.controls.in_inventory = matches!(self.screen, Screen::Inventory | Screen::Creative);
         self.mobile.touch_shield = false;
-        self.pad.set_touch_state(Default::default());
+        let auto_sprint = self.mobile.controls.settings.sprint_with_joystick;
+        let pad_state = if in_menu || !self.focused {
+            Default::default()
+        } else {
+            self.mobile.touch_hud.pad_state(auto_sprint)
+        };
+        self.pad.set_touch_state(pad_state);
         self.sync_controls_overlay();
 
         self.android_custom_events();
@@ -297,7 +303,7 @@ impl Game<'_> {
         let in_world = self.screen == Screen::Playing && self.player.is_some();
         let visible = (self.has_touch() || self.settings.keypad.enabled)
             && controls_drawn(in_menu, self.mobile.controls.in_menu, in_world);
-        self.mobile.new_controls.sync_overlay(
+        self.mobile.touch_hud.sync_overlay(
             visible,
             in_menu,
             self.ui.hide_gui,
@@ -378,7 +384,6 @@ impl Game<'_> {
         self.mobile.controls.in_menu = effective_menu;
         let density = self.window.as_ref().map_or(2.0, |win| win.scale_factor() as f32);
         let dp_to_gui = density.max(1.0) / b.scale.max(0.5);
-        let auto_sprint = self.mobile.controls.settings.sprint_with_joystick;
         let [left, top, right, bottom] = self.hud_safe_insets(&b);
         let hotbar_hit = !in_menu
             && t.phase == TouchPhase::Started
@@ -388,18 +393,41 @@ impl Game<'_> {
                 [p[0] - left, p[1] - top],
             )
             .is_some();
-        let (consumed, ctrl_events, haptic) = self.mobile.new_controls.handle_touch(
+        let (consumed, ctrl_events, haptic, aim_delta) = self.mobile.touch_hud.handle_touch(
             t.id,
             t.phase,
             p,
+            n,
             [b.width, b.height],
             dp_to_gui,
             effective_menu,
             self.ui.hide_gui,
-            auto_sprint,
             !effective_menu && !hotbar_hit,
         );
         self.dispatch_new_control_events(ctrl_events);
+        let auto_sprint = self.mobile.controls.settings.sprint_with_joystick;
+        if !in_menu && self.focused {
+            self.pad.set_touch_state(self.mobile.touch_hud.pad_state(auto_sprint));
+        }
+        if let Some(delta) = aim_delta
+            && !in_menu
+            && delta != [0.0, 0.0]
+        {
+            let turn = horizon_client::android_controls::camera_delta_with_mouse(
+                delta,
+                w,
+                h,
+                &self.mobile.controls.settings,
+                self.settings.sensitivity,
+                self.settings.invert_x,
+                self.settings.invert_y,
+                self.zoom_turn_scale() as f32,
+            );
+            if turn != [0., 0.] {
+                self.tutorial.mouse(turn[0] as f64, turn[1] as f64);
+                self.turn_player(turn[0] as f64 / 0.15, turn[1] as f64 / 0.15);
+            }
+        }
         self.sync_controls_overlay();
         if haptic {
             self.android_touch_haptic(10);
@@ -457,16 +485,16 @@ impl Game<'_> {
         }
         let delta = match t.phase {
             TouchPhase::Started => {
-                self.mobile.new_controls.start_look(t.id, n);
+                self.mobile.touch_hud.start_look(t.id, n);
                 [0.0, 0.0]
             }
             TouchPhase::Moved => self
                 .mobile
-                .new_controls
+                .touch_hud
                 .move_look(t.id, n)
                 .unwrap_or([0.0, 0.0]),
             TouchPhase::Ended | TouchPhase::Cancelled => {
-                self.mobile.new_controls.end_look(t.id);
+                self.mobile.touch_hud.end_look(t.id);
                 [0.0, 0.0]
             }
         };
@@ -690,7 +718,7 @@ impl Game<'_> {
     /// A custom binding still owns this key until its last touch is released.
     pub(super) fn android_custom_key_held(&self, key: KeyCode) -> bool {
         self.mobile
-            .new_controls
+            .touch_hud
             .held_tokens()
             .chain(self.mobile.controls.held_custom_tokens())
             .chain(self.mobile.late_custom_releases.iter().map(String::as_str))
@@ -713,7 +741,7 @@ impl Game<'_> {
     }
     pub(super) fn android_custom_mouse_held(&self, button: MouseButton) -> bool {
         self.mobile
-            .new_controls
+            .touch_hud
             .held_tokens()
             .chain(self.mobile.controls.held_custom_tokens())
             .chain(self.mobile.late_custom_releases.iter().map(String::as_str))
@@ -734,13 +762,13 @@ impl Game<'_> {
                 }
             })
     }
-    pub(super) fn dispatch_new_control_events(&mut self, events: Vec<new_controls::ControlEvent>) {
+    pub(super) fn dispatch_new_control_events(&mut self, events: Vec<touch_hud::ControlEvent>) {
         for ev in events {
             match ev {
-                new_controls::ControlEvent::Key(tok, down) => {
+                touch_hud::ControlEvent::Key(tok, down) => {
                     self.android_custom_token_edge(&tok, down);
                 }
-                new_controls::ControlEvent::ToggleMouse => {
+                touch_hud::ControlEvent::ToggleMouse => {
                     if matches!(self.screen, Screen::Inventory | Screen::Creative) {
                         self.inv_clicks = Default::default();
                         self.inv_drag = None;
@@ -764,10 +792,10 @@ impl Game<'_> {
                         self.android_sync_pointer();
                     }
                 }
-                new_controls::ControlEvent::ToggleGui => {
+                touch_hud::ControlEvent::ToggleGui => {
                     self.ui.hide_gui = !self.ui.hide_gui;
                 }
-                new_controls::ControlEvent::ToggleKeyboard => {
+                touch_hud::ControlEvent::ToggleKeyboard => {
                     if mobile_platform::active() {
                         mobile_platform::hide();
                     } else {
@@ -1541,7 +1569,7 @@ impl Game<'_> {
             mobile_platform::cancel_vibration();
             self.mobile.controls.clear();
             self.mobile.touch_aim = None;
-            let rel = self.mobile.new_controls.release_all(true);
+            let rel = self.mobile.touch_hud.release_all(true);
             self.dispatch_new_control_events(rel);
         }
         self.android_custom_events();

@@ -134,6 +134,7 @@ public final class ControlEditorActivity extends Activity {
         boolean toggleable = false;
         boolean mousePassThru = false;
         boolean swipeable = false;
+        boolean aim = false;
         String image = "";
 
         ControlBtn copy() {
@@ -154,6 +155,7 @@ public final class ControlEditorActivity extends Activity {
             c.toggleable = toggleable;
             c.mousePassThru = mousePassThru;
             c.swipeable = swipeable;
+            c.aim = aim;
             c.image = image;
             return c;
         }
@@ -200,6 +202,15 @@ public final class ControlEditorActivity extends Activity {
         super.onCreate(savedInstanceState);
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         getWindow().setBackgroundDrawable(new ColorDrawable(Color.TRANSPARENT));
+        if (Build.VERSION.SDK_INT >= 31) {
+            try {
+                getWindow().addFlags(WindowManager.LayoutParams.FLAG_BLUR_BEHIND);
+                WindowManager.LayoutParams wlp = getWindow().getAttributes();
+                wlp.setBlurBehindRadius(5);
+                getWindow().setAttributes(wlp);
+            } catch (Throwable ignored) {
+            }
+        }
         noto = Typeface.create("sans-serif", Typeface.NORMAL);
 
         SharedPreferences prefs = getSharedPreferences(PREFS_NAME, MODE_PRIVATE);
@@ -464,6 +475,7 @@ public final class ControlEditorActivity extends Activity {
                     b.toggleable = o.optInt("tg", 0) != 0;
                     b.mousePassThru = o.optInt("mp", 0) != 0;
                     b.swipeable = o.optInt("sp", 0) != 0;
+                    b.aim = o.optInt("am", 0) != 0;
                     b.image = o.optString("img", "");
                     buttons.add(b);
                 }
@@ -526,6 +538,7 @@ public final class ControlEditorActivity extends Activity {
                 if (b.toggleable) o.put("tg", 1);
                 if (b.mousePassThru) o.put("mp", 1);
                 if (b.swipeable) o.put("sp", 1);
+                if (b.aim) o.put("am", 1);
                 ba.put(o);
             }
             JSONArray ja = new JSONArray();
@@ -993,6 +1006,9 @@ public final class ControlEditorActivity extends Activity {
         }));
         form.addView(makeSwitchRow("Swipeable", b.swipeable, new CompoundButton.OnCheckedChangeListener() {
             @Override public void onCheckedChanged(CompoundButton cb, boolean on) { b.swipeable = on; }
+        }));
+        form.addView(makeSwitchRow("Aim", b.aim, new CompoundButton.OnCheckedChangeListener() {
+            @Override public void onCheckedChanged(CompoundButton cb, boolean on) { b.aim = on; }
         }));
 
         form.addView(makeNavRow(hasImg ? "Background image (Clear / Change)" : "Background image", new View.OnClickListener() {

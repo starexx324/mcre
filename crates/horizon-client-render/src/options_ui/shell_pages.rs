@@ -16,20 +16,10 @@ impl OptionsUi {
     /// needs here: drawing, clicks, the wheel, a stick's scrolling, keys and typing all go
     /// through them, so no input path can miss one.
     pub(super) fn shell(&self) -> Option<&dyn shell::Hosted> {
-        match self.page() {
-            Page::ControllerRadial => Some(&self.radial),
-            Page::ControllerRadialPick => Some(&self.radial_pick),
-            Page::PackOptions => Some(&self.pack_options),
-            _ => None,
-        }
+        None
     }
     pub(super) fn shell_mut(&mut self) -> Option<&mut dyn shell::Hosted> {
-        match self.page() {
-            Page::ControllerRadial => Some(&mut self.radial),
-            Page::ControllerRadialPick => Some(&mut self.radial_pick),
-            Page::PackOptions => Some(&mut self.pack_options),
-            _ => None,
-        }
+        None
     }
     /// Pack Options for the pack `id`, from the pack screen: its Polytone config entries.
     pub(super) fn open_pack_options(&mut self, id: &str) {

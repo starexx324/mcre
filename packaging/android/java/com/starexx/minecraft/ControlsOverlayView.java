@@ -323,7 +323,7 @@ public final class ControlsOverlayView extends View {
                     ky = stickKnobY * vh;
                 } else if (forwardLocked && j.forwardLock) {
                     kx = cx;
-                    ky = cy - rad * 0.55f;
+                    ky = cy - rad * 0.72f;
                 } else {
                     kx = cx;
                     ky = cy;
