@@ -362,7 +362,11 @@ pub(crate) fn index_of(
         if !package.join("Cargo.toml").is_file() {
             continue;
         }
-        let krate = folder.replace('-', "_");
+        let krate = if folder == "android" {
+            "horizon_client".to_owned()
+        } else {
+            folder.replace('-', "_")
+        };
         if let std::collections::btree_map::Entry::Vacant(slot) = index.crates.entry(krate) {
             slot.insert(CrateModules {
                 library: crate::replace::library_name(&package)?,

@@ -67,7 +67,11 @@ pub(crate) fn game_files(src: &Path, every_build: bool) -> Result<Vec<ModuleFile
 
 /// The crate `krate`'s package folder and library root, from its manifest.
 pub(crate) fn crate_root(root: &Path, krate: &str) -> Result<(PathBuf, PathBuf), String> {
-    let package = root.join("crates").join(krate.replace('_', "-"));
+    let folder = match krate {
+        "horizon_client" | "horizon-client" => "android".to_owned(),
+        other => other.replace('_', "-"),
+    };
+    let package = root.join("crates").join(folder);
     let manifest = package.join("Cargo.toml");
     let text = fs::read_to_string(&manifest).map_err(|e| format!("{}: {e}", manifest.display()))?;
     let manifest: toml::Value = toml::from_str(&text).map_err(|e| e.to_string())?;

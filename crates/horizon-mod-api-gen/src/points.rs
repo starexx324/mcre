@@ -1522,13 +1522,13 @@ name = 'horizon-mod-api-gen'
             std::fs::create_dir_all(path.parent().unwrap()).unwrap();
             std::fs::write(path, text).unwrap();
         };
-        for name in [
-            "horizon-client",
-            "horizon-engine-slots",
-            "horizon-mod-api-gen",
+        for (folder, name) in [
+            ("android", "horizon-client"),
+            ("horizon-engine-slots", "horizon-engine-slots"),
+            ("horizon-mod-api-gen", "horizon-mod-api-gen"),
         ] {
             put(
-                &format!("crates/{name}/Cargo.toml"),
+                &format!("crates/{folder}/Cargo.toml"),
                 &format!("[package]\nname = '{name}'\n"),
             );
         }

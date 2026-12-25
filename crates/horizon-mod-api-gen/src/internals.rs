@@ -412,7 +412,9 @@ impl Shapes {
             let Some(name) = package.file_name().and_then(|name| name.to_str()) else {
                 continue;
             };
-            if !name.starts_with("horizon-") || !package.join("Cargo.toml").is_file() {
+            if (!name.starts_with("horizon-") && name != "android")
+                || !package.join("Cargo.toml").is_file()
+            {
                 continue;
             }
             let (_, lib) = crate::source::crate_root(root, name)?;
@@ -421,11 +423,16 @@ impl Shapes {
             }
             let text = fs::read_to_string(package.join("Cargo.toml")).map_err(|e| e.to_string())?;
             let manifest: toml::Value = toml::from_str(&text).map_err(|e| e.to_string())?;
+            let pkg_name = manifest
+                .get("package")
+                .and_then(|pkg| pkg.get("name"))
+                .and_then(toml::Value::as_str)
+                .unwrap_or(name);
             let name = manifest
                 .get("lib")
                 .and_then(|lib| lib.get("name"))
                 .and_then(toml::Value::as_str)
-                .map_or_else(|| name.replace('-', "_"), str::to_owned);
+                .map_or_else(|| pkg_name.replace('-', "_"), str::to_owned);
             roots.insert(name, lib);
         }
         Ok(Self {

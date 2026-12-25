@@ -912,7 +912,7 @@ pub(crate) fn marked(root: &Path) -> Result<Vec<(String, String)>, String> {
             .unwrap()
             .to_string_lossy()
             .replace('-', "_");
-        if name == "horizon_client" {
+        if name == "horizon_client" || name == "android" {
             continue;
         }
         let manifest: toml::Value = toml::from_str(

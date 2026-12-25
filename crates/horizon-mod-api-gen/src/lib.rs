@@ -351,7 +351,7 @@ fn free_function_source(target: &str) -> Option<(&'static str, String)> {
         ("horizon_world::", "horizon-world"),
         ("mod_api::", "horizon-mod-vocab"),
         ("mod_render::", "horizon-mod-render"),
-        ("horizon_client_lib::", "horizon-client"),
+        ("horizon_client_lib::", "android"),
         ("horizon_client_render::", "horizon-client-render"),
     ];
     prefixes
@@ -1150,12 +1150,12 @@ mod tests {
     fn library_crate_targets_resolve_to_their_source() {
         assert_eq!(
             super::free_function_source("horizon_client_lib::menu::native_menu_slot_rules"),
-            Some(("horizon-client", "menu::native_menu_slot_rules".to_owned()))
+            Some(("android", "menu::native_menu_slot_rules".to_owned()))
         );
         assert_eq!(
             super::free_function_source("horizon_client_lib::breathing::native_living_breathe"),
             Some((
-                "horizon-client",
+                "android",
                 "breathing::native_living_breathe".to_owned()
             ))
         );
@@ -1176,7 +1176,7 @@ mod tests {
         }
         assert_eq!(
             super::free_function_source("horizon_client_lib::crafting::native_ingredient"),
-            Some(("horizon-client", "crafting::native_ingredient".to_owned()))
+            Some(("android", "crafting::native_ingredient".to_owned()))
         );
         assert_eq!(
             super::free_function_source(
