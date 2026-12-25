@@ -61,7 +61,7 @@ See [CONTRIBUTING.md](CONTRIBUTING.md) for code guidelines and device testing no
 
 ## License
 
-Maintained by Ankit Mehta ([`realstarexx`](https://github.com/realstarexx) / [`starexx324`](https://github.com/starexx324)).
+Maintained by Ankit Mehta ([`realstarexx`](https://github.com/realstarexx)).
 
 Based on [Starling](https://github.com/starling-client/starling). Full combined license terms and upstream notices are in [LICENSE](LICENSE) and [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 
